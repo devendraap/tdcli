@@ -3,7 +3,7 @@
 
   tdcli.py --dir PROFILE_DIR --phone +6511111111 [--first Ada --last Horn] [--code 12345] [--lib PATH]
            [--script FILE] [--record FILE.jsonl] [--replay FILE.jsonl] [--raw] [--timeout SECONDS] [--nowait]
-           [--prompt TEXT] [--api-id N] [--api-hash HEX]
+           [--prompt TEXT] [--api-id N] [--api-hash HEX] [--bot-token TOKEN]
   Environment: TDCLI_LIB (default for --lib), TDCLI_API_ID, TDCLI_API_HASH (defaults for --api-id and --api-hash).
 
 Logs in automatically (code, registration, 2FA password via --password), then runs commands from --script or stdin
@@ -31,6 +31,11 @@ Phase 2       see `help COMMAND` for: sendvideo sendaudio sendanimation sendvide
               editmarkup deletehistory clearhistory unpinall pinned markunread unreact reactions availablereactions
               defaultreaction mentions readmentions link readdate viewers views thread replies message count calendar
               preview; send/reply/edit take --md --html --silent --protect --nopreview --entity
+Bots          inline BOT [CHAT] QUERY | sendinline CHAT QUERYID RESULTID | keyboard CHAT MSGID | press CHAT MSGID INDEX
+              pressurl CHAT MSGID INDEX | switchinline CHAT MSGID INDEX [CHAT] | start BOT [PARAM] | commands BOT | menu BOT
+              send/edit take --kb 'A=data,B=url:https://x;C=switch:query' (rows by `;`)
+Bot login     --bot-token TOKEN (or `account NAME --bot-token TOKEN`); then, as the bot: setcommands | setmenu | answercb |
+              answerinline | editinline; bot updates print as `~ callback-query id=..`, `~ inline-query id=..`
 Account       setname FIRST [LAST] | setbio TEXT | setusername NAME | setphoto PATH | photos [USER_ID] | delphoto ID
               privacy status|photo|phone|invites|forwards|findbyphone|calls|bio|birthdate [all|contacts|nobody]
               topchats | chatphoto CHAT PATH
@@ -40,7 +45,8 @@ Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P
               (several accounts in one process, each with its own directory under DIR/account-NAME; `as B send ...`)
 Scripts       set NAME VALUE | vars | capture NAME [message|chat|user|file] | COMMAND ... > NAME | flush
               wait TEXT [SECONDS] | waitfor TYPE [SECONDS] | expect [-t SECONDS] [not|re] TEXT
-              $NAME and ${NAME} expand in every later line ($$ is a dollar sign)
+              $NAME and ${NAME} expand in every later line ($$ is a dollar sign); a trailing ` &` runs a command in the
+              background (`press ... &`, then answer as the bot)
 Testing       probe [write] | watch on|off | raw on|off | updates on|off|only TYPE... | timeout [SECONDS]
               nowait on|off | sleep SECONDS | echo TEXT | help [COMMAND|all] | quit
               (`expect` checks the last command's output of the account; a failed expect makes the exit status 1)
@@ -64,6 +70,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--dir", required=True, help="profile directory (TDLib database + files + log)")
 ap.add_argument("--lib", default=DEFAULT_LIB, help="libtdjson path (default: $TDCLI_LIB)")
 ap.add_argument("--phone")
+ap.add_argument("--bot-token", help="log in as a bot (checkAuthenticationBotToken) instead of a phone number")
 ap.add_argument("--code", default="12345")
 ap.add_argument("--first", default="Test")
 ap.add_argument("--last", default="User")
@@ -134,6 +141,7 @@ class Account:
         self.name, self.dir, self.phone = name, directory, phone
         self.first, self.last, self.password, self.code = first, last, password, code
         self.cid = None
+        self.bot_token = None
         self.waiters = {}           # @extra -> queue
         self.extra_n = 0
         self.state = {"auth": None, "me": None, "closed": False}
@@ -214,7 +222,9 @@ class Account:
                        "api_hash": args.api_hash, "system_language_code": "en", "device_model": "tdcli",
                        "system_version": "", "application_version": "0.2"})
         elif t == "authorizationStateWaitPhoneNumber":
-            if self.phone:
+            if self.bot_token:
+                self.send({"@type": "checkAuthenticationBotToken", "token": self.bot_token})
+            elif self.phone:
                 self.send({"@type": "setAuthenticationPhoneNumber", "phone_number": self.phone})
             else:
                 self.out("no --phone given; use: call setAuthenticationPhoneNumber {\"phone_number\": \"+...\"}")
@@ -508,9 +518,12 @@ def show_message(m, prefix="", track=False):
     sender = m.get("sender_id", {})
     who = user_name(sender["user_id"]) if sender.get("@type") == "messageSenderUser" else "chat"
     stamp = time.strftime("%H:%M:%S", time.localtime(m.get("date", 0)))
-    a.out("%s[%s] chat=%s id=%s %s: %s%s" % (prefix, stamp, m["chat_id"], m["id"], who, text_of(m["content"]),
-                                              "  (outgoing)" if m.get("is_outgoing") else ""))
-    if not (track and m.get("is_outgoing")):
+    lines = ["%s[%s] chat=%s id=%s %s: %s%s" % (prefix, stamp, m["chat_id"], m["id"], who, text_of(m["content"]),
+                                                "  (outgoing)" if m.get("is_outgoing") else "")]
+    if m.get("via_bot_user_id"):
+        lines.append("  via bot %s" % user_name(m["via_bot_user_id"]))
+    lines += markup_lines(m.get("reply_markup"))
+    if not (track and m.get("is_outgoing")):   # published before the lines appear, so a `wait` then `capture` sees them
         a.publish("message", m["id"], False)
         a.publish("chat", m["chat_id"], False)
         if sender.get("@type") == "messageSenderUser":
@@ -518,6 +531,8 @@ def show_message(m, prefix="", track=False):
         fid = find_file(m["content"])
         if fid:
             a.publish("file", fid, False)
+    for line in lines:
+        a.out(line)
 
 
 def print_event(acct, ev):
@@ -1406,9 +1421,18 @@ def cmd_vars(rest):
 
 def cmd_capture(rest):
     p = rest.split()
+    if len(p) >= 3 and p[1] == "re" and re.fullmatch(r"[A-Za-z_]\w*", p[0]):   # capture NAME re REGEX
+        rx = re.compile(rest.split(None, 2)[2])
+        for kind, line in reversed(cur().log):
+            m = rx.search(line) if kind == "o" else None
+            if m:
+                VARS[p[0]] = m.group(1) if rx.groups else m.group(0)
+                return cur().out("captured %s=%s" % (p[0], VARS[p[0]]), "w")
+        FAILS["error"] += 1
+        return cur().out("CAPTURE FAILED: nothing printed matches %s" % rx.pattern, "x")
     if not p or len(p) > 2 or not re.fullmatch(r"[A-Za-z_]\w*", p[0]) or (len(p) > 1 and p[1] not in
-                                                                         ("message", "chat", "user", "file")):
-        return out("usage: capture NAME [message|chat|user|file]")
+                                                                         ("message", "chat", "user", "file", "query", "inline")):
+        return out("usage: capture NAME [message|chat|user|file|query|inline] | capture NAME re REGEX")
     kind = p[1] if len(p) > 1 else "message"
     v = cur().seen.get(kind)
     if v is None:
@@ -1467,16 +1491,32 @@ def login_wait(a):
         return False
     with as_account(a):
         a.state["me"] = request({"@type": "getMe"})
-        if online_on:
+        if online_on and not a.bot_token:
             go_online(True)
     return True
 
 
 def cmd_account(rest):
     p = shlex.split(rest)
-    usage = "usage: account NAME PHONE [--first F] [--last L] [--code C] [--password P]"
+    usage = "usage: account NAME PHONE [--first F] [--last L] [--code C] [--password P] | account NAME --bot-token TOKEN"
     if len(p) < 2 or p[0].startswith("-") or not re.fullmatch(r"[A-Za-z0-9_-]+", p[0]):
         return out(usage)
+    if p[1] == "--bot-token":
+        if len(p) != 3 or p[0] in accounts:
+            return out(usage if len(p) != 3 else "account %s exists" % p[0])
+        a = Account(p[0], os.path.join(args.dir, "account-" + p[0]), None, p[0], "", "", args.code)
+        a.bot_token = p[2]
+        accounts[p[0]] = a
+        a.start()
+        if login_wait(a):
+            me = a.state["me"]
+            out("account %s: logged in as bot %s (id %s, @%s)" % (p[0], me.get("first_name"), me.get("id"),
+                                                                 (me.get("usernames") or {}).get("editable_username")))
+            a.publish("user", me.get("id"), False)
+            publish("user", me.get("id"))
+        else:
+            del accounts[p[0]]
+        return
     name, phone, opts = p[0], p[1], {"--first": name_default(p[0]), "--last": "User", "--code": args.code,
                                       "--password": ""}
     rest_args = p[2:]
@@ -1808,8 +1848,10 @@ def kind_of_path(path):
         "audio" if p.endswith(AUDIO_EXT) else "document"
 
 
-def send_content(chat, content, reply=None, label="sent", options=None):
+def send_content(chat, content, reply=None, label="sent", options=None, markup=None):
     req = {"@type": "sendMessage", "chat_id": chat, "input_message_content": content}
+    if markup:
+        req["reply_markup"] = markup
     if reply:
         req["reply_to"] = reply_to(reply)
     if options:
@@ -1820,7 +1862,7 @@ def send_content(chat, content, reply=None, label="sent", options=None):
     return r
 
 
-SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1}
+SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1, "--kb": 1}
 
 
 def text_message(chat, text, o, reply=None, label="sent"):
@@ -1830,7 +1872,8 @@ def text_message(chat, text, o, reply=None, label="sent"):
     content = {"@type": "inputMessageText", "text": ft}
     if o.get("--nopreview"):
         content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
-    send_content(chat, content, reply=reply, label=label, options=send_options(o))
+    send_content(chat, content, reply=reply, label=label, options=send_options(o),
+                 markup=kb_markup(o["--kb"]) if o.get("--kb") else None)
 
 
 def cmd_send(rest):
@@ -1870,8 +1913,10 @@ def cmd_edit(rest):
         content = {"@type": "inputMessageText", "text": ft}
         if o.get("--nopreview"):
             content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
-        r = request({"@type": "editMessageText", "chat_id": chat, "message_id": int(p[1]),
-                     "input_message_content": content})
+        req = {"@type": "editMessageText", "chat_id": chat, "message_id": int(p[1]), "input_message_content": content}
+        if o.get("--kb"):
+            req["reply_markup"] = kb_markup(o["--kb"])
+        r = request(req)
         check(r, "edited: message id %s" % r.get("id"))
 
 
@@ -2164,6 +2209,13 @@ def inline_markup(items):
         text, _, data = it.partition("=")
         if data.startswith("url:"):
             typ = {"@type": "inlineKeyboardButtonTypeUrl", "url": data[4:]}
+        elif data.startswith(("switch:", "switchcur:")):
+            kind, _, q = data.partition(":")
+            typ = {"@type": "inlineKeyboardButtonTypeSwitchInline", "query": q, "target_chat": {
+                "@type": "targetChatCurrent"} if kind == "switchcur" else {
+                    "@type": "targetChatChosen", "types": {
+                        "@type": "targetChatTypes", "allow_user_chats": True, "allow_bot_chats": True,
+                        "allow_group_chats": True, "allow_channel_chats": True}}}
         else:
             typ = {"@type": "inlineKeyboardButtonTypeCallback", "data": base64.b64encode(data.encode()).decode()}
         row.append({"@type": "inlineKeyboardButton", "text": text, "type": typ})
@@ -2683,6 +2735,473 @@ def cmd_preview(rest):
         out("preview: %s | %s | %s" % (r.get("url"), r.get("site_name") or "-", r.get("title") or "-"))
 
 
+# --- phase 3: bots and inline ------------------------------------------------------------------------------------------
+
+def b64text(data):
+    """The text of base64 callback data (hex when it is not UTF-8)."""
+    try:
+        raw = base64.b64decode(data or "")
+    except (ValueError, TypeError):
+        return str(data)
+    try:
+        return raw.decode()
+    except UnicodeDecodeError:
+        return raw.hex()
+
+
+def target_chat_text(t):
+    k = (t or {}).get("@type", "")
+    if k == "targetChatCurrent":
+        return "current chat"
+    if k == "targetChatInternalLink":
+        return "link %s" % (t.get("link") or {}).get("@type", "")
+    kinds = [n for n in ("user", "bot", "group", "channel") if (t.get("types") or {}).get("allow_%s_chats" % n)]
+    return "choose a chat" + (" (%s)" % ", ".join(kinds) if kinds else "")
+
+
+def button_desc(b):
+    """(kind, detail) of one button of an inline or reply keyboard."""
+    t = b.get("type") or {}
+    k = t.get("@type", "")
+    if k.startswith("inlineKeyboardButtonType"):
+        k = k[len("inlineKeyboardButtonType"):]
+        if k == "Callback":
+            return "callback", "data=%s" % b64text(t.get("data"))
+        if k == "CallbackWithPassword":
+            return "callback-password", "data=%s" % b64text(t.get("data"))
+        if k == "Url":
+            return "url", t.get("url", "")
+        if k == "LoginUrl":
+            return "login-url", "%s id=%s" % (t.get("url", ""), t.get("id"))
+        if k == "SwitchInline":
+            return "switch-inline", "query=%r target=%s" % (t.get("query", ""), target_chat_text(t.get("target_chat")))
+        if k == "WebApp":
+            return "webapp", t.get("url", "")
+        if k == "CopyText":
+            return "copy", t.get("text", "")
+        if k == "User":
+            return "user", "id=%s" % t.get("user_id")
+        return k.lower(), ""
+    k = k[len("keyboardButtonType"):]
+    return {"Text": "text", "RequestPhoneNumber": "request-phone", "RequestLocation": "request-location",
+            "RequestUsers": "request-users", "RequestChat": "request-chat", "RequestPoll": "request-poll",
+            "WebApp": "webapp"}.get(k, k.lower()), ""
+
+
+def markup_buttons(markup):
+    """[(row number, button)] of an inline or reply keyboard in reading order."""
+    return [(r, b) for r, row in enumerate((markup or {}).get("rows") or []) for b in row]
+
+
+def markup_lines(markup):
+    k = (markup or {}).get("@type", "")
+    if k == "replyMarkupRemoveKeyboard":
+        return ["  keyboard removed"]
+    if k == "replyMarkupForceReply":
+        return ["  force reply: %s" % (markup.get("input_field_placeholder") or "")]
+    if k not in ("replyMarkupInlineKeyboard", "replyMarkupShowKeyboard"):
+        return []
+    lines = []
+    for i, (r, b) in enumerate(markup_buttons(markup)):
+        kind, detail = button_desc(b)
+        lines.append('  [%d] row %d %s "%s"%s' % (i, r + 1, ("button " if k == "replyMarkupShowKeyboard" else "") + kind,
+                                                 b.get("text", ""), (" " + detail) if detail else ""))
+    return lines
+
+
+def get_button(chat, mid, idx):
+    """(message, button) of an inline keyboard button; prints the problem and returns None otherwise."""
+    m = get_message(chat, mid)
+    if not m:
+        return None
+    mk = m.get("reply_markup") or {}
+    if mk.get("@type") != "replyMarkupInlineKeyboard":
+        return out("message %s has no inline keyboard" % mid)
+    bs = markup_buttons(mk)
+    try:
+        i = int(idx)
+    except ValueError:
+        return out("bad button index: " + idx)
+    if not 0 <= i < len(bs):
+        return out("no button %d (the message has %d)" % (i, len(bs)))
+    return m, bs[i][1]
+
+
+def cmd_keyboard(rest):
+    p = rest.split()
+    if len(p) != 2:
+        return out("usage: keyboard CHAT MSGID")
+    chat = resolve_chat(p[0])
+    m = get_message(chat, p[1]) if chat is not None else None
+    if m:
+        lines = markup_lines(m.get("reply_markup"))
+        out("\n".join(lines) if lines else "message %s has no keyboard" % p[1])
+
+
+def cmd_press(rest):
+    o, p = None, shlex.split(rest)
+    try:
+        p, o = split_opts(p, {"--password": 1})
+    except ValueError as e:
+        return out(str(e))
+    if len(p) != 3:
+        return out("usage: press CHAT MSGID INDEX [--password PW]   (a callback button; see `keyboard CHAT MSGID`)")
+    chat = resolve_chat(p[0])
+    got = get_button(chat, p[1], p[2]) if chat is not None else None
+    if not got:
+        return
+    m, b = got
+    kind, detail = button_desc(b)
+    t = b["type"]
+    if kind == "callback":
+        payload = {"@type": "callbackQueryPayloadData", "data": t["data"]}
+    elif kind == "callback-password":
+        if not o.get("--password"):
+            return out("button %s needs the 2FA password: press CHAT MSGID INDEX --password PW" % p[2])
+        payload = {"@type": "callbackQueryPayloadDataWithPassword", "password": o["--password"], "data": t["data"]}
+    else:
+        return out("button %s is a %s button, not a callback button%s" % (p[2], kind, {
+            "url": " (use pressurl)", "switch-inline": " (use switchinline)"}.get(kind, "")))
+    r = request({"@type": "getCallbackQueryAnswer", "chat_id": chat, "message_id": int(p[1]), "payload": payload},
+                max(REQ_TIMEOUT[0], 40))
+    if not check(r):
+        return
+    text, url = r.get("text") or "", r.get("url") or ""
+    if text:
+        out('answer: %s "%s"' % ("alert" if r.get("show_alert") else "toast", text))
+    if url:
+        out("answer: url %s" % url)
+    if not text and not url:
+        out("answer: (empty)")
+
+
+def link_kind(url):
+    r = request({"@type": "getInternalLinkType", "link": url})
+    if is_error(r):
+        return ""
+    k = r.get("@type", "")[len("internalLinkType"):]
+    extra = " ".join("%s=%s" % (f, r[f]) for f in ("bot_username", "start_parameter", "username", "chat_username",
+                                                    "message_text", "draft_text") if r.get(f))
+    return " (%s%s)" % (k, (" " + extra) if extra else "")
+
+
+def cmd_pressurl(rest):
+    p = rest.split()
+    if len(p) != 3:
+        return out("usage: pressurl CHAT MSGID INDEX   (a url button: prints the link and what it is)")
+    chat = resolve_chat(p[0])
+    got = get_button(chat, p[1], p[2]) if chat is not None else None
+    if not got:
+        return
+    m, b = got
+    kind, detail = button_desc(b)
+    t = b["type"]
+    if kind == "url":
+        out("url: %s%s" % (t["url"], link_kind(t["url"])))
+    else:
+        out("button %s is a %s button, not a url button" % (p[2], kind))
+
+
+def user_username(uid):
+    u = request({"@type": "getUser", "user_id": uid})
+    return (u.get("usernames") or {}).get("editable_username") or ""
+
+
+def cmd_switchinline(rest):
+    p = rest.split()
+    if len(p) not in (3, 4):
+        return out("usage: switchinline CHAT MSGID INDEX [TARGET_CHAT]   (prints the query; with a target it puts "
+                   "`@bot query` in that chat's draft)")
+    chat = resolve_chat(p[0])
+    got = get_button(chat, p[1], p[2]) if chat is not None else None
+    if not got:
+        return
+    m, b = got
+    kind, detail = button_desc(b)
+    if kind != "switch-inline":
+        return out("button %s is a %s button, not a switch-inline button" % (p[2], kind))
+    t = b["type"]
+    bot = m.get("via_bot_user_id") or (m.get("sender_id") or {}).get("user_id") or 0
+    uname = user_username(bot) if bot else ""
+    out("switch inline: bot %s (@%s) query %r, target: %s" % (bot, uname, t.get("query", ""),
+                                                             target_chat_text(t.get("target_chat"))))
+    tgt = t.get("target_chat") or {}
+    target = None
+    if len(p) == 4:
+        target = resolve_chat(p[3])
+    elif tgt.get("@type") == "targetChatCurrent":
+        target = chat
+    if target is not None and uname:
+        text = "@%s %s" % (uname, t.get("query", ""))
+        r = request({"@type": "setChatDraftMessage", "chat_id": target, "message_thread_id": 0, "draft_message": {
+            "@type": "draftMessage", "input_message_text": {"@type": "inputMessageText", "text": ftext(text)}}})
+        check(r, "draft in chat %s: %s" % (target, text))
+        publish("user", bot, False)
+
+
+def result_line(i, x):
+    k = x.get("@type", "")[len("inlineQueryResult"):].lower()
+    if k == "article":
+        label, desc = x.get("title"), x.get("description")
+    elif k == "contact":
+        label, desc = (x.get("contact") or {}).get("first_name"), (x.get("contact") or {}).get("phone_number")
+    elif k == "location":
+        label, desc = x.get("title"), "%s,%s" % ((x.get("location") or {}).get("latitude"),
+                                                  (x.get("location") or {}).get("longitude"))
+    elif k == "venue":
+        label, desc = (x.get("venue") or {}).get("title"), (x.get("venue") or {}).get("address")
+    elif k == "game":
+        label, desc = (x.get("game") or {}).get("title"), x.get("short_name")
+    else:
+        label, desc = x.get("title") or x.get("description") or "", ""
+    return '  [%d] id=%s %s "%s"%s' % (i, x.get("id"), k, label or "", (" - " + desc) if desc else "")
+
+
+LAST_RESULTS = {}      # (account name, query id) -> result ids
+
+
+def cmd_inline(rest):
+    try:
+        p, o = split_opts(shlex.split(rest), {"--offset": 1, "--location": 2})
+    except ValueError as e:
+        return out(str(e))
+    if not p:
+        return out("usage: inline BOT [CHAT] QUERY [--offset OFFSET] [--location LAT LON]")
+    bot = resolve_chat(p[0])
+    if bot is None:
+        return
+    p = p[1:]
+    chat = 0
+    if len(p) >= 2 and re.fullmatch(r"@\w+|\+\d+|-?\d+", p[0]):
+        chat = resolve_chat(p[0])
+        if chat is None:
+            return
+        p = p[1:]
+    loc = None
+    if o.get("--location"):
+        loc = {"@type": "location", "latitude": float(o["--location"][0]), "longitude": float(o["--location"][1])}
+    r = request({"@type": "getInlineQueryResults", "bot_user_id": bot, "chat_id": chat, "user_location": loc,
+                 "query": " ".join(p), "offset": o.get("--offset", "")}, max(REQ_TIMEOUT[0], 40))
+    if not check(r):
+        return
+    res = r.get("results") or []
+    qid = r.get("inline_query_id")
+    LAST_RESULTS[(cur().name, str(qid))] = [x.get("id") for x in res]
+    publish("query", qid)
+    publish("user", bot, False)
+    out("inline query id=%s: %d result(s)%s" % (qid, len(res), (", next offset %r" % r["next_offset"])
+                                                if r.get("next_offset") else ""))
+    if (r.get("button") or {}).get("text"):
+        bt = r["button"]["type"]
+        out("  button %r %s" % (r["button"]["text"], ("start=%r" % bt.get("parameter")) if bt.get("parameter") is not None
+                               else bt.get("@type", "")))
+    for i, x in enumerate(res):
+        out(result_line(i, x))
+
+
+def cmd_sendinline(rest):
+    try:
+        p, o = split_opts(shlex.split(rest), {"--hide-via": 0, "--silent": 0, "--reply": 1})
+    except ValueError as e:
+        return out(str(e))
+    if len(p) != 3:
+        return out("usage: sendinline CHAT QUERYID RESULTID [--hide-via] [--silent] [--reply MSGID]   "
+                   "(RESULTID may be #N, the index printed by `inline`)")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    rid = p[2]
+    if rid.startswith("#"):
+        ids = LAST_RESULTS.get((cur().name, p[1]), [])
+        if not rid[1:].isdigit() or int(rid[1:]) >= len(ids):
+            return out("no result %s in query %s" % (rid, p[1]))
+        rid = ids[int(rid[1:])]
+    req = {"@type": "sendInlineQueryResultMessage", "chat_id": chat, "message_thread_id": 0, "query_id": p[1],
+           "result_id": rid, "hide_via_bot": bool(o.get("--hide-via")), "options": send_options(o)}
+    if o.get("--reply"):
+        req["reply_to"] = reply_to(o["--reply"])
+    r = request(req)
+    if check(r):
+        report_sent("sent", r)
+
+
+def cmd_start(rest):
+    p = rest.split(None, 1)
+    if not p:
+        return out("usage: start BOT [PARAM]")
+    bot = resolve_chat(p[0])
+    if bot is None:
+        return
+    r = request({"@type": "sendBotStartMessage", "bot_user_id": bot, "chat_id": bot,
+                 "parameter": p[1] if len(p) > 1 else ""})
+    if check(r):
+        report_sent("started", r)
+
+
+def bot_info_of(ref):
+    """(user id, botInfo) of a bot; prints the problem and returns None otherwise."""
+    uid = resolve_chat(ref)
+    if uid is None:
+        return None
+    r = request({"@type": "getUserFullInfo", "user_id": uid})
+    if not check(r):
+        return None
+    if not r.get("bot_info"):
+        return out("user %s is not a bot (no bot info)" % uid)
+    publish("user", uid, False)
+    return uid, r["bot_info"]
+
+
+def cmd_commands(rest):
+    if len(rest.split()) != 1:
+        return out("usage: commands BOT")
+    got = bot_info_of(rest.strip())
+    if got:
+        cmds = got[1].get("commands") or []
+        for c in cmds:
+            out("/%s - %s" % (c.get("command"), c.get("description")))
+        out("%d command(s)" % len(cmds))
+
+
+def cmd_menu(rest):
+    if len(rest.split()) != 1:
+        return out("usage: menu BOT   (the menu button and the commands the menu lists)")
+    got = bot_info_of(rest.strip())
+    if got:
+        info = got[1]
+        mb = info.get("menu_button")
+        url = ((mb or {}).get("url") or "").replace("menu://", "", 1)     # TDLib gives a user "menu://" + the url
+        if url and url not in ("default", "commands"):
+            out("menu button: %r -> %s (a mini app: tdcli does not open it)" % (mb.get("text"), url))
+        else:
+            out("menu button: commands")
+        cmds = info.get("commands") or []
+        out("menu: %s" % (", ".join("/" + c.get("command") for c in cmds) if cmds else "(no commands)"))
+        if info.get("short_description"):
+            out("short description: " + info["short_description"])
+        if info.get("description"):
+            out("description: " + info["description"])
+
+
+# the bot side: what a tdcli account logged in with a bot token does
+
+def cmd_setcommands(rest):
+    p = shlex.split(rest)
+    cmds = []
+    for it in p:
+        c, sep, d = it.partition("=")
+        if not sep or not c:
+            return out("usage: setcommands COMMAND=DESCRIPTION...   (a bot account; no arguments clears the list)")
+        cmds.append({"@type": "botCommand", "command": c.lstrip("/"), "description": d})
+    check(request({"@type": "setCommands", "scope": None, "language_code": "", "commands": cmds}),
+          "commands set: %d" % len(cmds))
+
+
+def cmd_setmenu(rest):
+    p = shlex.split(rest)
+    if len(p) != 2:
+        return out("usage: setmenu TEXT URL   (a bot account; sets its menu button, TDLib needs a text)")
+    check(request({"@type": "setMenuButton", "user_id": 0, "menu_button": {"@type": "botMenuButton", "text": p[0],
+                                                                         "url": p[1]}}), "menu button set")
+
+
+def cmd_answercb(rest):
+    try:
+        p, o = split_opts(shlex.split(rest), {"--alert": 0, "--url": 1, "--cache": 1})
+    except ValueError as e:
+        return out(str(e))
+    if not p:
+        return out("usage: answercb QUERYID [TEXT] [--alert] [--url URL] [--cache SECONDS]   "
+                   "(a bot account; `capture Q query` keeps the id of the last callback query)")
+    check(request({"@type": "answerCallbackQuery", "callback_query_id": p[0], "text": " ".join(p[1:]),
+                   "show_alert": bool(o.get("--alert")), "url": o.get("--url", ""),
+                   "cache_time": int(o.get("--cache", 0))}), "answered callback query")
+
+
+def cmd_answerinline(rest):
+    try:
+        p, o = split_opts(shlex.split(rest), {"--cache": 1, "--personal": 0, "--next": 1, "--kb": 1, "--start": 2})
+    except ValueError as e:
+        return out(str(e))
+    if len(p) < 4 or (len(p) - 1) % 3:
+        return out("usage: answerinline QUERYID [--cache S] [--personal] [--next OFFSET] [--kb SPEC] "
+                   "[--start TEXT PARAM] ID TITLE TEXT [ID TITLE TEXT]...   (a bot account; article results)")
+    results = []
+    for i in range(1, len(p), 3):
+        x = {"@type": "inputInlineQueryResultArticle", "id": p[i], "url": "", "title": p[i + 1], "description": "",
+             "thumbnail_url": "", "thumbnail_width": 0, "thumbnail_height": 0,
+             "input_message_content": {"@type": "inputMessageText", "text": ftext(p[i + 2])}}
+        if o.get("--kb"):
+            x["reply_markup"] = kb_markup(o["--kb"])
+        results.append(x)
+    button = None
+    if o.get("--start"):
+        button = {"@type": "inlineQueryResultsButton", "text": o["--start"][0],
+                  "type": {"@type": "inlineQueryResultsButtonTypeStartBot", "parameter": o["--start"][1]}}
+    check(request({"@type": "answerInlineQuery", "inline_query_id": p[0], "is_personal": bool(o.get("--personal")),
+                   "button": button, "results": results, "cache_time": int(o.get("--cache", 0)),
+                   "next_offset": o.get("--next", "")}), "answered inline query with %d result(s)" % len(results))
+
+
+def cmd_editinline(rest):
+    try:
+        o, text = lead_opts(rest, {"--kb": 1})
+    except ValueError as e:
+        return out(str(e))
+    iid, _, text = text.partition(" ")
+    if not iid or not text.strip():
+        return out("usage: editinline INLINE_MESSAGE_ID [--kb SPEC] TEXT   (a bot account; the id is printed by "
+                   "`~ chosen-inline` and `~ inline-callback-query`)")
+    req = {"@type": "editInlineMessageText", "inline_message_id": iid,
+           "input_message_content": {"@type": "inputMessageText", "text": ftext(text)}}
+    if o.get("--kb"):
+        req["reply_markup"] = kb_markup(o["--kb"])
+    check(request(req), "inline message edited")
+
+
+def kb_markup(spec):
+    """`--kb 'A=data,B=data;C=url:https://x'`: buttons by comma, rows by semicolon (TEXT=DATA, TEXT=url:URL,
+    TEXT=switch:QUERY, TEXT=switchcur:QUERY)."""
+    items = []
+    for ri, row in enumerate(spec.split(";")):
+        if ri:
+            items.append("|")
+        items.extend(x for x in row.split(",") if x)
+    return inline_markup(items)
+
+
+def _fmt_callback_query(ev):
+    publish("query", ev["id"], False)
+    return "callback-query id=%s from=%s chat=%s msg=%s data=%s" % (
+        ev["id"], ev.get("sender_user_id"), ev.get("chat_id"), ev.get("message_id"),
+        b64text((ev.get("payload") or {}).get("data")))
+
+
+def _fmt_inline_callback_query(ev):
+    publish("query", ev["id"], False)
+    publish("inline", ev.get("inline_message_id"), False)
+    return "inline-callback-query id=%s from=%s inline=%s data=%s" % (
+        ev["id"], ev.get("sender_user_id"), ev.get("inline_message_id"), b64text((ev.get("payload") or {}).get("data")))
+
+
+def _fmt_inline_query(ev):
+    publish("query", ev["id"], False)
+    return "inline-query id=%s from=%s query=%r offset=%r" % (ev["id"], ev.get("sender_user_id"), ev.get("query"),
+                                                              ev.get("offset"))
+
+
+def _fmt_chosen_inline(ev):
+    publish("inline", ev.get("inline_message_id"), False)
+    return "chosen-inline from=%s query=%r result=%s inline=%s" % (
+        ev.get("sender_user_id"), ev.get("query"), ev.get("result_id"), ev.get("inline_message_id"))
+
+
+UPDATE_FORMATS.update({"updateNewCallbackQuery": _fmt_callback_query,
+                       "updateNewInlineCallbackQuery": _fmt_inline_callback_query,
+                       "updateNewInlineQuery": _fmt_inline_query,
+                       "updateNewChosenInlineResult": _fmt_chosen_inline})
+
+
 HELP = {
     "me": ("me", "print your own user (getMe)"),
     "contacts": ("contacts", "list contacts"),
@@ -2733,6 +3252,29 @@ HELP = {
     "senddice": ("senddice CHAT [EMOJI]", "send a dice (default the die)"),
     "editcaption": ("editcaption CHAT MSGID [--md|--html|--above] [TEXT]", "edit the caption of a media message"),
     "editmedia": ("editmedia CHAT MSGID document|photo|video|audio|animation PATH [CAPTION]", "replace the media of a message"),
+    "keyboard": ("keyboard CHAT MSGID", "print the buttons of a message with an index: `[0] row 1 callback \"Count\" data=count`"
+                 " (the same lines follow a message that arrives or is shown with buttons)"),
+    "press": ("press CHAT MSGID INDEX [--password PW]", "press a callback button (getCallbackQueryAnswer, waits up to 40 s): "
+              "prints `answer: toast \"..\"`, `answer: alert \"..\"`, `answer: url ..` or `answer: (empty)`"),
+    "pressurl": ("pressurl CHAT MSGID INDEX", "a url button: print the link and what TDLib makes of it"),
+    "switchinline": ("switchinline CHAT MSGID INDEX [TARGET_CHAT]", "a switch-inline button: print the bot and query, and "
+                     "put `@bot query` in the draft of the target chat (the current chat for a current-chat button)"),
+    "inline": ("inline BOT [CHAT] QUERY [--offset OFF] [--location LAT LON]", "ask a bot for inline results "
+               "(getInlineQueryResults): `inline query id=N: K result(s)` then `[i] id=RESULT kind \"title\"`; CHAT (@name, +phone, "
+               "number) is the chat the query is made from; `> NAME` keeps the query id"),
+    "sendinline": ("sendinline CHAT QUERYID RESULTID [--hide-via] [--silent] [--reply MSGID]", "send one inline result "
+                   "(RESULTID or #INDEX of the last `inline`) into a chat; prints `sent: message id N`"),
+    "start": ("start BOT [PARAM]", "start a bot (sendBotStartMessage), with an optional deep-link parameter"),
+    "commands": ("commands BOT", "print the bot's command list (`/cmd - description`)"),
+    "menu": ("menu BOT", "print the bot's menu button, command menu and descriptions"),
+    "setcommands": ("setcommands COMMAND=DESCRIPTION...", "bot account: set the bot's command list (none clears it)"),
+    "setmenu": ("setmenu TEXT URL", "bot account: set the menu button"),
+    "answercb": ("answercb QUERYID [TEXT] [--alert] [--url URL] [--cache S]", "bot account: answer a callback query "
+                 "(`capture Q query` after `~ callback-query id=..`)"),
+    "answerinline": ("answerinline QUERYID [--cache S] [--personal] [--next OFF] [--kb SPEC] [--start TEXT PARAM] ID TITLE TEXT...",
+                     "bot account: answer an inline query with article results (one ID TITLE TEXT triple each)"),
+    "editinline": ("editinline INLINE_MESSAGE_ID [--kb SPEC] TEXT", "bot account: edit a message sent through the bot's "
+                   "inline results"),
     "editmarkup": ("editmarkup CHAT MSGID [TEXT=DATA | TEXT=url:URL | '|']...", "set or clear the inline keyboard of a message"),
     "deletehistory": ("deletehistory CHAT [revoke]", "delete the history and remove the chat from the list"),
     "clearhistory": ("clearhistory CHAT [revoke]", "delete the history, keep the chat"),
@@ -2808,9 +3350,9 @@ HELP = {
                "account; with -t re-check until it holds; a failure makes the exit status 1"),
     "set": ("set NAME VALUE", "set a variable; $NAME or ${NAME} expands in later lines, $$ is a dollar sign"),
     "vars": ("vars", "list the variables"),
-    "capture": ("capture NAME [message|chat|user|file]", "keep the most recent id of that kind (default message) "
+    "capture": ("capture NAME [message|chat|user|file|query|inline] | capture NAME re REGEX", "keep the most recent id of that kind (default message) "
                 "of this account; `COMMAND ... > NAME` keeps the id the command produced"),
-    "account": ("account NAME PHONE [--first F] [--last L] [--code C] [--password P]",
+    "account": ("account NAME PHONE [--first F] [--last L] [--code C] [--password P] | account NAME --bot-token TOKEN",
                 "log in another account in this process (directory DIR/account-NAME)"),
     "accounts": ("accounts", "list the accounts"),
     "as": ("as NAME COMMAND...", "run one command as another account (`as B wait hello`, `as B expect ...`)"),
@@ -2862,6 +3404,10 @@ COMMANDS = {
     "readmentions": cmd_readmentions, "link": cmd_link, "readdate": cmd_readdate, "viewers": cmd_viewers,
     "views": cmd_views, "thread": cmd_thread, "replies": cmd_replies, "message": cmd_message, "count": cmd_count,
     "calendar": cmd_calendar, "preview": cmd_preview,
+    "keyboard": cmd_keyboard, "press": cmd_press, "pressurl": cmd_pressurl, "switchinline": cmd_switchinline,
+    "inline": cmd_inline, "sendinline": cmd_sendinline, "start": cmd_start, "commands": cmd_commands, "menu": cmd_menu,
+    "setcommands": cmd_setcommands, "setmenu": cmd_setmenu, "answercb": cmd_answercb, "answerinline": cmd_answerinline,
+    "editinline": cmd_editinline,
     "wait": cmd_wait, "waitfor": cmd_waitfor, "flush": cmd_flush, "expect": cmd_expect, "set": cmd_set,
     "vars": cmd_vars, "capture": cmd_capture, "timeout": cmd_timeout, "nowait": cmd_nowait,
     "updates": cmd_updates, "account": cmd_account, "accounts": cmd_accounts, "help": cmd_help,
@@ -2945,6 +3491,14 @@ def run_line(acct, line):
     return result is not False
 
 
+def run_background(acct, word, rest):
+    tl.acct = acct
+    try:
+        COMMANDS[word](rest)
+    except Exception as e:
+        acct.out("error in background %s: %s: %s" % (word, type(e).__name__, e))
+
+
 def command(line):
     """Run one script line (variables expanded, `as NAME` honoured); returns False to stop."""
     line = line.strip()
@@ -2965,6 +3519,11 @@ def command(line):
                 return True
             acct, line = accounts[parts[1]], parts[2]
         with as_account(acct):
+            if line.endswith(" &"):    # run the command in the background (a press waits for the bot's answer)
+                word, _, rest = line[:-2].rstrip().partition(" ")
+                if word in COMMANDS:
+                    threading.Thread(target=run_background, args=(acct, word, rest.strip()), daemon=True).start()
+                    return True
             return run_line(acct, line)
 
 
@@ -3040,13 +3599,14 @@ def main():
     accounts["main"] = MAIN
     threading.Thread(target=receiver, daemon=True).start()
     threading.Thread(target=printer, daemon=True).start()
+    MAIN.bot_token = args.bot_token
     MAIN.start()
     tl.acct = MAIN
     if not MAIN.auth_ready.wait(60):
         out("login did not finish within 60 s (state: %s)" % MAIN.state["auth"])
         return 1
     MAIN.state["me"] = request({"@type": "getMe"})
-    if online_on:
+    if online_on and not MAIN.bot_token:
         go_online(True)
     out("logged in as %s (id %s, %s)" % (MAIN.state["me"].get("first_name"), MAIN.state["me"].get("id"),
                                          MAIN.state["me"].get("phone_number")))
@@ -3077,7 +3637,7 @@ def main():
     if save_history:
         save_history()
     for a in list(accounts.values()):
-        if online_on and a.state["me"]:
+        if online_on and a.state["me"] and not a.bot_token:
             with as_account(a):
                 go_online(False)
         a.send({"@type": "close"})

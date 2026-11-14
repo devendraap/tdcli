@@ -1,0 +1,52 @@
+# phone: +6570004201
+# Phase 3: commands, menu, start with a parameter, pressurl, switchinline.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Links Bot
+wait choose a username 15
+send @BotFather tdclilk42bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+me > AID
+open @tdclilk42bot
+echo --- commands and menu
+as bot setmenu Open https://example.com/app
+as bot expect menu button set
+as bot setcommands help=Show_help ping=Ping_the_bot
+as bot expect commands set: 2
+commands @tdclilk42bot
+expect /help - Show_help
+expect /ping - Ping_the_bot
+expect 2 command(s)
+menu $BOTID
+expect menu button: 'Open' -> https://example.com/app
+expect menu: /help, /ping
+commands
+expect usage: commands
+echo --- start with a parameter
+start $BOTID deep42
+expect started: message id
+as bot wait /start deep42 15
+echo --- pressurl and switchinline
+as bot send $AID --kb Site=url:https://example.com,Deep=url:https://t.me/tdclilk42bot?start=zz;Here=switchcur:cats,Pick=switch:dogs Links
+wait Bot: Links 15
+capture AM message
+keyboard $BOTID $AM
+expect [2] row 2 switch-inline "Here" query='cats' target=current chat
+expect [3] row 2 switch-inline "Pick" query='dogs' target=choose a chat
+pressurl $BOTID $AM 0
+expect url: https://example.com
+pressurl $BOTID $AM 1
+expect url: https://t.me/tdclilk42bot?start=zz (BotStart
+pressurl $BOTID $AM 2
+expect re is a .* button, not a url button
+switchinline $BOTID $AM 2
+expect switch inline: bot
+expect draft in chat
+switchinline $BOTID $AM 3 $BOTID
+expect draft in chat
+switchinline $BOTID $AM 0
+expect re is a .* button, not a switch-inline button

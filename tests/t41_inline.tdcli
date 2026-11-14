@@ -1,0 +1,76 @@
+# phone: +6570004101
+# Phase 3: inline queries. A makes a bot with inline mode on, asks it in the chat with B, sends a result (by id and by
+# index), B presses the button of the sent message and the bot edits it through its inline message id.
+account B +6570004102 --first Bob
+echo --- BotFather makes the bot, inline mode on
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Inline Bot
+wait choose a username 15
+send @BotFather tdcliin41bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+send @BotFather /setinline @tdcliin41bot
+wait placeholder 15
+send @BotFather Search cats
+wait Success 15
+send @BotFather /setinlinefeedback @tdcliin41bot
+wait percentage 15
+send @BotFather Enabled
+wait Success 15
+account bot --bot-token $TOKEN
+as bot me > BOTID
+as B me > BID
+me > AID
+open @tdcliin41bot
+contact add +6570004102 Bob
+expect re contact|added|imported|error
+echo --- inline query answered by the bot
+inline @tdcliin41bot $BID cats &
+as bot wait inline-query 20
+as bot expect query='cats'
+as bot capture Q query
+as bot answerinline $Q --cache 60 --kb More=more cat1 "Cat one" "a cat" cat2 "Cat two" "another cat"
+as bot expect answered inline query with 2 result(s)
+wait inline query id= 20
+capture IQ query
+expect re inline query id=\S+: 2 result
+echo --- the same query again is answered from the cache
+inline @tdcliin41bot $BID cats
+expect [0] id=cat1 article "Cat one"
+expect [1] id=cat2 article "Cat two"
+echo --- send result one by id
+sendinline $BID $IQ cat1
+expect sent: message id
+as B wait a cat 15
+as B capture BMSG message
+as B message $AID $BMSG
+as B expect via bot Tdcli Inline Bot
+as B keyboard $AID $BMSG
+as B expect [0] row 1 callback "More" data=more
+as bot wait chosen-inline 15
+as bot expect result=cat1
+as bot capture IID inline
+echo --- send result two by index, hiding the bot
+sendinline $BID $IQ #1 --hide-via
+expect sent: message id
+as B wait another cat 15
+echo --- B presses the button, the bot answers and edits through the inline id
+as B press $AID $BMSG 0 &
+as bot wait inline-callback-query 15
+as bot capture Q query
+as bot capture IID inline
+as bot answercb $Q More cats
+as B wait answer: toast "More cats" 15
+as bot editinline $IID a cat, and more
+as bot expect inline message edited
+wait a cat, and more 15
+echo --- an inline query with no results text and a missing result
+sendinline $BID $IQ nosuch
+expect error
+sendinline $BID $IQ #9
+expect no result #9
+inline
+expect usage: inline
+sendinline
+expect usage: sendinline

@@ -20,6 +20,7 @@ commands from `--script`, from stdin, or, at a terminal, from a prompt with line
 | `--timeout S` | request timeout (default 20 s; `timeout S` changes it in a script) |
 | `--nowait` | a send prints `(pending)` at once instead of waiting for the delivery result |
 | `--prompt TEXT` | prompt at a terminal (default `tdcli> `) |
+| `--bot-token TOKEN` | log in as a bot (`checkAuthenticationBotToken`) instead of a phone; also `account NAME --bot-token TOKEN` |
 | `--record FILE` | append every request and event to a JSONL file |
 | `--replay FILE` | after login, send the recorded requests again (see below) |
 | `--raw`, `--offline`, `--test-dc`, `--verbosity N` | as before |
@@ -51,6 +52,8 @@ a user id or `@username`.
               terminate | logout | online on|off
     Scripts   set | vars | capture | flush | wait | waitfor | expect | echo | sleep | timeout | nowait | updates | watch | raw
     Accounts  account | accounts | as
+    Bots      inline | sendinline | keyboard | press | pressurl | switchinline | start | commands | menu
+              bot account: setcommands | setmenu | answercb | answerinline | editinline
     Other     probe [write] | call | help | quit
 
 A send waits for `updateMessageSendSucceeded` or `Failed` and prints the final id (`sent: message id 12`, or
@@ -90,8 +93,8 @@ shows each command's usage.
   private chats), `vote CHAT MSGID INDEX...`, `retract` (needs `--revote`), `stoppoll`, `voters CHAT MSGID INDEX`,
   `pollinfo CHAT MSGID`.
 * Edit: `editcaption CHAT MSGID [--above] [TEXT]`, `editmedia CHAT MSGID photo|video|audio|animation|document PATH
-  [CAPTION]`, `editmarkup CHAT MSGID [TEXT=DATA|TEXT=url:URL|'|']...` (TDLib refuses inline keyboards for a user
-  account: "Only bots can use the method"; it works once a bot login exists).
+  [CAPTION]`, `editmarkup CHAT MSGID [TEXT=DATA|TEXT=url:URL|TEXT=switch:Q|TEXT=switchcur:Q|'|']...` (TDLib refuses inline keyboards for a user
+  account: "Only bots can use the method"; as a bot account it works, see phase 3).
 * Several ids: `delete CHAT ID ID...` and `forward FROM TO ID ID... [--copy] [--nocaption] [--silent]
   [--protect]`; `A-B` is every message of the chat between the two ids. `deletehistory CHAT [revoke]` (removes the chat
   from the list), `clearhistory CHAT [revoke]`, `unpinall`, `pinned CHAT [N]`, `markunread CHAT [off]`.
@@ -107,6 +110,41 @@ shows each command's usage.
   `calendar CHAT FILTER`, `history CHAT [N] [--from-id ID] [--offset N] [--all]` (pages until N messages).
 * Every content type prints: media as `<Video> 5s caption`, service messages as `* added: Bob`, `* removed: Bob`,
   `* pinned message N`, `* title changed to 'X'`, `* upgraded to supergroup N`, `* auto-delete set to N s`, and so on.
+
+## Bots and inline (phase 3)
+
+A bot is a second account of the same process: BotFather makes it and tdcli logs in with the token.
+
+    send @BotFather /newbot
+    wait choose a name 15
+    send @BotFather My Bot
+    wait choose a username 15
+    send @BotFather mytestbot
+    wait Use this token 15
+    capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}      # capture NAME re REGEX: first match in what this account printed
+    account bot --bot-token $TOKEN
+    open @mytestbot                                 # the user must know the bot before it can press, start, ask
+
+* `inline BOT [CHAT] QUERY [--offset OFF] [--location LAT LON]` prints `inline query id=N: K result(s)` and one line per
+  result, `[0] id=cat1 article "Cat one" - description`; `> NAME` or `capture Q query` keeps the query id. CHAT (@name,
+  +phone or number) is the chat the query is made from. `sendinline CHAT QUERYID RESULTID [--hide-via] [--silent]
+  [--reply MSGID]` sends one result; RESULTID may be `#N`, the index in the list. A bot needs `/setinline` (BotFather).
+* `keyboard CHAT MSGID` prints the buttons with an index, `[1] row 1 callback "Alert" data=alert`; the same lines follow a
+  message that arrives with a keyboard (and `  via bot NAME` follows a message sent through a bot). `press CHAT MSGID INDEX`
+  presses a callback button and prints `answer: toast "..."`, `answer: alert "..."`, `answer: url ...` or `answer: (empty)`
+  (waits up to 40 s; an unanswered press ends in an error after the server's 15 s hold). `pressurl` prints a url button's link
+  and what TDLib makes of it (`(BotStart ...)`). `switchinline CHAT MSGID INDEX [TARGET]` prints the bot and query and puts
+  `@bot query` in the draft of the target chat.
+* `start BOT [PARAM]`, `commands BOT` (`/cmd - description`), `menu BOT` (menu button and command menu). TDLib caches the full
+  info of a user for a while, so a second `commands` right after the bot changed its list may show the old one.
+* As a bot: `send` and `edit` take `--kb 'A=data,B=url:https://x;C=switchcur:query,D=switch:query'` (buttons by comma, rows by
+  semicolon); `setcommands CMD=DESC...` (a description needs 3 characters), `setmenu TEXT URL`, `answercb QUERYID [TEXT] [--alert]
+  [--url URL] [--cache S]`, `answerinline QUERYID [--cache S] [--personal] [--next OFF] [--kb SPEC] ID TITLE TEXT...`, `editinline
+  INLINE_ID [--kb SPEC] TEXT`, and the phase 2 `editmarkup`. The bot's updates print as `~ callback-query id=.. from=.. chat=..
+  msg=.. data=..`, `~ inline-callback-query ...`, `~ inline-query id=.. query=..` and `~ chosen-inline ... inline=ID`;
+  `capture Q query` and `capture I inline` keep the ids.
+* A trailing ` &` runs a command in the background, which a press needs: `press $BOT $MSG 0 &`, then `as bot wait callback-query`,
+  `as bot answercb $Q text`, `wait answer: toast`.
 
 ## Script syntax
 
@@ -184,5 +222,14 @@ Phase 2:
 * Custom emoji as a working feature: the `customemoji` entity is sent, but TDLib removes it for an account without
   Premium (`messages.getCustomEmojiDocuments` is a Stub), so it has no effect.
 * Voice waveform (optional in the task): not built.
+
+Phase 3:
+
+* Login-url buttons (`pressurl` on a login button, `getLoginUrlInfo`): `messages.requestUrlAuth` is a Stub and
+  `messages.acceptUrlAuth` is Refused; the node also refuses a bot's message with such a button (`BUTTON_TYPE_INVALID` on
+  `messages.sendMessage`), so no command was built.
+* Opening a bot menu button or any web app (mini apps are out of scope): `messages.requestWebView` and
+  `messages.requestSimpleWebView` are Refused. `menu` only prints the button.
+* Game buttons and payment (buy) buttons: games and payments are not served.
 
 Later phases list their blocked commands here.

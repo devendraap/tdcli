@@ -1,0 +1,84 @@
+# phone: +6570004001
+# Phase 3: bot login (--bot-token via `account`), keyboards, press (toast, alert, url), editmarkup as a bot.
+# A makes a bot with BotFather; a second tdcli account logs in with the token and acts as the bot.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Callback Bot
+wait choose a username 15
+send @BotFather tdclicb40bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+expect logged in as bot Tdcli Callback Bot
+as bot me > BOTID
+me > AID
+open @tdclicb40bot
+echo --- start: the bot receives /start
+start $BOTID
+expect started: message id
+as bot wait /start 15
+menu $BOTID
+expect menu button: commands
+expect menu: (no commands)
+commands $BOTID
+expect 0 command(s)
+echo --- the bot sends a message with a keyboard
+as bot send $AID --kb Count=count,Alert=alert;Silent=silent,Link=url:https://example.com Count: 0 > BM
+as bot expect sent: message id
+wait Count: 0 15
+capture AM message
+keyboard $BOTID $AM
+expect [0] row 1 callback "Count" data=count
+expect [1] row 1 callback "Alert" data=alert
+expect [2] row 2 callback "Silent" data=silent
+expect [3] row 2 url "Link" https://example.com
+echo --- press: toast
+press $BOTID $AM 0 &
+as bot wait callback-query 15
+as bot expect data=count
+as bot capture Q query
+as bot answercb $Q Counted 1
+as bot expect answered callback query
+wait answer: toast "Counted 1" 15
+echo --- the bot edits text and keyboard
+as bot edit $AID $BM --kb Again=again Count: 1
+as bot expect edited: message id
+wait Count: 1 15
+keyboard $BOTID $AM
+expect [0] row 1 callback "Again" data=again
+echo --- press: alert with the bot's own link
+press $BOTID $AM 0 &
+as bot wait callback-query 15
+as bot capture Q query
+as bot answercb $Q Careful --alert --url https://t.me/tdclicb40bot?start=x
+wait answer: alert "Careful" 15
+wait answer: url https://t.me/tdclicb40bot?start=x 5
+echo --- a button that is not a callback button
+as bot send $AID --kb Link=url:https://example.com,Go=go Second > BM2
+as bot expect sent: message id
+wait Second 15
+capture AM2 message
+press $BOTID $AM2 0
+expect is a url button, not a callback button
+press $BOTID $AM2 9
+expect no button 9
+press $BOTID $AM2 x
+expect bad button index
+echo --- press: nothing answered (a message the bot has not edited)
+sleep 1
+press $BOTID $AM2 1
+expect -t 30 re error .*(BOT_RESPONSE_TIMEOUT|not responding)
+echo --- editmarkup as a bot clears the keyboard
+as bot editmarkup $AID $BM2
+as bot expect markup edited: message id
+sleep 2
+keyboard $BOTID $AM2
+expect has no keyboard
+press $BOTID $AM2 1
+expect has no inline keyboard
+echo --- usage
+press
+expect usage: press
+keyboard
+expect usage: keyboard
