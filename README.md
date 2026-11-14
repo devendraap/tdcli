@@ -33,12 +33,20 @@ variable, failed capture). The last lines say how many.
 is sent as raw JSON; `call TYPE {...}` sends any TDLib request. CHAT is a chat id, `+PHONE` (imported as a contact),
 a user id or `@username`.
 
-    Info      me | contacts | chats [N] | history CHAT [N] | open CHAT | sessions | blocked | whois QUERY
+    Info      me | contacts | chats [N] | history CHAT [N] [--from-id ID] [--offset N] [--all] | open CHAT | sessions |
+              blocked | whois QUERY
     Messages  send | reply | edit | delete | forward | read | typing | draft | react | pin | unpin | mute | search | searchall
-    Files     sendfile | sendphoto | sendvoice | download
+    Files     sendfile | sendphoto | sendvoice | sendvideo | sendaudio | sendanimation | sendvideonote | sendsticker |
+              download
+    Kinds     sendlocation (also --live) | editlive | stoplive | sendvenue | sendcontact | senddice
     People    contact add|del | block | unblock
     Groups    group new|add|kick|leave|rename | channel ... | supergroup new
-    Rich      album | poll
+    Rich      album | poll (also --quiz) | vote | retract | stoppoll | voters | pollinfo
+    Edit      editcaption | editmedia | editmarkup
+    Chat      deletehistory | clearhistory | unpinall | pinned | markunread | mentions | readmentions
+    Reactions react | unreact | reactions | availablereactions | defaultreaction
+    Message   message | link | readdate | viewers | views | thread | replies | preview
+    Search    search | searchall | count | calendar
     Account   setname | setbio | setusername | setphoto | photos | delphoto | privacy | topchats | chatphoto | password |
               terminate | logout | online on|off
     Scripts   set | vars | capture | flush | wait | waitfor | expect | echo | sleep | timeout | nowait | updates | watch | raw
@@ -57,6 +65,48 @@ Other updates print as `~ ...` lines: `edited`, `content`, `deleted`, `interacti
 `updates only edited deleted` keeps some (names as in TDLib without `update`, any case); `updates` lists the types.
 `watch on` prints the JSON of the watch types instead of the one-line form; `raw on` prints every update as JSON.
 Service and media messages print as text: `* added: Bob`, `* title changed to 'X'`, `<Video> 5s`, `<Location> 1.0,2.0`.
+
+## Messages (phase 2)
+
+Options of a command come before the text (`send`, `reply`, `edit`) or anywhere after the path (files). `help COMMAND`
+shows each command's usage.
+
+* Text: `send CHAT [--md|--html] [--silent] [--protect] [--nopreview] [--entity TYPE:OFFSET:LENGTH[:ARG]]... TEXT`.
+  `--md` (MarkdownV2) and `--html` go through `parseTextEntities`. `--entity` adds explicit entities: `bold italic
+  underline strike spoiler code pre[:LANG] quote expandable mention hashtag cashtag url email phone botcommand
+  textlink:URL mentionname:USER_ID customemoji:ID`. TDLib drops custom emoji entities of a non-Premium account.
+  `--nopreview` sends without a link preview. `message CHAT MSGID` prints the entities of a text or caption.
+* Files: `sendphoto|sendvideo|sendaudio|sendanimation|sendvideonote|sendsticker|sendvoice|sendfile CHAT PATH [CAPTION]`
+  with `--spoiler`, `--above` (caption above the media), `--md`, `--html`, `--silent`, `--protect`, `--reply MSGID`.
+  Photo sizes are read from the PNG, JPEG, GIF or WebP header, video size and duration from the MP4 `moov` box
+  (`--size WxH` and `--duration S` override; TDLib reads video metadata itself). Audio takes `--title` and
+  `--performer`, a sticker `--emoji`. Animations should be MP4.
+* Places and others: `sendlocation CHAT LAT LON [--live SECONDS] [--heading DEG] [--proximity M]`, `editlive`,
+  `stoplive`, `sendvenue CHAT LAT LON TITLE ADDRESS`, `sendcontact CHAT +PHONE FIRST [LAST]`, `senddice CHAT [EMOJI]`.
+* Albums: `album CHAT PATH... [--caption TEXT | --captions 'A|B|C']`; the kind of each item follows its extension
+  (photo, video, audio, document). Without a caption option the captions stay `album N`.
+* Polls: `poll CHAT QUESTION OPT OPT... [--public] [--multi] [--revote] [--quiz INDEX[,INDEX] [--explanation TEXT]]
+  [--period SECONDS] [--close TIME]` (TIME: unix time, `+SECONDS`, or `YYYY-MM-DDTHH:MM`; polls go into groups, not
+  private chats), `vote CHAT MSGID INDEX...`, `retract` (needs `--revote`), `stoppoll`, `voters CHAT MSGID INDEX`,
+  `pollinfo CHAT MSGID`.
+* Edit: `editcaption CHAT MSGID [--above] [TEXT]`, `editmedia CHAT MSGID photo|video|audio|animation|document PATH
+  [CAPTION]`, `editmarkup CHAT MSGID [TEXT=DATA|TEXT=url:URL|'|']...` (TDLib refuses inline keyboards for a user
+  account: "Only bots can use the method"; it works once a bot login exists).
+* Several ids: `delete CHAT ID ID...` and `forward FROM TO ID ID... [--copy] [--nocaption] [--silent]
+  [--protect]`; `A-B` is every message of the chat between the two ids. `deletehistory CHAT [revoke]` (removes the chat
+  from the list), `clearhistory CHAT [revoke]`, `unpinall`, `pinned CHAT [N]`, `markunread CHAT [off]`.
+* Reactions: `unreact`, `reactions CHAT MSGID [EMOJI]` (who reacted), `availablereactions CHAT [MSGID]`,
+  `defaultreaction EMOJI`. Mentions: `mentions CHAT [--all]`, `readmentions CHAT`.
+* Info: `link`, `readdate`, `viewers`, `views`, `thread` and `replies` (for a channel post both go to its discussion
+  group), `message CHAT MSGID [--json]`, `preview TEXT`.
+* Search: `search CHAT [QUERY] [--filter F] [--from USER] [--from-id ID] [--offset N] [--limit N] [--all]`, filters
+  `photo video document audio voice url pinned mention unreadmention animation videonote poll photovideo chatphoto`.
+  Results are fetched page after page (`TDCLI_PAGE` sets the page size, default 100; the tests use 3) up to `--limit`
+  (default 20) or `--all`; the last line says `N match(es)` and, when more exist, `(total M)`. `searchall QUERY
+  [--filter F] [--date FROM TO] [--type private|group|channel] [--limit N] [--all]`, `count CHAT FILTER`,
+  `calendar CHAT FILTER`, `history CHAT [N] [--from-id ID] [--offset N] [--all]` (pages until N messages).
+* Every content type prints: media as `<Video> 5s caption`, service messages as `* added: Bob`, `* removed: Bob`,
+  `* pinned message N`, `* title changed to 'X'`, `* upgraded to supergroup N`, `* auto-delete set to N s`, and so on.
 
 ## Script syntax
 
@@ -111,7 +161,8 @@ longer exist). Without `--script` tdcli ends after the replay; with one it runs 
 
 ## Tests
 
-`tests/run.sh [SCRIPT...]` starts a horn-node on a throw-away database of the shared dev TiDB (127.0.0.1:4001; it
+`tests/run_all.sh` runs every script in batches (the server allows about 20 login codes per IP per hour, so a node
+serves at most 14 logins; each batch gets a fresh node). `tests/run.sh [SCRIPT...]` starts a horn-node on a throw-away database of the shared dev TiDB (127.0.0.1:4001; it
 never starts or stops the TiDB), runs `tests/t*.tdcli` (or the named scripts) and an interactive-mode test on a
 pseudo terminal, stops the node and drops the database. The patched TDLib dials only `127.0.0.1:8443`, so the runner
 takes the same lock directory as the R4 flows (`/tmp/r4-flow.lock`) and refuses to start when the port is busy.
@@ -123,4 +174,15 @@ the server limits login codes per phone number.
 ## Not built: not supported by Horn
 
 Nothing of phase 1 is blocked: login, `sendMessage`, edits, deletes, reactions, reads, typing and the updates are served.
+
+Phase 2:
+
+* Scheduled send (`--schedule TIME`), listing and sending scheduled messages: `messages.sendMessage`, `sendMedia`,
+  `sendMultiMedia` and `forwardMessages` with `schedule_date` answer `SCHEDULE_DATE_INVALID` for every date (the Horn
+  source says "Not built"); `messages.sendScheduledMessages` and `deleteScheduledMessages` are Refused and
+  `messages.getScheduledHistory` is a Stub.
+* Custom emoji as a working feature: the `customemoji` entity is sent, but TDLib removes it for an account without
+  Premium (`messages.getCustomEmojiDocuments` is a Stub), so it has no effect.
+* Voice waveform (optional in the task): not built.
+
 Later phases list their blocked commands here.

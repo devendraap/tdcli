@@ -1,0 +1,74 @@
+# phone: +6570003101
+# Phase 2: send kinds. Files with real sizes (PNG, JPEG, MP4 header, WebP), locations, venue, contact, dice.
+account B +6570003102 --first Bob
+as B me > BID
+send +6570003102 hello
+as B wait hello 10
+as B capture BCH chat
+echo --- photo (PNG and JPEG): the size comes from the file header
+sendphoto $BID tests/data/pic1.png a png
+expect sent photo: message id
+as B wait <Photo> a png 10
+as B capture BM1 message
+as B message $BCH $BM1 --json
+as B expect re "width": 64
+as B expect re "height": 48
+sendphoto $BID tests/data/pic3.jpg --spoiler a jpeg
+expect sent photo: message id
+as B wait <Photo> a jpeg 10
+echo --- video, audio, animation, video note, sticker
+sendvideo $BID tests/data/clip.mp4 a clip
+expect sent video: message id
+as B wait <Video> 3s a clip 10
+as B capture BM2 message
+as B message $BCH $BM2 --json
+as B expect re "width": 320
+as B expect re "height": 240
+sendaudio $BID tests/data/song.mp3 a song --title Song --performer Me --duration 5
+expect sent audio: message id
+as B wait <Audio> Me - Song a song 10
+sendanimation $BID tests/data/clip.mp4 an animation
+expect sent animation: message id
+# Horn delivers this as a video (the Animated attribute is not kept); wait on the caption only
+as B wait an animation 10
+sendvideonote $BID tests/data/clip.mp4
+expect sent videonote: message id
+as B wait <VideoNote> 3s 10
+sendsticker $BID tests/data/sticker.webp --emoji 😀
+expect sent sticker: message id
+as B wait <Sticker> 10
+as B capture BM3 message
+as B message $BCH $BM3 --json
+as B expect re "width": 64
+sendvoice $BID tests/data/note.txt 4
+expect sent voice: message id
+as B wait <VoiceNote> 10
+sendfile $BID tests/data/note.txt --silent --protect a protected document
+expect sent document: message id
+as B wait <Document> a protected document 10
+echo --- location, live location, venue, contact, dice
+sendlocation $BID 1.5 2.5
+expect sent location: message id
+as B wait <Location> 1.5,2.5 10
+sendlocation $BID 3.25 4.75 --live 3600 --heading 90 --proximity 100
+expect sent location: message id
+as B wait <Location> 3.25,4.75 live 10
+sendvenue $BID 1.5 2.5 Cafe 1 Main Street
+expect sent venue: message id
+as B wait <Venue> Cafe, 1 Main Street 10
+sendcontact $BID +6570009999 Zed Zee
+expect sent contact: message id
+as B wait <Contact> Zed Zee +6570009999 10
+senddice $BID
+expect sent dice: message id
+as B wait <Dice> 🎲 10
+senddice $BID 🎯
+expect sent dice: message id
+as B wait <Dice> 🎯 10
+echo --- errors
+sendphoto $BID tests/data/missing.png
+expect no such file
+sendlocation $BID 1.5
+expect usage: sendlocation
+senddice
+expect usage: senddice

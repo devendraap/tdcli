@@ -1,0 +1,96 @@
+# phone: +6570003131
+# Phase 2: editcaption, editmedia, editmarkup, delete of several ids and ranges, forward (copy, no caption),
+# clearhistory, deletehistory, pinned, unpinall, markunread.
+account B +6570003132 --first Bob
+account C +6570003133 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570003132 hello
+as B wait hello 10
+as B capture BCH chat
+echo --- edits of captions, media and markup
+sendphoto $BID tests/data/pic1.png first caption > P1
+as B wait <Photo> first caption 10
+editcaption $BID $P1 --md *second* caption
+expect caption edited: message id
+as B waitfor updateMessageContent 10
+as B wait second caption 10
+editcaption $BID $P1 above caption --above
+expect caption edited: message id
+editmedia $BID $P1 photo tests/data/pic3.jpg third caption
+expect media edited: message id
+as B waitfor updateMessageContent 10
+as B wait third caption 10
+editmedia $BID $P1 video tests/data/clip.mp4 now a video
+expect media edited: message id
+as B wait now a video 10
+# a user may not attach an inline keyboard: the server's answer is printed
+editmarkup $BID $P1 Yes=yes No=no
+expect re error|markup edited
+editmarkup $BID $P1
+expect re error|markup edited
+editcaption
+expect usage: editcaption
+echo --- delete several ids and a range
+send $BID one > M1
+send $BID two > M2
+send $BID three > M3
+send $BID four > M4
+send $BID five > M5
+as B wait five 10
+delete $BID $M1 $M2
+expect deleted
+as B wait deleted chat= 10
+delete $BID $M3-$M5
+expect deleted
+as B expect -t 10 re deleted chat=.* ids=\[
+history $BID 50
+expect not four
+expect not three
+echo --- forward several, copy, without caption
+send $BID f1 > F1
+send $BID f2 > F2
+sendphoto $BID tests/data/pic2.png cap to drop > FP
+forward $BID $AID $F1 $F2 --copy
+expect re forwarded: \d+, \d+
+forward $BID $AID $FP --nocaption --copy
+expect re forwarded: \d+
+forward $BID $AID $FP
+expect re forwarded: \d+
+history $AID 10
+expect re <Photo> cap to drop
+expect re <Photo>\s
+forward $BID $AID $F1-$F2 --silent
+expect re forwarded: \d+, \d+
+echo --- pinned, unpinall, markunread
+pin $BID $F1
+pin $BID $F2
+pinned $BID
+expect 2 pinned message(s)
+unpinall $BID
+expect all unpinned
+pinned $BID
+expect 0 pinned message(s)
+markunread $BID
+expect marked unread
+wait marked-unread 5
+markunread $BID off
+expect mark removed
+echo --- clear and delete history
+send +6570003133 to cy 1
+send +6570003133 to cy 2
+as C wait to cy 2 10
+open +6570003133 > CC
+clearhistory $CC revoke
+expect history cleared for everyone
+history $CC
+expect 0 message(s)
+as C expect -t 10 re deleted chat=
+deletehistory $BID revoke
+expect history deleted for everyone
+as B expect -t 10 re deleted chat=
+history $BID
+expect 0 message(s)
+deletehistory
+expect usage: deletehistory

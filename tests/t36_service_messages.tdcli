@@ -1,0 +1,31 @@
+# phone: +6570003161
+# Phase 2: service messages print as text (member added or removed, pinned, title changed, upgrade, auto-delete time).
+account B +6570003162 --first Bob
+account C +6570003163 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570003162
+open +6570003163
+group new Crew $BID > G
+as B wait * group created: 'Crew' 10
+group add $G $CID
+as B wait * added: 10
+group rename $G Crew Two
+as B wait * title changed to 'Crew Two' 10
+send $G pin me > PM
+as B wait pin me 10
+pin $G $PM
+as B wait * pinned message 10
+group kick $G $CID
+as B wait * removed: 10
+call setChatMessageAutoDeleteTime {"chat_id": $G, "message_auto_delete_time": 86400}
+as B wait * auto-delete set to 86400 s 10
+call upgradeBasicGroupChatToSupergroupChat {"chat_id": $G}
+as B wait * upgraded 10
+send $BID hi bob
+as B wait hi bob 10
+call setChatMessageAutoDeleteTime {"chat_id": $BID, "message_auto_delete_time": 604800}
+as B wait * auto-delete set to 604800 s 10
+call setChatMessageAutoDeleteTime {"chat_id": $BID, "message_auto_delete_time": 0}
+as B wait * auto-delete set to 0 s 10

@@ -25,7 +25,12 @@ Groups        group new TITLE USER_ID... | group add CHAT USER_ID | group kick C
 Channels      channel join|joinlink|checklink|username|photo|slow|invite|links|requests|approve|decline|ban|unban|
               promote|demote|members|log|info|hidemembers|find|delete ...   (`channel` alone lists the arguments)
               (works on channels and megagroups; CHAT can be @username)
-Rich          album CHAT PATH PATH... | poll CHAT QUESTION OPTION... [--public] [--multi]
+Rich          album CHAT PATH PATH... [--caption TEXT] | poll CHAT QUESTION OPTION... [--public] [--multi] [--quiz N]
+Phase 2       see `help COMMAND` for: sendvideo sendaudio sendanimation sendvideonote sendsticker sendlocation editlive
+              stoplive sendvenue sendcontact senddice vote retract stoppoll voters pollinfo editcaption editmedia
+              editmarkup deletehistory clearhistory unpinall pinned markunread unreact reactions availablereactions
+              defaultreaction mentions readmentions link readdate viewers views thread replies message count calendar
+              preview; send/reply/edit take --md --html --silent --protect --nopreview --entity
 Account       setname FIRST [LAST] | setbio TEXT | setusername NAME | setphoto PATH | photos [USER_ID] | delphoto ID
               privacy status|photo|phone|invites|forwards|findbyphone|calls|bio|birthdate [all|contacts|nobody]
               topchats | chatphoto CHAT PATH
@@ -46,7 +51,9 @@ import json
 import os
 import queue
 import re
+import base64
 import shlex
+import struct
 import sys
 import threading
 import time
@@ -340,6 +347,10 @@ def text_of(content):
         loc = content["location"]
         return "<Location> %s,%s" % (loc.get("latitude"), loc.get("longitude")) + \
             (" live %ss" % content["live_period"] if content.get("live_period") else "")
+    if t == "messageLiveLocation":
+        loc = content["location"]
+        return "<Location> %s,%s live %ss" % (loc["location"].get("latitude"), loc["location"].get("longitude"),
+                                              loc.get("live_period"))
     if t == "messageVenue":
         v = content["venue"]
         return "<Venue> %s, %s" % (v.get("title"), v.get("address"))
@@ -375,6 +386,22 @@ def text_of(content):
         return "* upgraded from group %s (%r)" % (content.get("basic_group_id"), content.get("title"))
     if t == "messageChatSetMessageAutoDeleteTime":
         return "* auto-delete set to %s s" % content.get("message_auto_delete_time")
+    if t == "messageChatSetTheme":
+        return "* theme set to %r" % (content.get("theme_name") or content.get("theme"))
+    if t == "messageProximityAlertTriggered":
+        return "* proximity alert: distance %s m" % content.get("distance")
+    if t == "messageChatOwnerChanged":
+        return "* owner changed to %s" % user_name(content.get("new_owner_user_id"))
+    if t == "messageChatOwnerLeft":
+        return "* owner left"
+    if t == "messageChatHasProtectedContentToggled":
+        return "* protected content %s" % ("on" if content.get("new_has_protected_content") else "off")
+    if t == "messageAnimatedEmoji":
+        return "<AnimatedEmoji> %s" % content.get("emoji")
+    if t == "messageExpiredVideoNote":
+        return "* expired video note"
+    if t == "messageExpiredVoiceNote":
+        return "* expired voice note"
     if t == "messageExpiredPhoto":
         return "* expired photo"
     if t == "messageExpiredVideo":
@@ -635,16 +662,6 @@ def report_sent(label, pending):
     return final
 
 
-def send_content(chat, content, reply=None, label="sent"):
-    req = {"@type": "sendMessage", "chat_id": chat, "input_message_content": content}
-    if reply:
-        req["reply_to"] = reply_to(reply)
-    r = request(req)
-    if check(r):
-        report_sent(label, r)
-    return r
-
-
 def sender_of(uid):
     return {"@type": "messageSenderUser", "user_id": int(uid)}
 
@@ -691,19 +708,6 @@ def cmd_chats(rest):
     out("%d chat(s)" % len(r.get("chat_ids", [])))
 
 
-def cmd_history(rest):
-    p = shlex.split(rest)
-    chat = resolve_chat(p[0]) if p else None
-    if chat is None:
-        return
-    r = request({"@type": "getChatHistory", "chat_id": chat, "from_message_id": 0, "offset": 0,
-                 "limit": int(p[1]) if len(p) > 1 else 20, "only_local": False})
-    if check(r):
-        for m in reversed(r.get("messages") or []):
-            show_message(m)
-        out("%d message(s)" % len(r.get("messages") or []))
-
-
 def cmd_open(rest):
     chat = resolve_chat(rest.strip())
     if chat is not None:
@@ -718,57 +722,6 @@ def cmd_whois(rest):
             out("%s  %s" % (uid, user_name(uid)))
             publish("user", uid, uid == r["user_ids"][0])
         out("%d match(es)" % len(r.get("user_ids", [])))
-
-
-def cmd_send(rest):
-    ref, _, text = rest.partition(" ")
-    chat = resolve_chat(ref) if ref else None
-    if chat is not None and text.strip():
-        send_content(chat, {"@type": "inputMessageText", "text": ftext(text)})
-    elif chat is not None or not ref:
-        out("usage: send CHAT TEXT")
-
-
-def cmd_reply(rest):
-    p = rest.split(None, 2)
-    if len(p) < 3:
-        return out("usage: reply CHAT MSGID TEXT")
-    chat = resolve_chat(p[0])
-    if chat is not None:
-        send_content(chat, {"@type": "inputMessageText", "text": ftext(p[2])}, reply=p[1], label="replied")
-
-
-def cmd_edit(rest):
-    p = rest.split(None, 2)
-    if len(p) < 3:
-        return out("usage: edit CHAT MSGID TEXT")
-    chat = resolve_chat(p[0])
-    if chat is not None:
-        r = request({"@type": "editMessageText", "chat_id": chat, "message_id": int(p[1]),
-                     "input_message_content": {"@type": "inputMessageText", "text": ftext(p[2])}})
-        check(r, "edited: message id %s" % r.get("id"))
-
-
-def cmd_delete(rest):
-    p = rest.split()
-    if len(p) < 2:
-        return out("usage: delete CHAT MSGID [me]")
-    chat = resolve_chat(p[0])
-    if chat is not None:
-        check(request({"@type": "deleteMessages", "chat_id": chat, "message_ids": [int(p[1])],
-                       "revoke": not (len(p) > 2 and p[2] == "me")}), "deleted")
-
-
-def cmd_forward(rest):
-    p = rest.split()
-    if len(p) < 3:
-        return out("usage: forward FROM_CHAT TO_CHAT MSGID")
-    src, dst = resolve_chat(p[0]), resolve_chat(p[1])
-    if src is not None and dst is not None:
-        r = request({"@type": "forwardMessages", "chat_id": dst, "from_chat_id": src, "message_ids": [int(p[2])],
-                     "send_copy": False, "remove_caption": False})
-        if check(r):
-            out("forwarded: %s" % ", ".join(str(m["id"]) for m in r.get("messages", []) if m))
 
 
 def cmd_read(rest):
@@ -846,57 +799,12 @@ def cmd_mute(rest):
           "muted for %d s" % secs if secs else "unmuted")
 
 
-def cmd_search(rest):
-    ref, _, q = rest.partition(" ")
-    chat = resolve_chat(ref) if ref else None
-    if chat is None or not q.strip():
-        return out("usage: search CHAT QUERY") if chat is not None or not ref else None
-    r = request({"@type": "searchChatMessages", "chat_id": chat, "query": q, "from_message_id": 0, "offset": 0,
-                 "limit": 20, "filter": {"@type": "searchMessagesFilterEmpty"}})
-    if check(r):
-        for m in r.get("messages") or []:
-            show_message(m)
-        out("%d match(es)" % len(r.get("messages") or []))
-
-
-def cmd_searchall(rest):
-    r = request({"@type": "searchMessages", "chat_list": {"@type": "chatListMain"}, "query": rest, "offset": "",
-                 "limit": 20, "filter": {"@type": "searchMessagesFilterEmpty"}, "min_date": 0, "max_date": 0})
-    if check(r):
-        for m in r.get("messages") or []:
-            show_message(m)
-        out("%d match(es)" % len(r.get("messages") or []))
-
-
 def file_input(path):
     path = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(path):
         out("no such file: " + path)
         return None
     return {"@type": "inputFileLocal", "path": path}
-
-
-def cmd_sendfile(rest, kind="document"):
-    p = shlex.split(rest)
-    if len(p) < 2:
-        return out("usage: send%s CHAT PATH%s" % (kind if kind != "document" else "file",
-                                                  " [SECONDS]" if kind == "voice" else " [CAPTION]"))
-    chat = resolve_chat(p[0])
-    f = file_input(p[1]) if chat is not None else None
-    if f is None:
-        return
-    caption = ftext(" ".join(p[2:]) if kind != "voice" else "")
-    if kind == "document":
-        content = {"@type": "inputMessageDocument", "document": {"@type": "inputDocument", "document": f},
-                   "caption": caption}
-    elif kind == "photo":
-        content = {"@type": "inputMessagePhoto", "photo": {"@type": "inputPhoto", "photo": f, "width": 1,
-                                                           "height": 1}, "caption": caption}
-    else:
-        content = {"@type": "inputMessageVoiceNote", "voice_note": {
-            "@type": "inputVoiceNote", "voice_note": f, "duration": int(p[2]) if len(p) > 2 else 1},
-            "caption": caption}
-    send_content(chat, content, label="sent " + kind)
 
 
 def cmd_download(rest):
@@ -1146,58 +1054,6 @@ def cmd_chan(rest):
             "approve|decline CHAT USER | ban CHAT USER [SECS] | unban CHAT USER | promote CHAT USER [TITLE] | "
             "demote CHAT USER | members CHAT [recent|admins|banned|search:Q] | log CHAT [N] | info CHAT | "
             "hidemembers CHAT on|off | find QUERY | delete CHAT")
-
-
-def cmd_album(rest):
-    p = shlex.split(rest)
-    if len(p) < 3:
-        return out("usage: album CHAT PATH PATH... (2 to 10 photos or documents; photo if the extension is an image)")
-    chat = resolve_chat(p[0])
-    if chat is None:
-        return
-    contents = []
-    for i, path in enumerate(p[1:]):
-        f = file_input(path)
-        if f is None:
-            return
-        cap = ftext("album %d" % (i + 1))
-        if path.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-            contents.append({"@type": "inputMessagePhoto", "photo": {"@type": "inputPhoto", "photo": f, "width": 1,
-                                                                    "height": 1}, "caption": cap})
-        else:
-            contents.append({"@type": "inputMessageDocument", "document": {"@type": "inputDocument", "document": f},
-                             "caption": cap})
-    r = request({"@type": "sendMessageAlbum", "chat_id": chat, "input_message_contents": contents})
-    if check(r):
-        msgs = r.get("messages", [])
-        if NOWAIT[0]:
-            ids = [m["id"] for m in msgs]
-        else:
-            evs = wait_sent([m["id"] for m in msgs])
-            ids = [e["message"]["id"] if e and e["@type"] == "updateMessageSendSucceeded" else m["id"]
-                   for m, e in zip(msgs, evs)]
-            for m, e in zip(msgs, evs):
-                if e and e["@type"] == "updateMessageSendFailed":
-                    out("FAILED album message %s: %s %s" % (m["id"], (e.get("error") or {}).get("code"),
-                                                           (e.get("error") or {}).get("message")))
-        out("album sent: ids %s" % ids)
-        if ids:
-            publish("message", ids[0])
-
-
-def cmd_poll(rest):
-    p = shlex.split(rest)
-    if len(p) < 4:
-        return out("usage: poll CHAT QUESTION OPTION OPTION... [--public] [--multi]")
-    flags = [x for x in p if x in ("--public", "--multi")]
-    p = [x for x in p if x not in flags]
-    chat = resolve_chat(p[0])
-    if chat is not None:
-        send_content(chat, {"@type": "inputMessagePoll", "question": ftext(p[1]),
-                            "options": [{"@type": "inputPollOption", "text": ftext(o)} for o in p[2:]],
-                            "is_anonymous": "--public" not in flags, "allows_multiple_answers": "--multi" in flags,
-                            "type": {"@type": "inputPollTypeRegular"}, "open_period": 0, "close_date": 0,
-                            "is_closed": False}, label="poll")
 
 
 def cmd_chatphoto(rest):
@@ -1657,19 +1513,1195 @@ def cmd_accounts(rest):
 
 # --- help ---------------------------------------------------------------------------------------------------------
 
+# --- phase 2: messages -----------------------------------------------------------------------------------------------
+
+def split_opts(tokens, spec, repeat=("--entity",)):
+    """Take the options named in `spec` ({'--name': number of values}) out of `tokens`, wherever they stand.
+    Returns (the other tokens, {name: True | value | [values]})."""
+    rest, opts, i = [], {}, 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t in spec:
+            n = spec[t]
+            if n and i + n >= len(tokens):
+                raise ValueError("option %s needs %d value(s)" % (t, n))
+            vals = tokens[i + 1:i + 1 + n]
+            v = True if n == 0 else vals[0] if n == 1 else vals
+            if t in repeat:
+                opts.setdefault(t, []).append(v)
+            else:
+                opts[t] = v
+            i += 1 + n
+        else:
+            rest.append(t)
+            i += 1
+    return rest, opts
+
+
+def lead_opts(text, spec, repeat=("--entity",)):
+    """Options at the start of a free-text argument (`--md --silent text`); returns (opts, the text left)."""
+    opts = {}
+    text = text.strip()
+    while text.startswith("--"):
+        name, _, after = text.partition(" ")
+        if name not in spec:
+            break
+        n = spec[name]
+        after = after.lstrip()
+        vals = []
+        for _ in range(n):
+            v, _, after = after.partition(" ")
+            if not v:
+                raise ValueError("option %s needs %d value(s)" % (name, n))
+            vals.append(v)
+            after = after.lstrip()
+        v = True if n == 0 else vals[0] if n == 1 else vals
+        if name in repeat:
+            opts.setdefault(name, []).append(v)
+        else:
+            opts[name] = v
+        text = after
+    return opts, text
+
+
+def server_time():
+    r = request({"@type": "getOption", "name": "unix_time"})
+    try:
+        return int(r["value"])
+    except (KeyError, ValueError, TypeError):
+        return int(time.time())
+
+
+def parse_time(s):
+    """A unix time, `+SECONDS` from the server clock, or a local `YYYY-MM-DD[THH:MM[:SS]]`."""
+    s = s.strip()
+    if s.startswith("+"):
+        return server_time() + int(s[1:])
+    if s.lstrip("-").isdigit():
+        return int(s)
+    for f in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d"):
+        try:
+            return int(time.mktime(time.strptime(s, f)))
+        except ValueError:
+            pass
+    raise ValueError("bad time %r (unix time, +SECONDS or YYYY-MM-DDTHH:MM)" % s)
+
+
+def send_options(o):
+    """messageSendOptions from --silent and --protect."""
+    opts = {"@type": "messageSendOptions", "disable_notification": bool(o.get("--silent")),
+            "from_background": False, "protect_content": bool(o.get("--protect")),
+            "update_order_of_installed_sticker_sets": False}
+    return opts
+
+
+ENTITY_TYPES = {"bold": "Bold", "italic": "Italic", "underline": "Underline", "strike": "Strikethrough",
+                "spoiler": "Spoiler", "code": "Code", "pre": "Pre", "mention": "Mention", "hashtag": "Hashtag",
+                "cashtag": "Cashtag", "botcommand": "BotCommand", "url": "Url", "email": "EmailAddress",
+                "phone": "PhoneNumber", "quote": "BlockQuote", "expandable": "ExpandableBlockQuote",
+                "textlink": "TextUrl", "mentionname": "MentionName", "customemoji": "CustomEmoji"}
+
+
+def parse_entity(spec):
+    """`TYPE:OFFSET:LENGTH[:ARG]` -> textEntity (textlink URL, mentionname USER_ID, customemoji ID, pre LANGUAGE)."""
+    p = spec.split(":", 3)
+    if len(p) < 3 or p[0] not in ENTITY_TYPES:
+        raise ValueError("bad entity %r (TYPE:OFFSET:LENGTH[:ARG], types: %s)" % (spec, " ".join(ENTITY_TYPES)))
+    t = {"@type": "textEntityType" + ENTITY_TYPES[p[0]]}
+    arg = p[3] if len(p) > 3 else ""
+    if p[0] == "textlink":
+        t["url"] = arg
+    elif p[0] == "mentionname":
+        t["user_id"] = int(arg)
+    elif p[0] == "customemoji":
+        t["custom_emoji_id"] = arg
+    elif p[0] == "pre" and arg:
+        t = {"@type": "textEntityTypePreCode", "language": arg}
+    return {"@type": "textEntity", "offset": int(p[1]), "length": int(p[2]), "type": t}
+
+
+def build_text(text, o):
+    """formattedText of `text` with --md / --html parsing and --entity additions; None after printing an error."""
+    ft = ftext(text)
+    if o.get("--md") or o.get("--html"):
+        mode = {"@type": "textParseModeHTML"} if o.get("--html") else {"@type": "textParseModeMarkdown", "version": 2}
+        r = request({"@type": "parseTextEntities", "text": text, "parse_mode": mode})
+        if is_error(r):
+            out("error " + err_text(r))
+            return None
+        ft = r
+    if o.get("--entity"):
+        ft = dict(ft)
+        ft["entities"] = list(ft.get("entities") or []) + [parse_entity(e) for e in o["--entity"]]
+    return ft
+
+
+def image_size(path):
+    """(width, height) from the header of a PNG, JPEG, GIF or WebP file (struct only), or None."""
+    try:
+        with open(path, "rb") as f:
+            h = f.read(32)
+            if h[:8] == b"\x89PNG\r\n\x1a\n" and h[12:16] == b"IHDR":
+                return struct.unpack(">II", h[16:24])
+            if h[:4] == b"GIF8":
+                return struct.unpack("<HH", h[6:10])
+            if h[:4] == b"RIFF" and h[8:12] == b"WEBP":
+                k = h[12:16]
+                if k == b"VP8 ":
+                    w, hh = struct.unpack("<HH", h[26:30])
+                    return w & 0x3fff, hh & 0x3fff
+                if k == b"VP8L":
+                    b = struct.unpack("<I", h[21:25])[0]
+                    return (b & 0x3fff) + 1, ((b >> 14) & 0x3fff) + 1
+                if k == b"VP8X":
+                    return (int.from_bytes(h[24:27], "little") + 1, int.from_bytes(h[27:30], "little") + 1)
+                return None
+            if h[:2] == b"\xff\xd8":
+                f.seek(2)
+                while True:
+                    b = f.read(1)
+                    while b and b != b"\xff":
+                        b = f.read(1)
+                    m = f.read(1)
+                    while m == b"\xff":
+                        m = f.read(1)
+                    if not m:
+                        return None
+                    m = m[0]
+                    if m in (0xd8, 0x01) or 0xd0 <= m <= 0xd7:
+                        continue
+                    ln = struct.unpack(">H", f.read(2))[0]
+                    if 0xc0 <= m <= 0xcf and m not in (0xc4, 0xc8, 0xcc):
+                        d = f.read(5)
+                        hh, w = struct.unpack(">HH", d[1:5])
+                        return w, hh
+                    f.seek(ln - 2, 1)
+    except (OSError, struct.error):
+        pass
+    return None
+
+
+def mp4_info(path):
+    """(duration in seconds, width, height) from the moov box of an MP4 or MOV file, or None."""
+    try:
+        with open(path, "rb") as f:
+            size_of_file = os.path.getsize(path)
+            found = {}
+
+            def walk(pos, end, depth):
+                while pos + 8 <= end:
+                    f.seek(pos)
+                    size, typ = struct.unpack(">I4s", f.read(8))
+                    hdr = 8
+                    if size == 1:
+                        size, hdr = struct.unpack(">Q", f.read(8))[0], 16
+                    elif size == 0:
+                        size = end - pos
+                    if size < hdr:
+                        return
+                    if typ in (b"moov", b"trak") and depth < 3:
+                        walk(pos + hdr, pos + size, depth + 1)
+                    elif typ == b"mvhd" and "dur" not in found:
+                        f.seek(pos + hdr)
+                        d = f.read(32)
+                        if d[0] == 1:
+                            ts, du = struct.unpack(">IQ", d[20:32])
+                        else:
+                            ts, du = struct.unpack(">II", d[12:20])
+                        found["dur"] = du / ts if ts else 0
+                    elif typ == b"tkhd" and "wh" not in found:
+                        f.seek(pos + size - 8)
+                        w, h = struct.unpack(">II", f.read(8))
+                        if w and h:
+                            found["wh"] = (w >> 16, h >> 16)
+                    pos += size
+
+            walk(0, size_of_file, 0)
+            if "wh" in found or "dur" in found:
+                w, h = found.get("wh", (0, 0))
+                return int(round(found.get("dur", 0))), w, h
+    except (OSError, struct.error):
+        pass
+    return None
+
+
+def parse_size(s):
+    w, _, h = s.lower().partition("x")
+    return int(w), int(h)
+
+
+MEDIA_SPEC = {"--silent": 0, "--protect": 0, "--spoiler": 0, "--above": 0, "--md": 0, "--html": 0,
+              "--entity": 1, "--duration": 1, "--size": 1, "--title": 1, "--performer": 1, "--emoji": 1,
+              "--reply": 1}
+VIDEO_EXT = (".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi")
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
+AUDIO_EXT = (".mp3", ".m4a", ".ogg", ".oga", ".wav", ".flac", ".aac", ".opus")
+
+
+def media_dims(path, o, default_w=1, default_h=1):
+    """(duration, width, height) for a media file: from --duration / --size, else the file header."""
+    dur, w, h = None, None, None
+    info = mp4_info(path) if path.lower().endswith(VIDEO_EXT) else None
+    if info:
+        dur, w, h = info
+    else:
+        im = image_size(path)
+        if im:
+            w, h = im
+    if o.get("--duration"):
+        dur = int(o["--duration"])
+    if o.get("--size"):
+        w, h = parse_size(o["--size"])
+    return dur or 1, w or default_w, h or default_h
+
+
+def media_content(kind, path, caption, o, extra=None):
+    """The InputMessageContent of a file of `kind` (document photo voice video audio animation videonote sticker)."""
+    f = file_input(path)
+    if f is None:
+        return None
+    path = f["path"]
+    dur, w, h = media_dims(path, o)
+    if kind == "document":
+        return {"@type": "inputMessageDocument", "document": {"@type": "inputDocument", "document": f}, "caption": caption}
+    if kind == "photo":
+        im = image_size(path)
+        if im:
+            w, h = im
+        if o.get("--size"):
+            w, h = parse_size(o["--size"])
+        return {"@type": "inputMessagePhoto", "photo": {"@type": "inputPhoto", "photo": f, "width": w, "height": h},
+                "caption": caption, "show_caption_above_media": bool(o.get("--above")),
+                "has_spoiler": bool(o.get("--spoiler"))}
+    if kind == "voice":
+        return {"@type": "inputMessageVoiceNote", "voice_note": {
+            "@type": "inputVoiceNote", "voice_note": f, "duration": int(extra) if extra else dur}, "caption": caption}
+    if kind == "video":
+        return {"@type": "inputMessageVideo", "video": {"@type": "inputVideo", "video": f, "duration": dur, "width": w,
+                                                        "height": h, "supports_streaming": True},
+                "caption": caption, "show_caption_above_media": bool(o.get("--above")),
+                "has_spoiler": bool(o.get("--spoiler"))}
+    if kind == "animation":
+        return {"@type": "inputMessageAnimation", "animation": {"@type": "inputAnimation", "animation": f,
+                                                                "duration": dur, "width": w, "height": h},
+                "caption": caption, "show_caption_above_media": bool(o.get("--above")),
+                "has_spoiler": bool(o.get("--spoiler"))}
+    if kind == "audio":
+        return {"@type": "inputMessageAudio", "audio": {"@type": "inputAudio", "audio": f, "duration": dur,
+                                                        "title": o.get("--title", ""),
+                                                        "performer": o.get("--performer", "")}, "caption": caption}
+    if kind == "videonote":
+        return {"@type": "inputMessageVideoNote", "video_note": {"@type": "inputVideoNote", "video_note": f,
+                                                                 "duration": dur, "length": min(w, h) if w > 1 else 240}}
+    if kind == "sticker":
+        im = image_size(path)
+        if im:
+            w, h = im
+        return {"@type": "inputMessageSticker", "sticker": {"@type": "inputSticker", "sticker": f, "width": w,
+                                                            "height": h}, "emoji": o.get("--emoji", "\U0001F600")}
+    return None
+
+
+def kind_of_path(path):
+    p = path.lower()
+    return "photo" if p.endswith(IMAGE_EXT) else "video" if p.endswith(VIDEO_EXT) else \
+        "audio" if p.endswith(AUDIO_EXT) else "document"
+
+
+def send_content(chat, content, reply=None, label="sent", options=None):
+    req = {"@type": "sendMessage", "chat_id": chat, "input_message_content": content}
+    if reply:
+        req["reply_to"] = reply_to(reply)
+    if options:
+        req["options"] = options
+    r = request(req)
+    if check(r):
+        report_sent(label, r)
+    return r
+
+
+SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1}
+
+
+def text_message(chat, text, o, reply=None, label="sent"):
+    ft = build_text(text, o)
+    if ft is None:
+        return
+    content = {"@type": "inputMessageText", "text": ft}
+    if o.get("--nopreview"):
+        content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
+    send_content(chat, content, reply=reply, label=label, options=send_options(o))
+
+
+def cmd_send(rest):
+    ref, _, text = rest.partition(" ")
+    chat = resolve_chat(ref) if ref else None
+    if chat is None:
+        return out("usage: send CHAT [--md|--html] [--silent] [--protect] [--nopreview] "
+                   "[--entity T:OFF:LEN[:ARG]] TEXT") if not ref else None
+    o, text = lead_opts(text, SEND_SPEC)
+    if text.strip() or o.get("--entity"):
+        text_message(chat, text, o)
+    else:
+        out("usage: send CHAT [--md|--html] [--silent] [--protect] [--nopreview] "
+            "[--entity T:OFF:LEN[:ARG]] TEXT")
+
+
+def cmd_reply(rest):
+    p = rest.split(None, 2)
+    if len(p) < 3:
+        return out("usage: reply CHAT MSGID [--md|--html|--silent|--protect|--nopreview] TEXT")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        o, text = lead_opts(p[2], SEND_SPEC)
+        text_message(chat, text, o, reply=p[1], label="replied")
+
+
+def cmd_edit(rest):
+    p = rest.split(None, 2)
+    if len(p) < 3:
+        return out("usage: edit CHAT MSGID [--md|--html|--nopreview] TEXT")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        o, text = lead_opts(p[2], SEND_SPEC)
+        ft = build_text(text, o)
+        if ft is None:
+            return
+        content = {"@type": "inputMessageText", "text": ft}
+        if o.get("--nopreview"):
+            content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
+        r = request({"@type": "editMessageText", "chat_id": chat, "message_id": int(p[1]),
+                     "input_message_content": content})
+        check(r, "edited: message id %s" % r.get("id"))
+
+
+def cmd_sendfile(rest, kind="document"):
+    p = shlex.split(rest)
+    name = "send" + (kind if kind != "document" else "file")
+    if len(p) < 2:
+        return out("usage: %s CHAT PATH%s [options]" % (name, " [SECONDS]" if kind == "voice" else " [CAPTION]"))
+    p, o = split_opts(p, MEDIA_SPEC)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    seconds = None
+    if kind == "voice":
+        seconds = p[2] if len(p) > 2 else None
+        caption = ftext("")
+    else:
+        caption = build_text(" ".join(p[2:]), o)
+        if caption is None:
+            return
+    content = media_content(kind, p[1], caption, o, seconds)
+    if content is None:
+        return
+    send_content(chat, content, reply=o.get("--reply"), label="sent " + kind, options=send_options(o))
+
+
+def cmd_sendlocation(rest):
+    p, o = split_opts(shlex.split(rest), {"--live": 1, "--heading": 1, "--proximity": 1, "--accuracy": 1,
+                                          "--silent": 0, "--protect": 0, "--reply": 1})
+    if len(p) < 3:
+        return out("usage: sendlocation CHAT LATITUDE LONGITUDE [--live SECONDS] [--heading DEGREES] "
+                   "[--proximity METERS] [--accuracy METERS]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    loc = {"@type": "location", "latitude": float(p[1]), "longitude": float(p[2]),
+           "horizontal_accuracy": float(o.get("--accuracy", 0))}
+    if o.get("--live"):
+        content = {"@type": "inputMessageLiveLocation", "location": {
+            "@type": "liveLocation", "location": loc, "live_period": int(o["--live"]),
+            "heading": int(o.get("--heading", 0)), "proximity_alert_radius": int(o.get("--proximity", 0))}}
+    else:
+        content = {"@type": "inputMessageLocation", "location": loc}
+    send_content(chat, content, reply=o.get("--reply"), label="sent location", options=send_options(o))
+
+
+def cmd_editlive(rest):
+    p, o = split_opts(shlex.split(rest), {"--heading": 1, "--proximity": 1, "--period": 1})
+    if len(p) < 4:
+        return out("usage: editlive CHAT MSGID LATITUDE LONGITUDE [--heading DEGREES] [--proximity METERS]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "editMessageLiveLocation", "chat_id": chat, "message_id": int(p[1]), "location": {
+            "@type": "liveLocation", "location": {"@type": "location", "latitude": float(p[2]),
+                                                  "longitude": float(p[3]), "horizontal_accuracy": 0},
+            "live_period": int(o.get("--period", 0)), "heading": int(o.get("--heading", 0)),
+            "proximity_alert_radius": int(o.get("--proximity", 0))}})
+        check(r, "live location moved: message id %s" % r.get("id"))
+
+
+def cmd_stoplive(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: stoplive CHAT MSGID")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "editMessageLiveLocation", "chat_id": chat, "message_id": int(p[1])})
+        check(r, "live location stopped: message id %s" % r.get("id"))
+
+
+def cmd_sendvenue(rest):
+    p, o = split_opts(shlex.split(rest), {"--silent": 0, "--protect": 0, "--reply": 1})
+    if len(p) < 5:
+        return out("usage: sendvenue CHAT LATITUDE LONGITUDE TITLE ADDRESS")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        send_content(chat, {"@type": "inputMessageVenue", "venue": {
+            "@type": "venue", "location": {"@type": "location", "latitude": float(p[1]), "longitude": float(p[2]),
+                                           "horizontal_accuracy": 0},
+            "title": p[3], "address": " ".join(p[4:]), "provider": "", "id": "", "type": ""}},
+            reply=o.get("--reply"), label="sent venue", options=send_options(o))
+
+
+def cmd_sendcontact(rest):
+    p, o = split_opts(shlex.split(rest), {"--silent": 0, "--protect": 0, "--reply": 1})
+    if len(p) < 4:
+        return out("usage: sendcontact CHAT +PHONE FIRST [LAST]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        send_content(chat, {"@type": "inputMessageContact", "contact": {
+            "@type": "contact", "phone_number": p[1], "first_name": p[2], "last_name": " ".join(p[3:]),
+            "vcard": "", "user_id": 0}}, reply=o.get("--reply"), label="sent contact", options=send_options(o))
+
+
+def cmd_senddice(rest):
+    p, o = split_opts(shlex.split(rest), {"--silent": 0, "--protect": 0, "--reply": 1})
+    if not p:
+        return out("usage: senddice CHAT [EMOJI]   (default \U0001F3B2; also \U0001F3AF \U0001F3C0 ⚽ \U0001F3B3 \U0001F3B0)")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        send_content(chat, {"@type": "inputMessageDice", "emoji": p[1] if len(p) > 1 else "\U0001F3B2",
+                            "clear_draft": False}, reply=o.get("--reply"), label="sent dice", options=send_options(o))
+
+
+def cmd_album(rest):
+    p = shlex.split(rest)
+    p, o = split_opts(p, {"--caption": 1, "--captions": 1, "--silent": 0, "--protect": 0,
+                          "--spoiler": 0, "--above": 0, "--md": 0, "--html": 0})
+    if len(p) < 3:
+        return out("usage: album CHAT PATH PATH... [--caption TEXT | --captions 'A|B|C'] [--silent] [--protect] "
+                   "(2 to 10 files: photo, video, audio or document by extension)")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    caps = None
+    if o.get("--captions"):
+        caps = o["--captions"].split("|")
+    contents = []
+    for i, path in enumerate(p[1:]):
+        if caps is not None:
+            text = caps[i] if i < len(caps) else ""
+        elif o.get("--caption") is not None:
+            text = o["--caption"] if i == 0 else ""
+        else:
+            text = "album %d" % (i + 1)
+        cap = build_text(text, o)
+        if cap is None:
+            return
+        c = media_content(kind_of_path(path), path, cap, o)
+        if c is None:
+            return
+        contents.append(c)
+    r = request({"@type": "sendMessageAlbum", "chat_id": chat, "input_message_contents": contents,
+                 "options": send_options(o)})
+    if check(r):
+        msgs = r.get("messages", [])
+        if NOWAIT[0]:
+            ids = [m["id"] for m in msgs]
+        else:
+            evs = wait_sent([m["id"] for m in msgs])
+            ids = [e["message"]["id"] if e and e["@type"] == "updateMessageSendSucceeded" else m["id"]
+                   for m, e in zip(msgs, evs)]
+            for m, e in zip(msgs, evs):
+                if e and e["@type"] == "updateMessageSendFailed":
+                    out("FAILED album message %s: %s %s" % (m["id"], (e.get("error") or {}).get("code"),
+                                                           (e.get("error") or {}).get("message")))
+        out("album sent: ids %s" % ids)
+        if ids:
+            publish("message", ids[0])
+
+
+PAGE = int(os.environ.get("TDCLI_PAGE", "100"))    # results asked per page by history, search and ranges (tests use less)
+POLL_SPEC = {"--public": 0, "--multi": 0, "--quiz": 1, "--explanation": 1, "--period": 1, "--close": 1,
+             "--revote": 0, "--silent": 0, "--protect": 0}
+
+
+def cmd_poll(rest):
+    p, o = split_opts(shlex.split(rest), POLL_SPEC)
+    if len(p) < 4:
+        return out("usage: poll CHAT QUESTION OPTION OPTION... [--public] [--multi] [--quiz INDEX[,INDEX]] "
+                   "[--explanation TEXT] [--period SECONDS] [--close TIME] [--revote]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    if o.get("--quiz") is not None:
+        ptype = {"@type": "inputPollTypeQuiz", "correct_option_ids": [int(x) for x in str(o["--quiz"]).split(",")],
+                 "explanation": ftext(o.get("--explanation", ""))}
+    else:
+        ptype = {"@type": "inputPollTypeRegular"}
+    send_content(chat, {"@type": "inputMessagePoll", "question": ftext(p[1]),
+                        "options": [{"@type": "inputPollOption", "text": ftext(x)} for x in p[2:]],
+                        "is_anonymous": not o.get("--public"), "allows_multiple_answers": bool(o.get("--multi")),
+                        "allows_revoting": bool(o.get("--revote")),
+                        "type": ptype, "open_period": int(o.get("--period", 0)),
+                        "close_date": parse_time(o["--close"]) if o.get("--close") else 0,
+                        "is_closed": False}, label="poll", options=send_options(o))
+
+
+def cmd_vote(rest, retract=False):
+    p = rest.split()
+    if len(p) < (2 if retract else 3):
+        return out("usage: retract CHAT MSGID" if retract else "usage: vote CHAT MSGID INDEX...")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        ids = [] if retract else [int(x) for x in p[2:]]
+        check(request({"@type": "setPollAnswer", "chat_id": chat, "message_id": int(p[1]), "option_ids": ids}),
+              "vote retracted" if retract else "voted: %s" % ",".join(str(i) for i in ids))
+
+
+def cmd_stoppoll(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: stoppoll CHAT MSGID")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "stopPoll", "chat_id": chat, "message_id": int(p[1])}), "poll stopped")
+
+
+def cmd_voters(rest):
+    p = rest.split()
+    if len(p) < 3:
+        return out("usage: voters CHAT MSGID OPTION_INDEX [LIMIT]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "getPollVoters", "chat_id": chat, "message_id": int(p[1]), "option_id": int(p[2]),
+                     "offset": 0, "limit": int(p[3]) if len(p) > 3 else 50})
+        if check(r):
+            for v in r.get("voters", []):
+                vid = v.get("voter_id", {})
+                out("voter %s at %s" % (user_name(vid["user_id"]) if vid.get("@type") == "messageSenderUser"
+                                         else "chat %s" % vid.get("chat_id"),
+                                         time.strftime("%H:%M:%S", time.localtime(v.get("date", 0)))))
+            out("%d voter(s) of option %s" % (r.get("total_count", 0), p[2]))
+
+
+def get_message(chat, mid):
+    r = request({"@type": "getMessage", "chat_id": chat, "message_id": int(mid)})
+    return r if not is_error(r) else (out("error " + err_text(r)) or None)
+
+
+def poll_text(poll):
+    q = poll["question"]["text"] if isinstance(poll["question"], dict) else poll["question"]
+    t = poll.get("type", {}).get("@type", "")
+    kind = "quiz" if t.endswith("Quiz") else "poll"
+    s = "%s %r %s, %s voter(s)%s" % (kind, q, "closed" if poll.get("is_closed") else "open",
+                                      poll.get("total_voter_count"),
+                                      ", anonymous" if poll.get("is_anonymous") else ", public")
+    opts = ["  [%d] %s: %s%s" % (i, (o["text"]["text"] if isinstance(o["text"], dict) else o["text"]),
+                               o.get("voter_count"), " (chosen)" if o.get("is_chosen") else "")
+            for i, o in enumerate(poll.get("options", []))]
+    if t.endswith("Quiz"):
+        s += ", correct %s" % poll["type"].get("correct_option_ids")
+        ex = (poll["type"].get("explanation") or {}).get("text")
+        if ex:
+            s += ", explanation %r" % ex
+    return "\n".join([s] + opts)
+
+
+def cmd_pollinfo(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: pollinfo CHAT MSGID")
+    chat = resolve_chat(p[0])
+    m = get_message(chat, p[1]) if chat is not None else None
+    if m:
+        if m["content"].get("@type") != "messagePoll":
+            return out("not a poll: " + text_of(m["content"]))
+        out(poll_text(m["content"]["poll"]))
+
+
+def cmd_editcaption(rest):
+    p = rest.split(None, 2)
+    if len(p) < 2:
+        return out("usage: editcaption CHAT MSGID [--md|--html|--above] [TEXT]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        o, text = lead_opts(p[2] if len(p) > 2 else "", dict(SEND_SPEC, **{"--above": 0}))
+        ft = build_text(text, o)
+        if ft is None:
+            return
+        r = request({"@type": "editMessageCaption", "chat_id": chat, "message_id": int(p[1]), "caption": ft,
+                     "show_caption_above_media": bool(o.get("--above"))})
+        check(r, "caption edited: message id %s" % r.get("id"))
+
+
+def cmd_editmedia(rest):
+    p, o = split_opts(shlex.split(rest), MEDIA_SPEC)
+    kinds = ("document", "photo", "video", "audio", "animation")
+    if len(p) < 4 or p[2] not in kinds:
+        return out("usage: editmedia CHAT MSGID %s PATH [CAPTION]" % "|".join(kinds))
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    cap = build_text(" ".join(p[4:]), o)
+    content = media_content(p[2], p[3], cap, o) if cap is not None else None
+    if content:
+        r = request({"@type": "editMessageMedia", "chat_id": chat, "message_id": int(p[1]),
+                     "input_message_content": content})
+        check(r, "media edited: message id %s" % r.get("id"))
+
+
+def inline_markup(items):
+    """`TEXT=DATA` (callback) or `TEXT=url:URL`; a `|` between items starts a new row."""
+    rows, row = [], []
+    for it in items:
+        if it == "|":
+            rows.append(row)
+            row = []
+            continue
+        text, _, data = it.partition("=")
+        if data.startswith("url:"):
+            typ = {"@type": "inlineKeyboardButtonTypeUrl", "url": data[4:]}
+        else:
+            typ = {"@type": "inlineKeyboardButtonTypeCallback", "data": base64.b64encode(data.encode()).decode()}
+        row.append({"@type": "inlineKeyboardButton", "text": text, "type": typ})
+    if row:
+        rows.append(row)
+    return {"@type": "replyMarkupInlineKeyboard", "rows": rows}
+
+
+def cmd_editmarkup(rest):
+    p = shlex.split(rest)
+    if len(p) < 2:
+        return out("usage: editmarkup CHAT MSGID [TEXT=DATA | TEXT=url:URL | '|' ...]   (no buttons clears the markup)")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        req = {"@type": "editMessageReplyMarkup", "chat_id": chat, "message_id": int(p[1])}
+        if len(p) > 2:
+            req["reply_markup"] = inline_markup(p[2:])
+        r = request(req)
+        check(r, "markup edited: message id %s" % r.get("id"))
+
+
+# multiple ids -----------------------------------------------------------------------------------------------------
+
+def history_page(chat, from_id, offset, limit):
+    r = request({"@type": "getChatHistory", "chat_id": chat, "from_message_id": from_id, "offset": offset,
+                 "limit": limit, "only_local": False})
+    return r
+
+
+def expand_ids(chat, tokens):
+    """Message ids from `ID` and `A-B` tokens (a range is every message of the chat between the two ids)."""
+    ids = []
+    for t in tokens:
+        if "-" in t[1:]:
+            a, b = (int(x) for x in t.split("-", 1))
+            lo, hi = min(a, b), max(a, b)
+            cursor, got = hi, set()
+            while True:
+                r = history_page(chat, cursor, -1 if cursor == hi else 0, PAGE)
+                batch = [m["id"] for m in (r.get("messages") or [])] if not is_error(r) else []
+                if not batch:
+                    break
+                got.update(i for i in batch if lo <= i <= hi)
+                if min(batch) <= lo:
+                    break
+                cursor = min(batch)
+            ids.extend(sorted(got))
+        else:
+            ids.append(int(t))
+    return ids
+
+
+def cmd_delete(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: delete CHAT MSGID|A-B... [me]")
+    me = p[-1] == "me" and len(p) > 2
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        ids = expand_ids(chat, p[1:-1] if me else p[1:])
+        if not ids:
+            return out("no messages to delete")
+        check(request({"@type": "deleteMessages", "chat_id": chat, "message_ids": ids, "revoke": not me}), "deleted")
+
+
+def cmd_forward(rest):
+    p, o = split_opts(rest.split(), {"--copy": 0, "--nocaption": 0, "--silent": 0, "--protect": 0})
+    if len(p) < 3:
+        return out("usage: forward FROM_CHAT TO_CHAT MSGID|A-B... [--copy] [--nocaption] [--silent] [--protect]")
+    src, dst = resolve_chat(p[0]), resolve_chat(p[1])
+    if src is not None and dst is not None:
+        ids = expand_ids(src, p[2:])
+        r = request({"@type": "forwardMessages", "chat_id": dst, "from_chat_id": src, "message_ids": ids,
+                     "options": send_options(o), "send_copy": bool(o.get("--copy")),
+                     "remove_caption": bool(o.get("--nocaption"))})
+        if check(r):
+            out("forwarded: %s" % ", ".join(str(m["id"]) for m in r.get("messages", []) if m))
+            sent = [m["id"] for m in r.get("messages", []) if m]
+            if sent:
+                publish("message", sent[0])
+
+
+def cmd_deletehistory(rest, remove=True):
+    p = rest.split()
+    name = "deletehistory" if remove else "clearhistory"
+    if not p:
+        return out("usage: %s CHAT [revoke]" % name)
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        revoke = "revoke" in p[1:]
+        check(request({"@type": "deleteChatHistory", "chat_id": chat, "remove_from_chat_list": remove,
+                       "revoke": revoke}),
+              "history %s%s" % ("deleted" if remove else "cleared", " for everyone" if revoke else ""))
+
+
+def cmd_unpinall(rest):
+    chat = resolve_chat(rest.strip()) if rest.strip() else None
+    if chat is None:
+        return out("usage: unpinall CHAT") if not rest.strip() else None
+    check(request({"@type": "unpinAllChatMessages", "chat_id": chat}), "all unpinned")
+
+
+def cmd_markunread(rest):
+    p = rest.split()
+    if not p:
+        return out("usage: markunread CHAT [off]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        flag = not (len(p) > 1 and p[1] == "off")
+        check(request({"@type": "toggleChatIsMarkedAsUnread", "chat_id": chat, "is_marked_as_unread": flag}),
+              "marked unread" if flag else "mark removed")
+
+
+# reactions --------------------------------------------------------------------------------------------------------
+
+def reaction_type(s):
+    if s.lstrip("-").isdigit():
+        return {"@type": "reactionTypeCustomEmoji", "custom_emoji_id": s}
+    return {"@type": "reactionTypeEmoji", "emoji": s}
+
+
+def reaction_name(t):
+    t = t or {}
+    return t.get("emoji") or ("custom:%s" % t.get("custom_emoji_id") if t.get("custom_emoji_id") else t.get("@type"))
+
+
+def cmd_unreact(rest):
+    p = rest.split()
+    if len(p) < 3:
+        return out("usage: unreact CHAT MSGID EMOJI")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "removeMessageReaction", "chat_id": chat, "message_id": int(p[1]),
+                       "reaction_type": reaction_type(p[2])}), "reaction removed")
+
+
+def cmd_reactions(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: reactions CHAT MSGID [EMOJI] [LIMIT]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    req = {"@type": "getMessageAddedReactions", "chat_id": chat, "message_id": int(p[1]), "offset": "", "limit": 50}
+    if len(p) > 2:
+        req["reaction_type"] = reaction_type(p[2])
+    r = request(req)
+    if check(r):
+        for x in r.get("reactions", []):
+            s = x.get("sender_id", {})
+            out("reaction %s by %s at %s" % (reaction_name(x.get("type")),
+                                              user_name(s["user_id"]) if s.get("@type") == "messageSenderUser"
+                                              else "chat %s" % s.get("chat_id"),
+                                              time.strftime("%H:%M:%S", time.localtime(x.get("date", 0)))))
+        out("%d reaction(s)" % r.get("total_count", 0))
+
+
+def cmd_availablereactions(rest):
+    p = rest.split()
+    if not p:
+        return out("usage: availablereactions CHAT [MSGID]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    if len(p) > 1:
+        r = request({"@type": "getMessageAvailableReactions", "chat_id": chat, "message_id": int(p[1]),
+                     "row_size": 8})
+        if check(r):
+            for k in ("top_reactions", "recent_reactions", "popular_reactions"):
+                out("%s: %s" % (k, " ".join(reaction_name(x.get("type")) for x in r.get(k, [])) or "-"))
+            out("custom emoji allowed: %s" % r.get("allow_custom_emoji"))
+    else:
+        c = request({"@type": "getChat", "chat_id": chat})
+        if check(c):
+            a = c.get("available_reactions") or {}
+            t = a.get("@type", "")[len("chatAvailableReactions"):]
+            out("chat reactions: %s %s (max %s per message)" % (
+                t, " ".join(reaction_name(x) for x in a.get("reactions", [])), a.get("max_reaction_count")))
+
+
+def cmd_defaultreaction(rest):
+    e = rest.strip()
+    if not e:
+        return out("usage: defaultreaction EMOJI")
+    check(request({"@type": "setDefaultReactionType", "reaction_type": reaction_type(e)}),
+          "default reaction set to %s" % e)
+
+
+# mentions, info ----------------------------------------------------------------------------------------------------
+
+def cmd_mentions(rest):
+    p = rest.split()
+    if not p:
+        return out("usage: mentions CHAT [--all]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    f = "mention" if "--all" in p else "unreadmention"
+    msgs, total = chat_search(chat, "", FILTERS[f], None, 0, 0, 100)
+    if msgs is not None:
+        for m in msgs:
+            show_message(m)
+        out("%d %smention(s)" % (len(msgs), "" if "--all" in p else "unread "))
+
+
+def cmd_readmentions(rest):
+    chat = resolve_chat(rest.strip()) if rest.strip() else None
+    if chat is None:
+        return out("usage: readmentions CHAT") if not rest.strip() else None
+    check(request({"@type": "readAllChatMentions", "chat_id": chat}), "mentions read")
+
+
+def cmd_link(rest):
+    p, o = split_opts(rest.split(), {"--thread": 0, "--album": 0})
+    if len(p) < 2:
+        return out("usage: link CHAT MSGID [--thread] [--album]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "getMessageLink", "chat_id": chat, "message_id": int(p[1]), "media_timestamp": 0,
+                     "for_album": bool(o.get("--album")), "in_message_thread": bool(o.get("--thread"))})
+        if check(r):
+            out("link: %s%s" % (r.get("link"), " (public)" if r.get("is_public") else " (private)"))
+
+
+def cmd_readdate(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: readdate CHAT MSGID")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "getMessageReadDate", "chat_id": chat, "message_id": int(p[1])})
+        if check(r):
+            t = r.get("@type", "")[len("messageReadDate"):]
+            out("read date: %s" % (time.strftime("%H:%M:%S", time.localtime(r["read_date"])) if t == "Read"
+                                    else t.lower()))
+
+
+def cmd_viewers(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: viewers CHAT MSGID")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "getMessageViewers", "chat_id": chat, "message_id": int(p[1])})
+        if check(r):
+            for v in r.get("viewers", []):
+                out("viewer %s at %s" % (user_name(v["user_id"]),
+                                          time.strftime("%H:%M:%S", time.localtime(v.get("view_date", 0)))))
+            out("%d viewer(s)" % len(r.get("viewers", [])))
+
+
+def interaction_text(info):
+    info = info or {}
+    return "views=%s forwards=%s replies=%s reactions=%s" % (
+        info.get("view_count"), info.get("forward_count"), (info.get("reply_info") or {}).get("reply_count"),
+        reactions_text(info) or "-")
+
+
+def cmd_views(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: views CHAT MSGID")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    check(request({"@type": "viewMessages", "chat_id": chat, "message_ids": [int(p[1])], "force_read": False,
+                   "source": {"@type": "messageSourceChatHistory"}}))
+    m = get_message(chat, p[1])
+    if m:
+        out("message %s: %s" % (m["id"], interaction_text(m.get("interaction_info"))))
+
+
+def cmd_thread(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: thread CHAT MSGID")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "getMessageThread", "chat_id": chat, "message_id": int(p[1])})
+        if check(r):
+            ri = r.get("reply_info") or {}
+            publish("chat", r.get("chat_id"), False)
+            publish("message", r.get("message_thread_id"))
+            out("thread: chat=%s id=%s replies=%s unread=%s last_read_inbox=%s" % (
+                r.get("chat_id"), r.get("message_thread_id"), ri.get("reply_count"), r.get("unread_message_count"),
+                ri.get("last_read_inbox_message_id")))
+            for m in reversed(r.get("messages") or []):
+                show_message(m, "  ")
+
+
+def cmd_replies(rest):
+    p, o = split_opts(rest.split(), {"--from-id": 1, "--offset": 1})
+    if len(p) < 2:
+        return out("usage: replies CHAT MSGID [N] [--from-id ID] [--offset N]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        mid = int(p[1])
+        th = request({"@type": "getMessageThread", "chat_id": chat, "message_id": mid})
+        if not is_error(th):   # a channel post: the replies live in its discussion group
+            chat, mid = th.get("chat_id", chat), th.get("message_thread_id", mid)
+        r = request({"@type": "getMessageThreadHistory", "chat_id": chat, "message_id": mid,
+                     "from_message_id": int(o.get("--from-id", 0)), "offset": int(o.get("--offset", 0)),
+                     "limit": int(p[2]) if len(p) > 2 else 20})
+        if check(r):
+            for m in reversed(r.get("messages") or []):
+                show_message(m)
+            out("%d repl(ies)" % len(r.get("messages") or []))
+
+
+def cmd_message(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: message CHAT MSGID [--json]")
+    chat = resolve_chat(p[0])
+    m = get_message(chat, p[1]) if chat is not None else None
+    if m:
+        show_message(m)
+        bits = []
+        if m.get("edit_date"):
+            bits.append("edited at %s" % time.strftime("%H:%M:%S", time.localtime(m["edit_date"])))
+        if (m.get("reply_to") or {}).get("message_id"):
+            bits.append("reply to %s" % m["reply_to"]["message_id"])
+        if m.get("forward_info"):
+            bits.append("forwarded")
+        if m.get("is_pinned"):
+            bits.append("pinned")
+        if m.get("is_outgoing") is False and m.get("self_destruct_type"):
+            bits.append("self-destruct")
+        if m.get("interaction_info"):
+            bits.append(interaction_text(m["interaction_info"]))
+        if bits:
+            out("  " + ", ".join(bits))
+        ft = m["content"].get("text") if m["content"].get("@type") == "messageText" else m["content"].get("caption")
+        ents = (ft or {}).get("entities") or []
+        if ents:
+            out("  entities: " + ", ".join("%s@%s+%s%s" % (
+                e["type"]["@type"][len("textEntityType"):].lower(), e["offset"], e["length"],
+                "(%s)" % (e["type"].get("url") or e["type"].get("user_id") or e["type"].get("custom_emoji_id")
+                          or e["type"].get("language") or "") if any(k in e["type"] for k in (
+                              "url", "user_id", "custom_emoji_id", "language")) else "") for e in ents))
+        if "--json" in p:
+            pretty(m)
+
+
+# search and history ------------------------------------------------------------------------------------------------
+
+FILTERS = {"photo": "Photo", "video": "Video", "document": "Document", "audio": "Audio", "voice": "VoiceNote",
+           "url": "Url", "pinned": "Pinned", "mention": "Mention", "unreadmention": "UnreadMention",
+           "animation": "Animation", "videonote": "VideoNote", "photovideo": "PhotoAndVideo", "poll": "Poll",
+           "chatphoto": "ChatPhoto", "voiceandvideonote": "VoiceAndVideoNote", "unreadreaction": "UnreadReaction"}
+for _k in list(FILTERS):
+    FILTERS[_k] = {"@type": "searchMessagesFilter" + FILTERS[_k]}
+FILTERS["empty"] = {"@type": "searchMessagesFilterEmpty"}
+
+
+def get_filter(name):
+    f = FILTERS.get(name.lower())
+    if f is None:
+        raise ValueError("unknown filter %r (%s)" % (name, " ".join(sorted(FILTERS))))
+    return f
+
+
+def resolve_user(ref):
+    c = resolve_chat(ref)
+    return {"@type": "messageSenderUser", "user_id": c} if c is not None and c > 0 else None
+
+
+def chat_search(chat, query, filt, sender, from_id, offset, total):
+    """searchChatMessages over as many pages as `total` needs; returns (messages or None after an error, total_count)."""
+    msgs, count = [], 0
+    while len(msgs) < total:
+        req = {"@type": "searchChatMessages", "chat_id": chat, "query": query, "from_message_id": from_id,
+               "offset": offset, "limit": min(PAGE, total - len(msgs)), "filter": filt}
+        if sender:
+            req["sender_id"] = sender
+        r = request(req)
+        if is_error(r):
+            out("error " + err_text(r))
+            return None, 0
+        batch = r.get("messages") or []
+        count = r.get("total_count", count)
+        seen = {m["id"] for m in msgs}
+        msgs += [m for m in batch if m["id"] not in seen]
+        nxt = r.get("next_from_message_id")
+        if not batch or not nxt:
+            break
+        from_id, offset = nxt, 0
+    return msgs, count
+
+
+SEARCH_SPEC = {"--filter": 1, "--from": 1, "--from-id": 1, "--offset": 1, "--limit": 1, "--all": 0}
+
+
+def cmd_search(rest):
+    toks = shlex.split(rest) if rest.strip() else []
+    ref = toks[0] if toks else ""
+    chat = resolve_chat(ref) if ref else None
+    if chat is None:
+        return out("usage: search CHAT [QUERY] [--filter F] [--from USER] [--from-id ID] [--offset N] [--limit N] "
+                   "[--all]") if not ref else None
+    q, o = split_opts(toks[1:], SEARCH_SPEC)
+    query = " ".join(q)
+    filt = get_filter(o["--filter"]) if o.get("--filter") else FILTERS["empty"]
+    sender = resolve_user(o["--from"]) if o.get("--from") else None
+    if o.get("--from") and sender is None:
+        return
+    if not query.strip() and not o.get("--filter") and not sender:
+        return out("usage: search CHAT QUERY [--filter F] [--from USER] [--from-id ID] [--offset N] [--limit N] [--all]")
+    total = 100000 if o.get("--all") else int(o.get("--limit", 20))
+    msgs, count = chat_search(chat, query, filt, sender, int(o.get("--from-id", 0)), int(o.get("--offset", 0)), total)
+    if msgs is not None:
+        for m in msgs:
+            show_message(m)
+        out("%d match(es)%s" % (len(msgs), " (total %d)" % count if count > len(msgs) else ""))
+
+
+SEARCHALL_SPEC = {"--filter": 1, "--date": 2, "--limit": 1, "--all": 0, "--type": 1}
+
+
+def cmd_searchall(rest):
+    q, o = split_opts(shlex.split(rest) if rest.strip() else [], SEARCHALL_SPEC)
+    query = " ".join(q)
+    if not query.strip() and not o.get("--filter"):
+        return out("usage: searchall QUERY [--filter F] [--date FROM TO] [--type private|group|channel] "
+                   "[--limit N] [--all]")
+    filt = get_filter(o["--filter"]) if o.get("--filter") else FILTERS["empty"]
+    mind, maxd = (parse_time(o["--date"][0]), parse_time(o["--date"][1])) if o.get("--date") else (0, 0)
+    total = 100000 if o.get("--all") else int(o.get("--limit", 20))
+    msgs, offset = [], ""
+    while len(msgs) < total:
+        req = {"@type": "searchMessages", "chat_list": {"@type": "chatListMain"}, "query": query, "offset": offset,
+               "limit": min(PAGE, total - len(msgs)), "filter": filt, "min_date": mind, "max_date": maxd}
+        if o.get("--type"):
+            req["chat_type_filter"] = {"@type": "searchMessagesChatTypeFilter" + o["--type"].capitalize()}
+        r = request(req)
+        if is_error(r):
+            return out("error " + err_text(r))
+        batch = r.get("messages") or []
+        msgs += batch
+        offset = r.get("next_offset") or ""
+        if not batch or not offset:
+            break
+    for m in msgs:
+        show_message(m)
+    out("%d match(es)" % len(msgs))
+
+
+def cmd_count(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: count CHAT FILTER   (%s)" % " ".join(sorted(FILTERS)))
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "getChatMessageCount", "chat_id": chat, "filter": get_filter(p[1]),
+                     "return_local": False})
+        if check(r):
+            out("count: %s" % r.get("count"))
+
+
+def cmd_calendar(rest):
+    p = rest.split()
+    if len(p) < 2:
+        return out("usage: calendar CHAT FILTER [FROM_MSGID]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        r = request({"@type": "getChatMessageCalendar", "chat_id": chat, "filter": get_filter(p[1]),
+                     "from_message_id": int(p[2]) if len(p) > 2 else 0})
+        if check(r):
+            for d in r.get("days", []):
+                out("%s: %s message(s), first id %s" % (time.strftime("%Y-%m-%d", time.localtime(d["message"]["date"])),
+                                                         d.get("total_count"), d["message"]["id"]))
+            out("%d message(s) in %d day(s)" % (r.get("total_count", 0), len(r.get("days", []))))
+
+
+def cmd_history(rest):
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--from-id": 1, "--offset": 1, "--all": 0})
+    chat = resolve_chat(p[0]) if p else None
+    if chat is None:
+        return
+    total = 100000 if o.get("--all") else int(p[1]) if len(p) > 1 else 20
+    from_id, offset, msgs, seen = int(o.get("--from-id", 0)), int(o.get("--offset", 0)), [], set()
+    while len(msgs) < total:
+        r = request({"@type": "getChatHistory", "chat_id": chat, "from_message_id": from_id, "offset": offset,
+                     "limit": min(PAGE, total - len(msgs)), "only_local": False})
+        if not check(r):
+            return
+        batch = [m for m in (r.get("messages") or []) if m["id"] not in seen]
+        if not batch:
+            break
+        seen.update(m["id"] for m in batch)
+        msgs += batch
+        from_id, offset = min(m["id"] for m in batch), 0
+    for m in reversed(msgs):
+        show_message(m)
+    out("%d message(s)" % len(msgs))
+
+
+def cmd_pinned(rest):
+    p = rest.split()
+    chat = resolve_chat(p[0]) if p else None
+    if chat is None:
+        return out("usage: pinned CHAT [N]") if not p else None
+    msgs, count = chat_search(chat, "", FILTERS["pinned"], None, 0, 0, int(p[1]) if len(p) > 1 else 100)
+    if msgs is not None:
+        for m in msgs:
+            show_message(m)
+        out("%d pinned message(s)" % len(msgs))
+
+
+def cmd_preview(rest):
+    o, text = lead_opts(rest, {"--md": 0, "--html": 0})
+    ft = build_text(text, o) if text.strip() else None
+    if ft is None:
+        return out("usage: preview TEXT_WITH_URL")
+    r = request({"@type": "getLinkPreview", "text": ft, "link_preview_options": {"@type": "linkPreviewOptions"}})
+    if check(r):
+        out("preview: %s | %s | %s" % (r.get("url"), r.get("site_name") or "-", r.get("title") or "-"))
+
+
 HELP = {
     "me": ("me", "print your own user (getMe)"),
     "contacts": ("contacts", "list contacts"),
     "contact": ("contact add +PHONE FIRST [LAST] | contact del USER_ID", "add (import) or remove a contact"),
     "chats": ("chats [N]", "list the first N chats of the main list (default 20) with unread counts"),
-    "history": ("history CHAT [N]", "print the last N messages of a chat (default 20)"),
+    "history": ("history CHAT [N] [--from-id ID] [--offset N] [--all]",
+                "print the last N messages of a chat (default 20), over as many pages as needed"),
     "open": ("open CHAT", "resolve a chat reference and print its chat id"),
     "whois": ("whois QUERY", "search contacts by name"),
-    "send": ("send CHAT TEXT", "send a text; waits for the delivery result (`sent: message id N`)"),
-    "reply": ("reply CHAT MSGID TEXT", "send a text as a reply"),
-    "edit": ("edit CHAT MSGID TEXT", "edit a text message"),
-    "delete": ("delete CHAT MSGID [me]", "delete a message for everyone (or only for me)"),
-    "forward": ("forward FROM_CHAT TO_CHAT MSGID", "forward one message"),
+    "send": ("send CHAT TEXT", "send a text; waits for the delivery result (`sent: message id N`). Options go before the "
+             "text: --md --html (parseTextEntities) --silent --protect --nopreview and --entity T:OFFSET:LENGTH[:ARG] "
+             "(repeatable; T is bold italic underline strike spoiler code pre quote expandable mention hashtag url email "
+             "textlink(ARG url) mentionname(ARG user id) customemoji(ARG id))"),
+    "reply": ("reply CHAT MSGID [options as send] TEXT", "send a text as a reply"),
+    "edit": ("edit CHAT MSGID [--md|--html|--nopreview] TEXT", "edit a text message"),
+    "delete": ("delete CHAT MSGID|A-B... [me]", "delete messages for everyone (or only for me); A-B is every message "
+               "of the chat between the two ids"),
+    "forward": ("forward FROM_CHAT TO_CHAT MSGID|A-B... [--copy] [--nocaption] [--silent] [--protect]",
+                "forward messages (--copy sends copies, --nocaption drops captions)"),
     "read": ("read CHAT [MSGID]", "mark a message (default: the last 50 incoming) as read"),
     "typing": ("typing CHAT", "send the typing action"),
     "draft": ("draft CHAT [TEXT]", "set the draft of a chat (no text clears it)"),
@@ -1677,9 +2709,55 @@ HELP = {
     "pin": ("pin CHAT MSGID", "pin a message"),
     "unpin": ("unpin CHAT MSGID", "unpin a message"),
     "mute": ("mute CHAT [SECONDS|off]", "mute a chat (default one day) or unmute it"),
-    "search": ("search CHAT QUERY", "search messages of one chat"),
-    "searchall": ("searchall QUERY", "search messages in all chats"),
-    "sendfile": ("sendfile CHAT PATH [CAPTION]", "send a document"),
+    "search": ("search CHAT [QUERY] [--filter F] [--from USER] [--from-id ID] [--offset N] [--limit N] [--all]",
+               "search messages of one chat; F is photo video document audio voice url pinned mention animation "
+               "videonote poll photovideo; --limit/--all page through the results"),
+    "searchall": ("searchall QUERY [--filter F] [--date FROM TO] [--type private|group|channel] [--limit N] [--all]",
+                  "search messages in all chats"),
+    "count": ("count CHAT FILTER", "number of messages of a filter in a chat"),
+    "calendar": ("calendar CHAT FILTER [FROM_MSGID]", "days with messages of a filter"),
+    "sendfile": ("sendfile CHAT PATH [CAPTION] [--silent --protect --md --html --entity E]",
+                 "send a document"),
+    "sendvideo": ("sendvideo CHAT PATH [CAPTION] [--duration S] [--size WxH] [--spoiler] [--above] [send options]",
+                  "send a video (duration and size read from an MP4 header unless given)"),
+    "sendaudio": ("sendaudio CHAT PATH [CAPTION] [--title T] [--performer P] [--duration S]", "send an audio file"),
+    "sendanimation": ("sendanimation CHAT PATH [CAPTION] [--duration S] [--size WxH] [--spoiler]", "send a GIF or animation"),
+    "sendvideonote": ("sendvideonote CHAT PATH [--duration S] [--size WxH]", "send a round video"),
+    "sendsticker": ("sendsticker CHAT PATH.webp [--emoji E]", "send a sticker from a WebP file"),
+    "sendlocation": ("sendlocation CHAT LAT LON [--live SECONDS] [--heading DEG] [--proximity M] [--accuracy M]",
+                     "send a location, or a live location with --live"),
+    "editlive": ("editlive CHAT MSGID LAT LON [--heading DEG] [--proximity M]", "move a live location"),
+    "stoplive": ("stoplive CHAT MSGID", "stop a live location"),
+    "sendvenue": ("sendvenue CHAT LAT LON TITLE ADDRESS", "send a venue"),
+    "sendcontact": ("sendcontact CHAT +PHONE FIRST [LAST]", "send a contact card"),
+    "senddice": ("senddice CHAT [EMOJI]", "send a dice (default the die)"),
+    "editcaption": ("editcaption CHAT MSGID [--md|--html|--above] [TEXT]", "edit the caption of a media message"),
+    "editmedia": ("editmedia CHAT MSGID document|photo|video|audio|animation PATH [CAPTION]", "replace the media of a message"),
+    "editmarkup": ("editmarkup CHAT MSGID [TEXT=DATA | TEXT=url:URL | '|']...", "set or clear the inline keyboard of a message"),
+    "deletehistory": ("deletehistory CHAT [revoke]", "delete the history and remove the chat from the list"),
+    "clearhistory": ("clearhistory CHAT [revoke]", "delete the history, keep the chat"),
+    "unpinall": ("unpinall CHAT", "unpin every message of a chat"),
+    "pinned": ("pinned CHAT [N]", "list the pinned messages of a chat"),
+    "markunread": ("markunread CHAT [off]", "mark a chat as unread (or remove the mark)"),
+    "unreact": ("unreact CHAT MSGID EMOJI", "remove your reaction"),
+    "reactions": ("reactions CHAT MSGID [EMOJI]", "who reacted to a message"),
+    "availablereactions": ("availablereactions CHAT [MSGID]", "reactions a chat (or a message) allows"),
+    "defaultreaction": ("defaultreaction EMOJI", "set your default (quick) reaction"),
+    "mentions": ("mentions CHAT [--all]", "list unread mentions of you (all mentions with --all)"),
+    "readmentions": ("readmentions CHAT", "mark every mention of a chat as read"),
+    "link": ("link CHAT MSGID [--thread] [--album]", "the t.me link of a message (channels and supergroups)"),
+    "readdate": ("readdate CHAT MSGID", "when the other user read your message"),
+    "viewers": ("viewers CHAT MSGID", "who viewed a message of a small group"),
+    "views": ("views CHAT MSGID", "mark a message viewed and print its views, forwards, replies and reactions"),
+    "thread": ("thread CHAT MSGID", "the comment thread of a channel post or a message with replies"),
+    "replies": ("replies CHAT MSGID [N] [--from-id ID] [--offset N]", "the replies in a thread"),
+    "message": ("message CHAT MSGID [--json]", "show one message with its edit, reply, forward and interaction data"),
+    "preview": ("preview TEXT_WITH_URL", "the link preview of a text"),
+    "vote": ("vote CHAT MSGID INDEX...", "vote in a poll (option indexes from 0)"),
+    "retract": ("retract CHAT MSGID", "take your vote back"),
+    "stoppoll": ("stoppoll CHAT MSGID", "close a poll"),
+    "voters": ("voters CHAT MSGID INDEX [LIMIT]", "who voted for an option of a public poll"),
+    "pollinfo": ("pollinfo CHAT MSGID", "options and counts of a poll"),
     "sendphoto": ("sendphoto CHAT PATH [CAPTION]", "send a photo"),
     "sendvoice": ("sendvoice CHAT PATH [SECONDS]", "send a voice note"),
     "download": ("download FILE_ID", "download a file and print its path"),
@@ -1692,8 +2770,11 @@ HELP = {
                 "requests | approve | decline | ban | unban | promote | demote | members | log | info | hidemembers | "
                 "find | delete ...", "channels and supergroups; `channel` alone lists the arguments"),
     "supergroup": ("supergroup new TITLE [DESCRIPTION]", "create a supergroup"),
-    "album": ("album CHAT PATH PATH...", "send 2 to 10 photos or documents as an album"),
-    "poll": ("poll CHAT QUESTION OPTION OPTION... [--public] [--multi]", "send a poll"),
+    "album": ("album CHAT PATH PATH... [--caption TEXT | --captions 'A|B|C'] [--silent] [--protect] [--spoiler]",
+              "send 2 to 10 photos, videos, audio files or documents as an album (kind by extension; "
+              "default captions `album N`; --caption puts one caption on the first item)"),
+    "poll": ("poll CHAT QUESTION OPTION OPTION... [--public] [--multi] [--quiz INDEX[,INDEX]] [--explanation TEXT] "
+             "[--period SECONDS] [--close TIME] [--revote]", "send a poll or, with --quiz, a quiz with the correct option"),
     "setname": ("setname FIRST [LAST]", "change your name"),
     "setbio": ("setbio TEXT", "change your bio"),
     "setusername": ("setusername NAME", "change your username"),
@@ -1768,6 +2849,19 @@ COMMANDS = {
     "probe": cmd_probe, "supergroup": cmd_supergroup, "album": cmd_album, "poll": cmd_poll,
     "chatphoto": cmd_chatphoto, "photos": cmd_photos, "delphoto": cmd_delphoto, "privacy": cmd_privacy,
     "topchats": cmd_topchats,
+    "sendvideo": lambda r: cmd_sendfile(r, "video"), "sendaudio": lambda r: cmd_sendfile(r, "audio"),
+    "sendanimation": lambda r: cmd_sendfile(r, "animation"), "sendvideonote": lambda r: cmd_sendfile(r, "videonote"),
+    "sendsticker": lambda r: cmd_sendfile(r, "sticker"), "sendlocation": cmd_sendlocation, "editlive": cmd_editlive,
+    "stoplive": cmd_stoplive, "sendvenue": cmd_sendvenue, "sendcontact": cmd_sendcontact, "senddice": cmd_senddice,
+    "vote": cmd_vote, "retract": lambda r: cmd_vote(r, True), "stoppoll": cmd_stoppoll, "voters": cmd_voters,
+    "pollinfo": cmd_pollinfo, "editcaption": cmd_editcaption, "editmedia": cmd_editmedia,
+    "editmarkup": cmd_editmarkup, "deletehistory": cmd_deletehistory,
+    "clearhistory": lambda r: cmd_deletehistory(r, False), "unpinall": cmd_unpinall, "pinned": cmd_pinned,
+    "markunread": cmd_markunread, "unreact": cmd_unreact, "reactions": cmd_reactions,
+    "availablereactions": cmd_availablereactions, "defaultreaction": cmd_defaultreaction, "mentions": cmd_mentions,
+    "readmentions": cmd_readmentions, "link": cmd_link, "readdate": cmd_readdate, "viewers": cmd_viewers,
+    "views": cmd_views, "thread": cmd_thread, "replies": cmd_replies, "message": cmd_message, "count": cmd_count,
+    "calendar": cmd_calendar, "preview": cmd_preview,
     "wait": cmd_wait, "waitfor": cmd_waitfor, "flush": cmd_flush, "expect": cmd_expect, "set": cmd_set,
     "vars": cmd_vars, "capture": cmd_capture, "timeout": cmd_timeout, "nowait": cmd_nowait,
     "updates": cmd_updates, "account": cmd_account, "accounts": cmd_accounts, "help": cmd_help,

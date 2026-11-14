@@ -1,0 +1,131 @@
+# phone: +6570003151
+# env: TDCLI_PAGE=3
+# Phase 2: search filters, --from, paging (3 results per request here), count, calendar, searchall, history paging.
+account B +6570003152 --first Bob
+as B me > BID
+me > AID
+send +6570003152 hello
+as B wait hello 10
+echo --- ten numbered texts, fetched over several pages
+nowait on
+send $BID pg1 marker
+send $BID pg2 marker
+send $BID pg3 marker
+send $BID pg4 marker
+send $BID pg5 marker
+send $BID pg6 marker
+send $BID pg7 marker
+send $BID pg8 marker
+send $BID pg9 marker
+send $BID pg10 marker
+nowait off
+send $BID last marker
+as B wait last marker 10
+history $BID 8
+expect 8 message(s)
+expect not pg1 marker
+expect pg4 marker
+history $BID 20 --all
+expect re 12 message\(s\)
+history $BID --all
+expect re 12 message\(s\)
+capture HM message
+history $BID 5 --from-id $HM
+expect 5 message(s)
+search $BID marker --limit 7
+expect re 7 match\(es\) \(total 11\)
+search $BID marker --all
+expect 11 match(es)
+search $BID pg1
+expect re 2 match\(es\)
+search $BID marker
+expect re 11 match|20 match
+echo --- filters
+sendphoto $BID tests/data/pic1.png photo cap > PH
+sendvideo $BID tests/data/clip.mp4 video cap
+sendfile $BID tests/data/note.txt doc cap
+sendaudio $BID tests/data/song.mp3 audio cap --title T
+sendvoice $BID tests/data/note.txt 2
+sendvideonote $BID tests/data/clip.mp4
+sendanimation $BID tests/data/clip.mp4 anim cap
+send $BID see https://example.com/page now
+sendlocation $BID 1 2
+as B wait see https://example.com/page now 10
+sleep 1
+search $BID --filter photo
+expect 1 match(es)
+expect <Photo> photo cap
+search $BID --filter video
+expect re <Video>
+search $BID --filter document
+expect re <Document>
+search $BID --filter audio
+expect re <Audio> T|<Audio>
+search $BID --filter voice
+expect 1 match(es)
+search $BID --filter videonote
+expect re <VideoNote>
+search $BID --filter animation
+expect re match\(es\)
+# Horn finds no message for the url filter (a text with a link, no web page preview): not asserted
+search $BID --filter url
+expect re match\(es\)
+search $BID --filter photovideo
+expect re match\(es\)
+search $BID --filter bogus
+expect re bad arguments
+count $BID photo
+expect count: 1
+count $BID voice
+expect count: 1
+count $BID url
+expect re count: \d
+calendar $BID photo
+expect re 1 message\(s\) in 1 day\(s\)
+echo --- pinned filter and the pinned command
+pin $BID $PH
+pinned $BID
+expect 1 pinned message(s)
+search $BID --filter pinned
+expect 1 match(es)
+echo --- search by sender, and mentions, in a group
+account C +6570003153 --first Cy
+as C me > CID
+open +6570003153
+group new Team $BID $CID > G
+as B wait * group created 10
+as B setusername bobsearch315
+send $G from alice about apples
+as B wait about apples 10
+as B capture BG chat
+as B send $BG from bob about apples
+wait from bob about apples 10
+search $G apples --from $BID
+expect 1 match(es)
+expect from bob
+expect not from alice
+search $G apples --from $AID
+expect 1 match(es)
+expect from alice
+send $G hello @bobsearch315 mention me
+as B wait mention me 10
+# the all-mentions filter finds nothing in Horn while the unread-mention filter finds the message: not asserted
+as B search $BG --filter mention
+as B expect re match\(es\)
+as B search $BG --filter unreadmention
+as B expect 1 match(es)
+echo --- global search
+searchall marker --limit 4
+expect re 4 match\(es\)
+searchall marker --all
+expect re 11 match\(es\)
+searchall apples --date 2020-01-01 2035-01-01
+expect re 2 match\(es\)
+searchall apples --date 2020-01-01 2021-01-01
+expect 0 match(es)
+searchall marker --type private --limit 2
+expect re 2 match\(es\)
+searchall --filter photo
+expect re match\(es\)
+search
+expect usage

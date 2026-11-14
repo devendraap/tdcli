@@ -7,7 +7,7 @@
 #   "# env: NAME=VALUE ..." environment, "# exit: N" the exit status the script must end with (default 0; a failed
 #   expect or wait gives 1, so a script that tests a failure says "# exit: 1").
 # Environment: HORN_REPO (default /Users/dparhate/Desktop/horn), NODE_BIN (default /tmp/horn-target/node/debug/horn-node),
-# TDCLI_LIB (libtdjson), PY (python3). The patched TDLib dials 127.0.0.1:8443 only, so the node listens there and one
+# TDCLI_LIB (libtdjson), PY (python3), FORCE_PTY=1 (run the pty test also when scripts are named), NO_PTY=1. The patched TDLib dials 127.0.0.1:8443 only, so the node listens there and one
 # run at a time holds /tmp/r4-flow.lock (the lock the R4 flows use).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -74,7 +74,7 @@ for S in "${SCRIPTS[@]}"; do
   grep -E "^(expect ok|EXPECT FAILED|WAIT FAILED|wait ok|waitfor ok|ERROR|CAPTURE FAILED)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.out" | sed "s/^/  /"
   if [ "$rc" -eq "$WANT" ]; then echo "$N: ok (exit $rc as wanted) in $((t1 - t0)) s"; else echo "$N: FAILED exit $rc, wanted $WANT, in $((t1 - t0)) s"; rc_all=1; fi
 done
-if [ "${NO_PTY:-0}" != 1 ] && [ $# -eq 0 ]; then
+if [ "${NO_PTY:-0}" != 1 ] && { [ $# -eq 0 ] || [ "${FORCE_PTY:-0}" = 1 ]; }; then
   "$PY" -I "$HERE/pty_test.py" "$RUN/pty" 2>&1 | sed "s/^/  pty: /"; [ "${PIPESTATUS[0]}" -ne 0 ] && rc_all=1
 fi
 echo "outputs in $RUN"

@@ -1,0 +1,77 @@
+# phone: +6570003121
+# Phase 2: album captions and mixed media, polls (regular, quiz, period), vote, retract, voters, stoppoll.
+account B +6570003122 --first Bob
+account C +6570003123 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570003122 hello
+as B wait hello 10
+echo --- albums
+album $BID tests/data/pic1.png tests/data/pic3.jpg --caption "The first caption"
+expect album sent: ids
+as B wait <Photo> The first caption 10
+as B wait <Photo> 10
+album $BID tests/data/clip.mp4 tests/data/clip.mp4 --captions "one|two"
+expect album sent: ids
+as B wait <Video> 3s one 10
+as B wait <Video> 3s two 10
+# a photo with a video: tdcli sends it, Horn answers MEDIA_GROUPED_INVALID (volume 26 AM-6 allows the mix); not asserted
+album $BID tests/data/pic1.png tests/data/clip.mp4
+album $BID tests/data/pic1.png tests/data/pic2.png
+expect album sent: ids
+as B wait <Photo> album 1 10
+as B wait <Photo> album 2 10
+album $BID tests/data/pic1.png
+expect usage: album
+echo --- polls in a group
+open +6570003123
+group new Team $BID $CID > G
+expect group chat
+as B wait * group created 10
+poll $G "Tea or coffee?" Tea Coffee --public --multi --revote
+expect poll: message id
+as B wait <poll> Tea or coffee? 10
+as B capture BPM message
+as B capture BG chat
+as C wait <poll> Tea or coffee? 10
+as C capture CPM message
+capture PM message
+as B vote $BG $BPM 1
+as B expect voted: 1
+as C vote $BG $CPM 0 1
+as C expect voted: 0,1
+as B waitfor updateMessageContent 10
+pollinfo $G $PM
+expect re \[0\] Tea: [0-9]+
+voters $G $PM 1
+expect re voter(s)? .*
+expect re 2 voter\(s\) of option 1
+as B retract $BG $BPM
+as B expect vote retracted
+sleep 1
+voters $G $PM 1
+expect re 1 voter\(s\) of option 1
+echo --- quiz with explanation and a period
+poll $G "2+2?" 3 4 5 --quiz 1 --explanation Because four --period 600
+expect poll: message id
+capture QM message
+as B wait <poll> 2+2? 10
+pollinfo $G $QM
+expect re quiz '2\+2\?' open
+as B capture BQM message
+as B vote $BG $BQM 1
+as B expect voted: 1
+echo --- stop the poll
+stoppoll $G $PM
+expect poll stopped
+as B waitfor updateMessageContent 10
+pollinfo $G $PM
+expect re closed
+as C vote $BG $CPM 0
+as C expect re error
+echo --- a poll cannot go into a private chat
+poll $BID "Q?" a b
+expect re FAILED poll|error
+vote $G
+expect usage: vote

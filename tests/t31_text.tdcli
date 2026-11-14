@@ -1,0 +1,67 @@
+# phone: +6570003111
+# Phase 2: formatted text (markdown, HTML, explicit entities), no link preview, silent, protected, reply, edit.
+account B +6570003112 --first Bob
+as B me > BID
+me > AID
+send +6570003112 hello
+as B wait hello 10
+as B capture BCH chat
+echo --- markdown and HTML
+send $BID --md *bold* and _italic_ and `code`
+expect sent: message id
+as B wait bold and italic and code 10
+as B capture M1 message
+as B message $BCH $M1
+as B expect re entities: bold@0\+4, italic@9\+6, code@20\+4
+send $BID --html <b>b</b> <a href="https://example.com/x">link</a> <tg-spoiler>sp</tg-spoiler> <pre><code class="language-python">x = 1</code></pre>
+expect sent: message id
+as B wait b link sp 10
+as B capture M2 message
+as B message $BCH $M2
+as B expect re bold@0\+1, texturl@2\+4\(https://example.com/x\), spoiler@7\+2, precode@10\+5\(python\)
+echo --- explicit entities
+send $BID --entity textlink:0:3:https://example.org --entity mentionname:4:3:$BID --entity pre:8:4 --entity spoiler:13:4 abc xyz code spoi
+expect sent: message id
+as B wait abc xyz code spoi 10
+as B capture M3 message
+as B message $BCH $M3
+as B expect re texturl@0\+3\(https://example.org/?\), mentionname@4\+3\(\d+\), pre@8\+4, spoiler@13\+4
+# TDLib drops custom emoji entities of an account without Premium, so only the send is checked
+send $BID --entity customemoji:0:2:5368324170671202286 😀 custom emoji
+expect sent: message id
+as B wait custom emoji 10
+send $BID --entity mention:6:5 --entity hashtag:12:4 hello @bob #tag
+expect sent: message id
+as B wait @bob #tag 10
+echo --- no link preview, silent, protected
+send $BID --nopreview see https://example.com/page
+expect sent: message id
+as B wait see https://example.com/page 10
+send $BID --silent quiet message
+expect sent: message id
+as B wait quiet message 10
+as B capture M6 message
+group new Protected $BID > G
+as B wait * group created 10
+# TDLib 1.8.68 sends --protect in a group, yet the receiver still reads can_be_saved=true; only the send is checked
+send $G --protect protected text
+expect sent: message id
+as B wait protected text 10
+echo --- reply and edit with formatting
+as B reply $AID $M6 --md *bold reply*
+as B expect replied: message id
+wait bold reply 10
+edit $BID $M1 --md ~struck~ and __underlined__
+expect edited: message id
+as B waitfor updateMessageContent 10
+as B wait struck and underlined 10
+as B message $BCH $M1
+as B expect re entities: strikethrough@0\+6, underline@11\+10
+echo --- link preview
+preview see https://example.com
+expect re preview: |error 404
+echo --- errors
+send $BID --entity bogus:0:1 text
+expect re bad arguments
+send $BID --md
+expect usage: send

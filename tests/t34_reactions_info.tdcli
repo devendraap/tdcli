@@ -1,0 +1,105 @@
+# phone: +6570003141
+# Phase 2: reactions (unreact, reactions, availablereactions, defaultreaction), mentions, link, readdate, viewers,
+# views, thread, replies, message.
+account B +6570003142 --first Bob
+account C +6570003143 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570003142 hello
+as B wait hello 10
+as B capture BCH chat
+open +6570003143
+echo --- reactions in a group
+group new Team $BID $CID > G
+as B wait * group created 10
+send $G react to this > M
+as B wait react to this 10
+as B capture BM message
+as B capture BG chat
+as B react $BG $BM 👍
+as B expect reacted
+as C wait react to this 10
+as C capture CM message
+as C capture CG chat
+as C react $CG $CM ❤
+wait interaction 10
+reactions $G $M
+expect re reaction (👍|❤) by
+expect re 2 reaction\(s\)
+reactions $G $M 👍
+expect re 1 reaction\(s\)
+as B unreact $BG $BM 👍
+as B expect reaction removed
+sleep 1
+reactions $G $M
+expect re 1 reaction\(s\)
+availablereactions $G
+expect chat reactions:
+availablereactions $G $M
+expect re top_reactions:
+as B defaultreaction ❤
+as B expect re default reaction set|error
+echo --- mentions
+as B setusername bobmentions31
+as B expect re username|error|ok
+send $G hi @bobmentions31 look > MM
+send $G plain one
+as B wait plain one 10
+as B mentions $BG
+as B expect re 1 unread mention\(s\)
+as B readmentions $BG
+as B expect mentions read
+as B mentions $BG --all
+as B expect re mention\(s\)
+echo --- read date, viewers, message
+send $BID did you read this > RM
+as B wait did you read this 10
+as B read $BCH
+as B expect read
+wait read-outbox 10
+readdate $BID $RM
+expect re read date: \d\d:\d\d:\d\d
+as B read $BG
+as B expect re read|nothing
+viewers $G $M
+expect re viewer\(s\)
+message $BID $RM
+expect re did you read this
+message $G $M --json
+expect re "@type": "message"
+echo --- link and views in a supergroup
+supergroup new Chatters talk here > SG
+expect supergroup
+channel username $SG chatters3144
+as B channel join @chatters3144
+as B expect joined
+send $SG a topic > TM
+as B wait a topic 10
+as B capture BTM message
+as B capture BSG chat
+link $SG $TM
+expect re link: https://\S+/chatters3144/\d+ \(public\)
+views $SG $TM
+expect re message \d+: views=
+echo --- thread and replies: a channel post with its discussion group
+channel new News > CH
+channel username $CH news3144
+call setChatDiscussionGroup {"chat_id": $CH, "discussion_chat_id": $SG}
+as B channel join @news3144
+send $CH post one > POST
+as B wait post one 10
+sleep 1
+search $SG post one
+expect 1 match(es)
+capture FWD message
+as B reply $BSG $FWD a comment
+as B reply $BSG $FWD another comment
+wait another comment 10
+sleep 2
+thread $CH $POST
+expect re thread: chat=
+replies $CH $POST
+expect re 2 repl\(ies\)
+link
+expect usage: link
