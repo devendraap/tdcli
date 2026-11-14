@@ -1,0 +1,5 @@
+# phone: +6570000141
+# env: TDCLI_API_ID=900001 TDCLI_API_HASH=0123456789abcdef0123456789abcdef
+# Item 7: api id and hash from the environment (a login that works shows they were read as valid values).
+echo logged in with env api
+expect logged in with env api

@@ -1,0 +1,51 @@
+# phone: +6570000111
+# Items 1, 2, 8, 9, 10, 11, 12: two accounts in one process; sends report the delivery; updates print as one line.
+account B +6570000112 --first Bob
+expect account B: logged in as Bob
+accounts
+expect main  +6570000111
+expect B  +6570000112
+as B me
+as B expect "first_name": "Bob"
+# A writes to B; the send waits for the delivery result
+send +6570000112 hello bob > M1
+expect sent: message id
+expect not (pending)
+as B wait hello bob 10
+as B capture BMSG message
+as B capture BCHAT chat
+as B capture AUSER user
+echo ids: $M1 $BMSG $BCHAT $AUSER
+expect re ids: \d+ \d+ \d+ \d+
+# B replies in the chat; A waits for it
+as B reply $BCHAT $BMSG hello alice
+wait hello alice 10
+# edit: B is told live (one-line update)
+edit +6570000112 $M1 hello bob EDITED
+as B wait ~ content 10
+as B expect hello bob EDITED
+# reaction seen as an update on the other side
+as B react $BCHAT $BMSG 👍
+wait ~ interaction 10
+expect 👍x1
+# typing and read receipts
+raw on
+as B typing $BCHAT
+sleep 3
+raw off
+waitfor updateChatAction 5
+send +6570000112 second > M2
+as B wait second 10
+as B read $BCHAT
+waitfor updateChatReadOutbox 10
+# deletes
+delete +6570000112 $M1
+as B wait ~ deleted 10
+# a basic group: B sees the service messages and the new title
+capture BID user
+group new Team $BID > G
+expect group chat
+as B wait * group created 10
+group rename $G Team2
+as B wait ~ chat-title 10
+as B wait * title changed to 'Team2' 10

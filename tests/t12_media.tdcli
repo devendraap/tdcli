@@ -1,0 +1,35 @@
+# phone: +6570000131
+# Items 9 and 11: media and service messages print readably; file sends report the final result.
+account B +6570000132 --first Bob
+as B me > BID
+me > AID
+send +6570000132 hello
+as B wait hello 10
+sendfile $BID tests/data/note.txt a document > DOCMSG
+expect sent document: message id
+as B wait <Document> a document 10
+as B capture FID file
+echo file id $FID
+expect re file id \d+
+as B download $FID
+as B expect downloaded:
+sendphoto $BID tests/data/pic1.png a photo
+expect sent photo: message id
+as B wait <Photo> a photo 10
+sendvoice $BID tests/data/note.txt 3
+expect sent voice: message id
+album $BID tests/data/pic1.png tests/data/pic2.png
+expect album sent: ids
+as B wait <Photo> album 2 10
+nowait on
+send $BID quick
+expect (pending)
+nowait off
+# a group: service messages
+group new Team $BID > G
+expect group chat
+as B wait * group created 10
+# polls need a group (Telegram refuses them in a private chat)
+poll $G "Tea or coffee?" Tea Coffee
+expect poll: message id
+as B wait <poll> Tea or coffee? 10

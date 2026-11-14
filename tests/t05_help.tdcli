@@ -1,0 +1,27 @@
+# phone: +6570000105
+# Item 4: help per command; help all prints the full header.
+help send
+expect send CHAT TEXT
+expect not Info
+help wait
+expect wait TEXT [SECONDS]
+help nosuchcommand
+expect no help for
+help
+expect commands:
+expect help COMMAND for one command
+help all
+expect tdcli: a command-line client
+expect Presence      online on|off
+timeout 7
+expect request timeout 7.0 s
+timeout 20
+nowait on
+expect do not wait for delivery
+nowait off
+updates only edited deleted
+expect updates: only deleted, edited
+updates off
+expect updates: off
+updates on
+expect updates: on

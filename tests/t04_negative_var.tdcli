@@ -1,0 +1,5 @@
+# phone: +6570000104
+# exit: 1
+# an undefined variable is an error (exit 1), the line does not run
+echo $NOT_SET_ANYWHERE
+echo fine

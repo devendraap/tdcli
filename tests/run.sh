@@ -1,0 +1,81 @@
+#!/bin/bash
+# tdcli test runner: starts one horn-node on a throw-away database of the shared dev TiDB (127.0.0.1:4001), runs the
+# scripts in this directory (or the ones named) against it, stops the node and drops the database.
+#   tests/run.sh [SCRIPT.tdcli ...]
+# Each script is run as   tdcli.py --dir DIR --phone PHONE --script SCRIPT   with header comments of the script:
+#   "# phone: +65..." the phone of the main account, "# args: ..." more options (@RUN@ is the run directory),
+#   "# env: NAME=VALUE ..." environment, "# exit: N" the exit status the script must end with (default 0; a failed
+#   expect or wait gives 1, so a script that tests a failure says "# exit: 1").
+# Environment: HORN_REPO (default /Users/dparhate/Desktop/horn), NODE_BIN (default /tmp/horn-target/node/debug/horn-node),
+# TDCLI_LIB (libtdjson), PY (python3). The patched TDLib dials 127.0.0.1:8443 only, so the node listens there and one
+# run at a time holds /tmp/r4-flow.lock (the lock the R4 flows use).
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+HORN_REPO=${HORN_REPO:-/Users/dparhate/Desktop/horn}
+BIN=${NODE_BIN:-/tmp/horn-target/node/debug/horn-node}
+PY=${PY:-python3}
+PORT=8443
+LOCK=${R4_LOCK:-/tmp/r4-flow.lock}
+RUN=${TDCLI_TEST_DIR:-/tmp/tdcli-tests.$$}
+waited=0
+while ! mkdir "$LOCK" 2>/dev/null; do
+  owner=$(cat "$LOCK/pid" 2>/dev/null || true)
+  if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then rm -rf "$LOCK"; continue; fi
+  if [ -z "$owner" ] && [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rm -rf "$LOCK"; continue; fi
+  if [ "$waited" -ge "${R4_LOCK_WAIT:-3600}" ]; then echo "flow lock $LOCK held by pid ${owner:-?} for ${waited}s"; exit 3; fi
+  sleep 5; waited=$((waited + 5))
+done
+echo $$ > "$LOCK/pid"
+MEDIA=$(mktemp -d /tmp/tdcli-media.XXXXXX)
+SRV=""
+cleanup() {
+  [ -n "$SRV" ] && kill "$SRV" 2>/dev/null && wait "$SRV" 2>/dev/null
+  [ -n "${DB:-}" ] && HORN_NODE_TIDB_URL=mysql://root@127.0.0.1:4001/$DB "$BIN" --drop-database >/dev/null 2>&1 && echo "dropped $DB"
+  rm -rf "$MEDIA" "$LOCK"
+}
+trap cleanup EXIT
+if lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then echo "port $PORT busy (not a tdcli run)"; exit 2; fi
+mkdir -p "$RUN"
+DB=horn_tdcli_$(date +%s)_$$
+echo "$DB" > "$RUN/database.txt"; echo "database $DB"
+export HORN_NODE_TIDB_URL=mysql://root@127.0.0.1:4001/$DB HORN_NODE_TIDB_EXTRA_SERVERS=
+export HORN_NODE_RSA_KEY=$HORN_REPO/spikes/k8-rebuilt-client/dev-keys/horn-dev-rsa-private.pem HORN_NODE_STAGING=1
+export HORN_NODE_FIXED_CODE=12345 HORN_NODE_LISTEN=127.0.0.1:$PORT HORN_NODE_NEW_LOGIN_NOTICE=0 HORN_NODE_MEDIA_DIR=$MEDIA
+export HORN_NODE_SIGNUP_PER_IP=1000
+env HORN_NODE_CALL_LOG=$RUN/calls.jsonl "$BIN" > "$RUN/node.out" 2> "$RUN/node.err" &
+SRV=$!
+for i in $(seq 1 240); do
+  grep -q '"kind":"listening"' "$RUN/node.out" 2>/dev/null && break
+  kill -0 $SRV 2>/dev/null || { echo "node did not start"; tail -5 "$RUN/node.err"; exit 2; }
+  sleep 0.25
+done
+grep -q '"kind":"listening"' "$RUN/node.out" || { echo "node did not listen"; exit 2; }
+export PYTHONDONTWRITEBYTECODE=1
+SCRIPTS=("$@"); [ ${#SCRIPTS[@]} -eq 0 ] && SCRIPTS=("$HERE"/t*.tdcli)
+for i in "${!SCRIPTS[@]}"; do SCRIPTS[$i]=$(cd "$(dirname "${SCRIPTS[$i]}")" && pwd)/$(basename "${SCRIPTS[$i]}"); done
+cd "$HERE/.." || exit 2
+rc_all=0
+for S in "${SCRIPTS[@]}"; do
+  N=$(basename "$S" .tdcli)
+  PHONE=$(sed -n 's/^# phone: *//p' "$S" | head -1)
+  XARGS=$(sed -n 's/^# args: *//p' "$S" | head -1 | sed "s#@RUN@#$RUN#g")
+  XENV=$(sed -n 's/^# env: *//p' "$S" | head -1)
+  WANT=$(sed -n 's/^# exit: *//p' "$S" | head -1); WANT=${WANT:-0}
+  rm -rf "$RUN/$N"   # a fresh TDLib profile for every script
+  t0=$(date +%s)
+  # shellcheck disable=SC2086
+  env $XENV "$PY" -I "$HERE/../tdcli.py" --dir "$RUN/$N" --phone "${PHONE:-+6570000001}" --script "$S" $XARGS > "$RUN/$N.out" 2>&1 &
+  CLI=$!
+  ( sleep "${TDCLI_TEST_TIMEOUT:-240}"; kill "$CLI" 2>/dev/null ) &
+  WD=$!
+  wait $CLI; rc=$?
+  kill $WD 2>/dev/null; wait $WD 2>/dev/null
+  t1=$(date +%s)
+  grep -E "^(expect ok|EXPECT FAILED|WAIT FAILED|wait ok|waitfor ok|ERROR|CAPTURE FAILED)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.out" | sed "s/^/  /"
+  if [ "$rc" -eq "$WANT" ]; then echo "$N: ok (exit $rc as wanted) in $((t1 - t0)) s"; else echo "$N: FAILED exit $rc, wanted $WANT, in $((t1 - t0)) s"; rc_all=1; fi
+done
+if [ "${NO_PTY:-0}" != 1 ] && [ $# -eq 0 ]; then
+  "$PY" -I "$HERE/pty_test.py" "$RUN/pty" 2>&1 | sed "s/^/  pty: /"; [ "${PIPESTATUS[0]}" -ne 0 ] && rc_all=1
+fi
+echo "outputs in $RUN"
+exit $rc_all

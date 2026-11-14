@@ -1,0 +1,9 @@
+# phone: +6570000102
+# exit: 1
+# A failed expect makes the exit status 1 (and the script goes on).
+echo here
+expect nothing like this
+expect not here
+expect re ^zzz
+echo still running
+expect still running

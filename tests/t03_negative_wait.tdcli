@@ -1,0 +1,6 @@
+# phone: +6570000103
+# exit: 1
+# A wait that times out fails the script at once: the echo after it never runs.
+echo before
+wait never-printed 2
+echo after-the-failed-wait

@@ -1,0 +1,5 @@
+# phone: +6570000141
+# env: TDCLI_LIB=/nonexistent/libtdjson.dylib
+# exit: 1
+# Item 7: --lib defaults to $TDCLI_LIB; a missing library stops tdcli before anything runs.
+echo should not run

@@ -1,0 +1,10 @@
+# phone: +6570000141
+# args: --record @RUN@/t20.rec
+# Item 6 part 1: record a session (t21 replays it).
+account B +6570000142 --first Bob
+me
+contacts
+send +6570000142 note to bob
+expect sent: message id
+history +6570000142 5
+expect note to bob

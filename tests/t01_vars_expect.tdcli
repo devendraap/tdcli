@@ -1,0 +1,30 @@
+# phone: +6570000101
+# Items 2 and 3: variables, capture, expect not / re / with a timeout.
+set GREETING hello
+set WHO world
+echo $GREETING ${WHO}!
+expect hello world!
+expect not goodbye
+expect re hel+o\s\w+!
+expect -t 2 re ^hello
+echo costs $$5 and $5
+expect costs $5 and $5
+vars
+expect GREETING=hello
+set COPY $GREETING-$WHO
+echo $COPY
+expect hello-world
+me > MYID
+expect captured MYID=
+echo my id is $MYID
+expect re my id is \d+
+capture MYUSER user
+expect captured MYUSER=
+echo $MYID $MYUSER
+expect re (\d+) \1
+# the expect window is per command: it moves on with the next command
+echo second line
+expect not hello-world
+# a text that is not there yet: -t re-checks until it shows up (sleep runs after a delay in the background of the wait)
+echo delayed
+expect -t 1 delayed

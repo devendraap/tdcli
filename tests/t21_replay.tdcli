@@ -1,0 +1,7 @@
+# phone: +6570000141
+# args: --replay @RUN@/t20.rec
+# Item 6 part 2: the requests of t20 are sent again (the events are not); the replay lines print before the script runs.
+wait replay done 20
+expect replay done:
+history +6570000142 10
+expect re (?s)note to bob.*note to bob
