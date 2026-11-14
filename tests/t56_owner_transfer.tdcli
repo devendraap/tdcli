@@ -1,0 +1,21 @@
+# phone: +6570005161
+# Phase 4: transfer of ownership of a supergroup (needs the two-step password), a channel with chosen admin rights.
+account B +6570005162 --first Bob
+as B me > BID
+me > AID
+open +6570005162
+password set pw1 hint
+supergroup new Hand Over > SG
+group add $SG $BID
+channel transfer $SG $BID --password pw1
+expect PASSWORD_TOO_FRESH
+channel transfer $SG $BID --password wrong
+expect error 400
+member $SG $AID
+expect creator
+channel new News Daily news > CH
+group add $CH $BID
+channel promote $CH $BID post edit --title Editor
+expect promoted
+member $CH $BID
+expect rights: manage_chat post_messages edit_messages

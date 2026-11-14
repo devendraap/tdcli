@@ -1,0 +1,112 @@
+# phone: +6570005141
+# Phase 4: archive, pin, mark read, folders, Saved Messages topics, notification settings.
+account B +6570005142 --first Bob
+account C +6570005143 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570005142 > BCH
+open +6570005143 > CCH
+as B open +6570005141
+as C open +6570005141
+as B send $AID hello from bob
+wait hello from bob 10
+as C send $AID hello from cy
+wait hello from cy 10
+chats
+expect $BCH
+expect $CCH
+archive $BCH
+expect archived
+chats
+expect not $BCH
+expect $CCH
+unarchive $BCH
+expect unarchived
+chats
+expect $BCH
+pinchat $BCH
+expect chat pinned
+chats
+expect re (?s)$BCH .*$CCH
+unpinchat $BCH
+expect chat unpinned
+markunread $BCH
+markread $BCH
+expect marked read
+info $BCH
+expect unread=0
+markread all
+expect all chats read
+# folders
+folder new Work --add $BCH --pin $CCH --groups --icon Work > F1
+expect folder
+folder list
+expect 'Work'
+expect chats=2
+expect pinned=1
+expect groups
+folder new Fun --channels > F2
+folder list
+expect 2 folder(s)
+folder edit $F1 --name Work2 --remove $BCH --nomuted
+expect edited
+folder list
+expect 'Work2'
+expect chats=1
+expect no-muted
+folder reorder $F2 $F1
+expect reordered
+folder list
+expect re (?s)'Fun'.*'Work2'
+folder del $F2
+expect folder deleted
+folder del $F1
+folder list
+expect 0 folder(s)
+# Saved Messages topics: two forwarded from chats, one note
+send $AID my own note
+forward $BCH $AID 1048576
+forward $CCH $AID 2097152
+saved topics
+expect my notes
+expect from chat $BCH
+expect from chat $CCH
+expect 3 topic(s)
+saved topics > ST
+saved pin $ST
+expect topic pinned
+saved topics
+expect (pinned)
+saved history $ST 10
+expect message(s)
+saved pin $ST off
+expect topic unpinned
+saved del $ST
+expect topic history deleted
+saved topics
+expect last: -
+# notification settings
+notify private mute=3600 preview=off
+expect private: mute=3600s
+expect preview=off
+notify private
+expect mute=3600s
+notify chat $BCH mute=600 preview=on
+expect chat $BCH: mute=600s
+expect preview=on
+notify chat $BCH sound=5
+expect sound=5
+notify chat $BCH sound=default
+notify chat $CCH
+expect mute=default
+notify chat $BCH mute=default preview=default
+expect mute=default
+expect preview=default
+notify group mute=off pinned=off mentions=off
+expect group: mute=0s
+expect pinned=off
+notify channel preview=off
+expect channel:
+notify reset
+expect reset

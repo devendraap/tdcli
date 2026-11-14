@@ -1,0 +1,50 @@
+# phone: +6570005101
+# Phase 4: info, members, admins, permissions, describe, auto-delete, photo of a basic group; info of a private chat.
+account B +6570005102 --first Bob
+account C +6570005103 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570005102 > BCH
+open +6570005103
+info $BCH
+expect user 
+expect type=private
+expect bio=
+group new Crew $BID $CID > G
+as B wait * group created: 'Crew' 10
+info $G
+expect type=basicgroup
+expect basic group
+expect creator=$AID
+members $G
+expect 3 member(s)
+expect creator
+admins $G
+expect 1 member(s)
+describe $G The crew room
+expect description set
+info $G
+expect description='The crew room'
+permissions $G
+expect permissions:
+permissions $G send_photos=off pin=off
+expect permissions set
+expect photos=off
+as B permissions $G
+expect photos=off
+expect pin_messages=off
+permissions $G photos=on pin=on
+expect photos=on
+autodelete $G 86400
+expect auto-delete 86400 s
+as B wait * auto-delete set to 86400 s 10
+autodelete $G off
+expect auto-delete off
+setphoto tests/data/pic1.png
+chatphoto $G tests/data/pic1.png
+expect chat photo set
+as B wait * photo changed 10
+delchatphoto $G
+expect chat photo deleted
+as B wait * photo deleted 10

@@ -25,6 +25,13 @@ Groups        group new TITLE USER_ID... | group add CHAT USER_ID | group kick C
 Channels      channel join|joinlink|checklink|username|photo|slow|invite|links|requests|approve|decline|ban|unban|
               promote|demote|members|log|info|hidemembers|find|delete ...   (`channel` alone lists the arguments)
               (works on channels and megagroups; CHAT can be @username)
+Phase 4       info CHAT | members CHAT [FILTER] | admins CHAT | permissions CHAT [FLAG=on|off]... | describe CHAT TEXT
+              delchatphoto CHAT | autodelete CHAT SECONDS|off | sendphoto|sendvideo|sendvoice|sendvideonote --ttl SECONDS|once
+              opencontent CHAT MSGID | archive|unarchive|pinchat|unpinchat CHAT | markread CHAT|all
+              folder new|edit|del|list|reorder | saved topics|history|pin|del | notify private|group|channel|chat|reset ...
+              joinrequests CHAT [approve|decline USER|all] | ban|unban|kick CHAT USER | topic new|edit|close|reopen|del|list
+              report CHAT [MSGID...] [OPTION...] | deletechat CHAT | channel restrict|promote|transfer|revoke|editlink|
+              deletelink|forum ...
 Rich          album CHAT PATH PATH... [--caption TEXT] | poll CHAT QUESTION OPTION... [--public] [--multi] [--quiz N]
 Phase 2       see `help COMMAND` for: sendvideo sendaudio sendanimation sendvideonote sendsticker sendlocation editlive
               stoplive sendvenue sendcontact senddice vote retract stoppoll voters pollinfo editcaption editmedia
@@ -156,6 +163,8 @@ class Account:
         self.send_results = {}      # old message id -> updateMessageSendSucceeded / Failed
         self.seen = {}              # kind -> most recent message / chat / user / file id
         self.published = []         # (kind, value) made by the running command (for `> NAME`)
+        self.folders = []           # chatFolderInfo of the last updateChatFolders
+        self.saved = {}             # Saved Messages topic id -> savedMessagesTopic (updateSavedMessagesTopic)
 
     # -- output
     def out(self, line, kind="o"):
@@ -255,6 +264,10 @@ class Account:
                 self.upd.append((t, json.dumps({k: v for k, v in ev.items() if k != "@type"})[:200]))
             if t in ("updateMessageSendSucceeded", "updateMessageSendFailed"):
                 self.send_results[ev["old_message_id"]] = ev
+            elif t == "updateChatFolders":
+                self.folders = ev.get("chat_folders", [])
+            elif t == "updateSavedMessagesTopic":
+                self.saved[ev["topic"]["id"]] = ev["topic"]
             self.cond.notify_all()
         printq.put((self, ev))
 
@@ -339,6 +352,8 @@ def text_of(content):
     if t == "messagePoll":
         return "<poll> %s" % content["poll"]["question"]["text"] if isinstance(content["poll"]["question"], dict) \
             else "<poll> %s" % content["poll"]["question"]
+    if t in ("messagePhoto", "messageVideo", "messageVideoNote") and content.get("is_secret"):
+        return "<%s> (view-once or timed)%s" % (t[7:], capx)
     if t in ("messageDocument", "messagePhoto", "messageVoiceNote"):
         return "<%s>%s" % (t[7:], capx)
     if t == "messageVideo":
@@ -967,14 +982,19 @@ def cmd_chan(rest):
             if check(r):
                 out("invite link: %s" % r.get("invite_link"))
     elif sub == "links":
-        chat, p = chat_args(arg, 1, "channel links CHAT")
-        if chat:
-            r = request({"@type": "getChatInviteLinks", "chat_id": chat, "creator_user_id": state["me"]["id"],
-                         "is_revoked": False, "offset_date": 0, "offset_invite_link": "", "limit": 50})
-            if check(r):
-                for l in r.get("invite_links", []):
-                    out("%s  joined=%s pending=%s" % (l.get("invite_link"), l.get("member_count"),
-                                                      l.get("pending_join_request_count")))
+        chan_links(arg)
+    elif sub == "revoke":
+        chan_revoke(arg)
+    elif sub == "editlink":
+        chan_editlink(arg)
+    elif sub == "deletelink":
+        chan_deletelink(arg)
+    elif sub == "forum":
+        chan_forum(arg)
+    elif sub == "transfer":
+        cmd_transfer(arg)
+    elif sub == "restrict":
+        cmd_restrict(arg)
     elif sub == "requests":
         chat, p = chat_args(arg, 1, "channel requests CHAT")
         if chat:
@@ -989,27 +1009,21 @@ def cmd_chan(rest):
         if chat:
             check(request({"@type": "processChatJoinRequest", "chat_id": chat, "user_id": int(p[1]),
                            "approve": sub == "approve"}), sub + "d")
-    elif sub in ("ban", "unban", "restrict"):
+    elif sub in ("ban", "unban"):
         chat, p = chat_args(arg, 2, "channel ban|unban CHAT USER_ID [SECONDS]")
         if chat:
-            st = {"@type": "chatMemberStatusBanned", "banned_until_date": int(time.time()) + int(p[2])
-                  if len(p) > 2 else 0} if sub == "ban" else {"@type": "chatMemberStatusLeft"}
-            check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(p[1]),
-                           "status": st}), sub)
-    elif sub in ("promote", "demote"):
-        chat, p = chat_args(arg, 2, "channel promote CHAT USER_ID [TITLE] | demote CHAT USER_ID")
-        if chat:
-            if sub == "promote":
-                rights = dict.fromkeys(ADMIN_RIGHTS, True)
-                rights.update({"@type": "chatAdministratorRights", "is_anonymous": False})
-                rights.update(can_manage_topics=False, can_manage_video_chats=False, can_post_stories=False,
-                              can_edit_stories=False, can_delete_stories=False, can_manage_direct_messages=False)
-                st = {"@type": "chatMemberStatusAdministrator", "custom_title": p[2] if len(p) > 2 else "",
-                      "can_be_edited": True, "rights": rights}
+            if sub == "ban":
+                do_ban(chat, p[1], p[2] if len(p) > 2 else None, "ban")   # the time is the server's (unix_time)
             else:
-                st = {"@type": "chatMemberStatusMember"}
+                check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(p[1]),
+                               "status": {"@type": "chatMemberStatusLeft"}}), sub)
+    elif sub == "promote":
+        cmd_promote(arg)
+    elif sub == "demote":
+        chat, p = chat_args(arg, 2, "channel demote CHAT USER_ID")
+        if chat:
             check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(p[1]),
-                           "status": st}), sub + "d")
+                           "status": {"@type": "chatMemberStatusMember"}}), "demoted")
     elif sub == "members":
         chat, p = chat_args(arg, 1, "channel members CHAT [recent|admins|banned|search:Q]")
         sg = supergroup_id(chat) if chat else None
@@ -1066,9 +1080,11 @@ def cmd_chan(rest):
     else:
         out("usage: channel new TITLE [DESC] | join CHAT | joinlink LINK | checklink LINK | username CHAT NAME|- | "
             "photo CHAT PATH | slow CHAT SECS | invite CHAT [approval] [LIMIT] | links CHAT | requests CHAT | "
-            "approve|decline CHAT USER | ban CHAT USER [SECS] | unban CHAT USER | promote CHAT USER [TITLE] | "
-            "demote CHAT USER | members CHAT [recent|admins|banned|search:Q] | log CHAT [N] | info CHAT | "
-            "hidemembers CHAT on|off | find QUERY | delete CHAT")
+            "approve|decline CHAT USER | ban CHAT USER [SECS] | unban CHAT USER | restrict CHAT USER [PERM=on|off]... "
+            "[--until S] | promote CHAT USER [RIGHT]... [--title T] | demote CHAT USER | transfer CHAT USER [--password PW] | "
+            "members CHAT [recent|admins|banned|search:Q] | log CHAT [N] | info CHAT | hidemembers CHAT on|off | "
+            "find QUERY | delete CHAT | links CHAT [revoked] | revoke CHAT LINK | editlink CHAT LINK ... | "
+            "deletelink CHAT LINK | forum CHAT on|off")
 
 
 def cmd_chatphoto(rest):
@@ -1770,7 +1786,7 @@ def parse_size(s):
     return int(w), int(h)
 
 
-MEDIA_SPEC = {"--silent": 0, "--protect": 0, "--spoiler": 0, "--above": 0, "--md": 0, "--html": 0,
+MEDIA_SPEC = {"--ttl": 1, "--silent": 0, "--protect": 0, "--spoiler": 0, "--above": 0, "--md": 0, "--html": 0,
               "--entity": 1, "--duration": 1, "--size": 1, "--title": 1, "--performer": 1, "--emoji": 1,
               "--reply": 1}
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi")
@@ -1840,6 +1856,14 @@ def media_content(kind, path, caption, o, extra=None):
         return {"@type": "inputMessageSticker", "sticker": {"@type": "inputSticker", "sticker": f, "width": w,
                                                             "height": h}, "emoji": o.get("--emoji", "\U0001F600")}
     return None
+
+
+def with_ttl(content, o):
+    """Add `--ttl SECONDS|once` (self-destruct) to a photo, video, voice note or video note content."""
+    if content and o.get("--ttl") and content["@type"] in ("inputMessagePhoto", "inputMessageVideo",
+                                                           "inputMessageVoiceNote", "inputMessageVideoNote"):
+        content["self_destruct_type"] = self_destruct(o["--ttl"])
+    return content
 
 
 def kind_of_path(path):
@@ -1937,7 +1961,7 @@ def cmd_sendfile(rest, kind="document"):
         caption = build_text(" ".join(p[2:]), o)
         if caption is None:
             return
-    content = media_content(kind, p[1], caption, o, seconds)
+    content = with_ttl(media_content(kind, p[1], caption, o, seconds), o)
     if content is None:
         return
     send_content(chat, content, reply=o.get("--reply"), label="sent " + kind, options=send_options(o))
@@ -3309,8 +3333,9 @@ HELP = {
     "group": ("group new TITLE USER_ID... | add CHAT USER | kick CHAT USER | leave CHAT | rename CHAT TITLE",
               "basic groups"),
     "channel": ("channel new TITLE [DESC] | join | joinlink | checklink | username | photo | slow | invite | links | "
-                "requests | approve | decline | ban | unban | promote | demote | members | log | info | hidemembers | "
-                "find | delete ...", "channels and supergroups; `channel` alone lists the arguments"),
+                "requests | approve | decline | ban | unban | restrict | promote | demote | transfer | members | log | info | "
+                "hidemembers | find | delete | revoke | editlink | deletelink | forum ...",
+                "channels and supergroups; `channel` alone lists the arguments"),
     "supergroup": ("supergroup new TITLE [DESCRIPTION]", "create a supergroup"),
     "album": ("album CHAT PATH PATH... [--caption TEXT | --captions 'A|B|C'] [--silent] [--protect] [--spoiler]",
               "send 2 to 10 photos, videos, audio files or documents as an album (kind by extension; "
@@ -3375,6 +3400,1026 @@ def cmd_help(rest):
         out("no help for %r (help lists the commands)" % w)
 
 
+# --- phase 4: chats and groups ---------------------------------------------------------------------------------------
+
+def yes(s):
+    return str(s).lower() in ("on", "true", "yes", "1")
+
+
+def chat_of(chat):
+    return request({"@type": "getChat", "chat_id": chat})
+
+
+def chat_kind(chat):
+    """(kind, type object) of a chat: private, basic, super (a supergroup or channel), secret, or None after an error."""
+    c = chat_of(chat)
+    if is_error(c):
+        out("error " + err_text(c))
+        return None, None
+    t = c.get("type", {})
+    k = {"chatTypePrivate": "private", "chatTypeBasicGroup": "basic", "chatTypeSupergroup": "super",
+         "chatTypeSecret": "secret"}.get(t.get("@type"))
+    return k, t
+
+
+def date_text(ts):
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) if ts else "never"
+
+
+def fmt_ft(ft):
+    return ft.get("text", "") if isinstance(ft, dict) else str(ft or "")
+
+
+def compact(d, skip=()):
+    """`key=value` pairs of the true or non-empty scalar fields of a TDLib object."""
+    parts = []
+    for k, v in d.items():
+        if k.startswith("@") or k in skip or v in (0, False, "", "0", 0.0, None, []) or isinstance(v, (dict, list)):
+            continue
+        parts.append("%s=%s" % (k, v))
+    return " ".join(parts)
+
+
+def cmd_info(rest):
+    p = shlex.split(rest)
+    if not p:
+        return out("usage: info CHAT")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    c = chat_of(chat)
+    if not check(c):
+        return
+    t = c.get("type", {})
+    ty = t.get("@type", "")[len("chatType"):].lower()
+    out("chat %s  type=%s  title=%r" % (chat, ty, c.get("title")))
+    out("unread=%s mentions=%s muted=%ss auto-delete=%ss" % (
+        c.get("unread_count"), c.get("unread_mention_count"),
+        (c.get("notification_settings") or {}).get("mute_for"), c.get("message_auto_delete_time", 0)))
+    if t.get("@type") == "chatTypePrivate":
+        uid = t["user_id"]
+        u = request({"@type": "getUser", "user_id": uid})
+        f = request({"@type": "getUserFullInfo", "user_id": uid})
+        if check(u):
+            names = [x.get("username") for x in (u.get("usernames") or {}).get("active_usernames", [])]
+            out("user %s  name=%r  username=%s  phone=%s  type=%s  contact=%s  status=%s" % (
+                uid, ("%s %s" % (u.get("first_name"), u.get("last_name"))).strip(), ",".join(names) or "-",
+                u.get("phone_number") or "-", u.get("type", {}).get("@type", "")[len("userType"):].lower(),
+                u.get("is_contact"), user_status_text(u.get("status", {})) or "-"))
+        if check(f):
+            out("bio=%r  common-groups=%s  blocked=%s  can-be-called=%s  private-forwards=%s" % (
+                fmt_ft(f.get("bio")), f.get("group_in_common_count", 0), bool(f.get("block_list")),
+                f.get("can_be_called"), f.get("has_private_forwards")))
+            if f.get("birthdate"):
+                out("birthdate=%s" % compact(f["birthdate"]))
+            bi = f.get("bot_info")
+            if bi:
+                out("bot: description=%r  commands=%s" % (bi.get("description"), len(bi.get("commands", []))))
+    elif t.get("@type") == "chatTypeBasicGroup":
+        g = request({"@type": "getBasicGroup", "basic_group_id": t["basic_group_id"]})
+        f = request({"@type": "getBasicGroupFullInfo", "basic_group_id": t["basic_group_id"]})
+        if check(g):
+            out("basic group %s  members=%s  active=%s  status=%s  upgraded-to=%s" % (
+                t["basic_group_id"], g.get("member_count"), g.get("is_active"),
+                g.get("status", {}).get("@type", "")[len("chatMemberStatus"):], g.get("upgraded_to_supergroup_id")))
+        if check(f):
+            out("creator=%s %s  description=%r  invite-link=%s" % (
+                f.get("creator_user_id"), user_name(f["creator_user_id"]) if f.get("creator_user_id") else "",
+                f.get("description"), (f.get("invite_link") or {}).get("invite_link", "-")))
+            out("members: " + ", ".join("%s(%s)" % (user_name(m["member_id"]["user_id"]) if m["member_id"].get("user_id") else
+                                                    m["member_id"].get("chat_id"),
+                                                    m["status"]["@type"][len("chatMemberStatus"):].lower())
+                                        for m in f.get("members", [])))
+    elif t.get("@type") == "chatTypeSupergroup":
+        sg = t["supergroup_id"]
+        g = request({"@type": "getSupergroup", "supergroup_id": sg})
+        f = request({"@type": "getSupergroupFullInfo", "supergroup_id": sg})
+        if check(g):
+            un = [x.get("username") for x in (g.get("usernames") or {}).get("active_usernames", [])]
+            out("%s %s  username=%s  members=%s  status=%s  forum=%s  join-requests=%s" % (
+                "channel" if g.get("is_channel") else "supergroup", sg, ",".join(un) or "-", g.get("member_count"),
+                g.get("status", {}).get("@type", "")[len("chatMemberStatus"):], g.get("is_forum"),
+                g.get("join_by_request")))
+        if check(f):
+            out("description=%r  administrators=%s restricted=%s banned=%s  slow-mode=%ss  linked-chat=%s  hidden-members=%s" % (
+                f.get("description"), f.get("administrator_count"), f.get("restricted_count"), f.get("banned_count"),
+                f.get("slow_mode_delay"), f.get("linked_chat_id"), f.get("has_hidden_members")))
+            out("invite-link=%s  can-get-members=%s  can-get-statistics=%s" % (
+                (f.get("invite_link") or {}).get("invite_link", "-"), f.get("can_get_members"),
+                f.get("can_get_statistics")))
+    if c.get("permissions") and t.get("@type") != "chatTypePrivate":
+        out("permissions: " + " ".join(k[4:] for k, v in c["permissions"].items() if k.startswith("can_") and v) +
+            "  (denied: " + " ".join(k[4:] for k, v in c["permissions"].items() if k.startswith("can_") and not v) + ")")
+
+
+STATUS_NAME = lambda s: s["@type"][len("chatMemberStatus"):].lower()
+
+
+def member_line(m):
+    mid = m["member_id"]
+    uid = mid.get("user_id", mid.get("chat_id"))
+    st = m["status"]
+    extra = "  tag=%r" % m["tag"] if m.get("tag") else ""
+    if st["@type"] in ("chatMemberStatusBanned", "chatMemberStatusRestricted"):
+        until = st.get("banned_until_date", st.get("restricted_until_date", 0))
+        extra = "  until=%s" % (date_text(until) if until else "forever")
+    return "%s  %s  %s%s" % (uid, user_name(uid) if mid.get("user_id") else "chat", STATUS_NAME(st), extra)
+
+
+def list_members(chat, kind="recent", limit=200):
+    k, t = chat_kind(chat)
+    if k is None:
+        return
+    if k == "private":
+        return out("not a group, supergroup or channel")
+    if k == "basic":
+        f = request({"@type": "getBasicGroupFullInfo", "basic_group_id": t["basic_group_id"]})
+        if not check(f):
+            return
+        ms = f.get("members", [])
+        if kind == "admins":
+            ms = [m for m in ms if m["status"]["@type"] in ("chatMemberStatusAdministrator", "chatMemberStatusCreator")]
+        elif kind == "banned" or kind == "restricted":
+            ms = [m for m in ms if STATUS_NAME(m["status"]) == kind]
+        elif kind.startswith("search:"):
+            q = kind[7:].lower()
+            ms = [m for m in ms if m["member_id"].get("user_id") and q in user_name(m["member_id"]["user_id"]).lower()]
+        for m in ms:
+            publish("user", m["member_id"].get("user_id"), False)
+            out(member_line(m))
+        return out("%d member(s)" % len(ms))
+    name = kind.split(":")[0]
+    flt = {"@type": {"admins": "supergroupMembersFilterAdministrators", "banned": "supergroupMembersFilterBanned",
+                     "restricted": "supergroupMembersFilterRestricted", "bots": "supergroupMembersFilterBots",
+                     "recent": "supergroupMembersFilterRecent", "contacts": "supergroupMembersFilterContacts"}.get(
+        name, "supergroupMembersFilterSearch")}
+    if flt["@type"] in ("supergroupMembersFilterSearch", "supergroupMembersFilterBanned",
+                        "supergroupMembersFilterRestricted", "supergroupMembersFilterContacts"):
+        flt["query"] = kind.partition(":")[2]
+    r = request({"@type": "getSupergroupMembers", "supergroup_id": t["supergroup_id"], "filter": flt, "offset": 0,
+                 "limit": limit})
+    if check(r):
+        for m in r.get("members", []):
+            out(member_line(m))
+        out("%d of %s member(s)" % (len(r.get("members", [])), r.get("total_count")))
+
+
+def cmd_members(rest):
+    p = shlex.split(rest)
+    if not p:
+        return out("usage: members CHAT [recent|admins|banned|restricted|bots|contacts|search:QUERY]")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        list_members(chat, p[1] if len(p) > 1 else "recent")
+
+
+def cmd_member(rest):
+    p = shlex.split(rest)
+    if len(p) != 2:
+        return out("usage: member CHAT USER_ID   (the status, rights or restrictions of one member)")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    m = request({"@type": "getChatMember", "chat_id": chat, "member_id": sender_of(p[1])})
+    if not check(m):
+        return
+    out(member_line(m))
+    st = m["status"]
+    if st["@type"] == "chatMemberStatusAdministrator":
+        out("rights: " + " ".join(k[4:] if k.startswith("can_") else k for k, v in st.get("rights", {}).items()
+                                  if v is True and k != "@type"))
+        out("can-be-edited=%s tag=%r" % (st.get("can_be_edited"), m.get("tag")))
+    elif st["@type"] == "chatMemberStatusRestricted":
+        out("permissions: " + perms_text(st["permissions"]))
+        out("is-member=%s" % st.get("is_member"))
+
+
+def cmd_admins(rest):
+    p = shlex.split(rest)
+    if len(p) != 1:
+        return out("usage: admins CHAT")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        list_members(chat, "admins")
+
+
+PERM_ALIASES = {"send": "can_send_basic_messages", "messages": "can_send_basic_messages", "text": "can_send_basic_messages",
+                "audios": "can_send_audios", "documents": "can_send_documents", "photos": "can_send_photos",
+                "videos": "can_send_videos", "videonotes": "can_send_video_notes", "voicenotes": "can_send_voice_notes",
+                "polls": "can_send_polls", "other": "can_send_other_messages", "stickers": "can_send_other_messages",
+                "links": "can_add_link_previews", "previews": "can_add_link_previews", "reactions": "can_react_to_messages",
+                "info": "can_change_info", "invite": "can_invite_users", "pin": "can_pin_messages",
+                "topics": "can_create_topics", "tag": "can_edit_tag"}
+
+
+def perm_key(name, keys):
+    n = name.lower()
+    if n in keys:
+        return n
+    if "can_" + n in keys:
+        return "can_" + n
+    a = PERM_ALIASES.get(n)
+    if a in keys:
+        return a
+    cands = [k for k in keys if k.endswith(n)]
+    return cands[0] if len(cands) == 1 else None
+
+
+def apply_flags(perms, flags, what="permission"):
+    """Apply `name=on|off` tokens to a copy of the TDLib object `perms`; returns it, or None after an error."""
+    perms = dict(perms)
+    keys = [k for k in perms if k.startswith("can_")]
+    for fl in flags:
+        name, _, val = fl.partition("=")
+        k = perm_key(name, keys)
+        if k is None or (val and val not in ("on", "off", "true", "false", "yes", "no", "1", "0")):
+            out("bad %s %r (names: %s; value on|off)" % (what, fl, " ".join(k[4:] for k in keys)))
+            return None
+        perms[k] = yes(val) if val else True
+    return perms
+
+
+def perms_text(perms):
+    return "  ".join("%s=%s" % (k[4:], "on" if v else "off") for k, v in perms.items() if k.startswith("can_"))
+
+
+def cmd_permissions(rest):
+    p = shlex.split(rest)
+    if not p:
+        return out("usage: permissions CHAT [FLAG=on|off]...   (flags: send photos videos audios documents videonotes "
+                   "voicenotes polls other links reactions info invite pin topics, or the TDLib can_* names)")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    c = chat_of(chat)
+    if not check(c):
+        return
+    perms = c.get("permissions") or {}
+    if len(p) > 1:
+        new = apply_flags(perms, p[1:])
+        if new is None:
+            return
+        if not check(request({"@type": "setChatPermissions", "chat_id": chat, "permissions": new}), "permissions set"):
+            return
+        perms = new
+    out("permissions: " + perms_text(perms))
+
+
+def cmd_describe(rest):
+    ref, _, text = rest.strip().partition(" ")
+    if not ref or not text.strip():
+        return out("usage: describe CHAT TEXT   (TEXT `-` clears the description)")
+    chat = resolve_chat(ref)
+    if chat is not None:
+        text = "" if text.strip() == "-" else text.strip()
+        check(request({"@type": "setChatDescription", "chat_id": chat, "description": text}),
+              "description set" if text else "description cleared")
+
+
+def cmd_delchatphoto(rest):
+    p = shlex.split(rest)
+    if len(p) != 1:
+        return out("usage: delchatphoto CHAT")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "setChatPhoto", "chat_id": chat, "photo": None}), "chat photo deleted")
+
+
+def cmd_autodelete(rest):
+    p = shlex.split(rest)
+    if len(p) != 2 or not (p[1] == "off" or p[1].isdigit()):
+        return out("usage: autodelete CHAT SECONDS|off   (a group takes 86400, 604800 or 2678400; a private chat 604800)")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        secs = 0 if p[1] == "off" else int(p[1])
+        check(request({"@type": "setChatMessageAutoDeleteTime", "chat_id": chat, "message_auto_delete_time": secs}),
+              "auto-delete %s" % ("%d s" % secs if secs else "off"))
+
+
+def cmd_opencontent(rest):
+    p = shlex.split(rest)
+    if len(p) != 2:
+        return out("usage: opencontent CHAT MSGID   (opens a view-once or timed message; its timer starts)")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "openMessageContent", "chat_id": chat, "message_id": int(p[1])}), "opened")
+
+
+def self_destruct(spec):
+    """`--ttl SECONDS|once` -> messageSelfDestructType."""
+    if spec == "once":
+        return {"@type": "messageSelfDestructTypeImmediately"}
+    return {"@type": "messageSelfDestructTypeTimer", "self_destruct_time": int(spec)}
+
+
+# -- chat list
+
+def chat_list_arg(name):
+    return {"@type": "chatListArchive"} if name == "archive" else {"@type": "chatListMain"}
+
+
+def cmd_archive(rest, archive=True):
+    p = shlex.split(rest)
+    if len(p) != 1:
+        return out("usage: %s CHAT" % ("archive" if archive else "unarchive"))
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "addChatToList", "chat_id": chat,
+                       "chat_list": chat_list_arg("archive" if archive else "main")}),
+              "archived" if archive else "unarchived")
+
+
+def cmd_pinchat(rest, pin=True):
+    p = shlex.split(rest)
+    if not p or len(p) > 2 or (len(p) == 2 and p[1] not in ("archive", "main")):
+        return out("usage: %s CHAT [main|archive]" % ("pinchat" if pin else "unpinchat"))
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "toggleChatIsPinned", "chat_list": chat_list_arg(p[1] if len(p) > 1 else "main"),
+                       "chat_id": chat, "is_pinned": pin}), "chat pinned" if pin else "chat unpinned")
+
+
+def cmd_markread(rest):
+    p = shlex.split(rest)
+    if len(p) != 1:
+        return out("usage: markread CHAT|all   (reads the chat and clears its unread mark; all reads the main list)")
+    if p[0] == "all":
+        return check(request({"@type": "readChatList", "chat_list": {"@type": "chatListMain"}}), "all chats read")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    c = chat_of(chat)
+    if not check(c):
+        return
+    if c.get("is_marked_as_unread"):
+        if not check(request({"@type": "toggleChatIsMarkedAsUnread", "chat_id": chat, "is_marked_as_unread": False})):
+            return
+    lm = c.get("last_message")
+    if lm and c.get("unread_count"):
+        r = request({"@type": "getChatHistory", "chat_id": chat, "from_message_id": 0, "offset": 0,
+                     "limit": max(50, c["unread_count"]), "only_local": False})
+        ids = [m["id"] for m in r.get("messages", []) if not m.get("is_outgoing")]
+        if ids and not check(request({"@type": "viewMessages", "chat_id": chat, "message_ids": ids,
+                                      "source": {"@type": "messageSourceChatHistory"}, "force_read": True})):
+            return
+    out("marked read")
+
+
+def folder_list():
+    return cur().folders
+
+
+def folder_summary(f):
+    r = request({"@type": "getChatFolder", "chat_folder_id": f["id"]})
+    name = fmt_ft(f["name"].get("text") if isinstance(f.get("name"), dict) else f.get("name"))
+    if is_error(r):
+        return "%s  %r" % (f["id"], name)
+    flags = [k[len("include_"):] for k in r if k.startswith("include_") and r[k]] + \
+            ["no-" + k[len("exclude_"):] for k in r if k.startswith("exclude_") and r[k]]
+    return "%s  %r  icon=%s  chats=%d pinned=%d excluded=%d  %s" % (
+        f["id"], name, (f.get("icon") or {}).get("name", "-"),
+        len(r.get("included_chat_ids", [])) + len(r.get("pinned_chat_ids", [])),
+        len(r.get("pinned_chat_ids", [])), len(r.get("excluded_chat_ids", [])), " ".join(flags))
+
+
+FOLDER_SPEC = {"--name": 1, "--icon": 1, "--add": 1, "--remove": 1, "--pin": 1, "--exclude": 1, "--groups": 0,
+               "--channels": 0, "--bots": 0, "--contacts": 0, "--noncontacts": 0, "--nomuted": 0, "--noread": 0,
+               "--noarchived": 0}
+FOLDER_REPEAT = ("--add", "--remove", "--pin", "--exclude")
+FOLDER_FLAGS = {"--groups": "include_groups", "--channels": "include_channels", "--bots": "include_bots",
+                "--contacts": "include_contacts", "--noncontacts": "include_non_contacts",
+                "--nomuted": "exclude_muted", "--noread": "exclude_read", "--noarchived": "exclude_archived"}
+
+
+def folder_apply(folder, o):
+    folder = dict(folder)
+    for flag, key in FOLDER_FLAGS.items():
+        if o.get(flag):
+            folder[key] = True
+    for key, opt in (("included_chat_ids", "--add"), ("pinned_chat_ids", "--pin"), ("excluded_chat_ids", "--exclude")):
+        for ref in o.get(opt, []):
+            c = resolve_chat(ref)
+            if c is None:
+                return None
+            folder[key] = list(folder.get(key, [])) + [c]
+    for ref in o.get("--remove", []):
+        c = resolve_chat(ref)
+        if c is None:
+            return None
+        for key in ("included_chat_ids", "pinned_chat_ids", "excluded_chat_ids"):
+            folder[key] = [x for x in folder.get(key, []) if x != c]
+    if o.get("--name"):
+        folder["name"] = {"@type": "chatFolderName", "text": ftext(o["--name"]), "animate_custom_emoji": False}
+    if o.get("--icon"):
+        folder["icon"] = {"@type": "chatFolderIcon", "name": o["--icon"]}
+    # a pinned chat is also an included one
+    folder["included_chat_ids"] = list(dict.fromkeys(folder.get("included_chat_ids", [])))
+    return folder
+
+
+def cmd_folder(rest):
+    usage = ("usage: folder new NAME [--add CHAT]... [--pin CHAT]... [--exclude CHAT]... [--icon NAME] [--groups] "
+             "[--channels] [--bots] [--contacts] [--noncontacts] [--nomuted] [--noread] [--noarchived] | "
+             "edit ID [--name N] [--add|--remove|--pin|--exclude CHAT]... [flags] | del ID | list | reorder ID...")
+    try:
+        p, o = split_opts(shlex.split(rest), FOLDER_SPEC, repeat=FOLDER_REPEAT)
+    except ValueError as e:
+        return out("error: %s" % e)
+    if not p:
+        return out(usage)
+    sub = p[0]
+    if sub == "list":
+        fs = folder_list()
+        for f in fs:
+            out(folder_summary(f))
+        out("%d folder(s)" % len(fs))
+    elif sub == "new" and len(p) >= 2:
+        base = {"@type": "chatFolder", "name": None, "icon": None, "color_id": -1, "is_shareable": False,
+                "pinned_chat_ids": [], "included_chat_ids": [], "excluded_chat_ids": [], "exclude_muted": False,
+                "exclude_read": False, "exclude_archived": False, "include_contacts": False,
+                "include_non_contacts": False, "include_bots": False, "include_groups": False,
+                "include_channels": False}
+        o["--name"] = " ".join(p[1:])
+        folder = folder_apply(base, o)
+        if folder is None:
+            return
+        r = request({"@type": "createChatFolder", "folder": folder})
+        if check(r):
+            out("folder %s created" % r.get("id"))
+            publish("folder", r.get("id"))
+    elif sub == "edit" and len(p) == 2 and p[1].lstrip("-").isdigit():
+        r = request({"@type": "getChatFolder", "chat_folder_id": int(p[1])})
+        if not check(r):
+            return
+        r.pop("@extra", None)
+        r.pop("@client_id", None)
+        folder = folder_apply(r, o)
+        if folder is None:
+            return
+        r = request({"@type": "editChatFolder", "chat_folder_id": int(p[1]), "folder": folder})
+        if check(r):
+            out("folder %s edited" % r.get("id"))
+            publish("folder", r.get("id"))
+    elif sub == "del" and len(p) == 2 and p[1].isdigit():
+        check(request({"@type": "deleteChatFolder", "chat_folder_id": int(p[1]), "leave_chat_ids": []}), "folder deleted")
+    elif sub == "reorder" and len(p) >= 2 and all(x.isdigit() for x in p[1:]):
+        check(request({"@type": "reorderChatFolders", "chat_folder_ids": [int(x) for x in p[1:]],
+                       "main_chat_list_position": 0}), "folders reordered")
+    else:
+        out(usage)
+
+
+# -- Saved Messages topics
+
+def saved_topic_line(t):
+    ty = t["type"]["@type"]
+    what = "my notes" if ty == "savedMessagesTopicTypeMyNotes" else "hidden author" \
+        if ty == "savedMessagesTopicTypeAuthorHidden" else "from chat %s" % t["type"].get("chat_id")
+    lm = t.get("last_message")
+    return "%s  %s%s  last: %s" % (t["id"], what, "  (pinned)" if t.get("is_pinned") else "",
+                                   text_of(lm["content"]) if lm else "-")
+
+
+def cmd_saved(rest):
+    usage = "usage: saved topics | history TOPIC [N] | pin TOPIC [off] | del TOPIC"
+    p = shlex.split(rest)
+    if not p:
+        return out(usage)
+    sub = p[0]
+    if sub == "topics":
+        r = request({"@type": "loadSavedMessagesTopics", "limit": 100})
+        if is_error(r) and r.get("code") != 404:
+            return check(r)
+        ts = sorted(cur().saved.values(), key=lambda t: -int(t.get("order", 0) or 0))
+        for t in ts:
+            out(saved_topic_line(t))
+            publish("topic", t["id"], t is ts[0])
+        out("%d topic(s)" % len(ts))
+    elif sub == "history" and len(p) in (2, 3) and p[1].lstrip("-").isdigit():
+        r = request({"@type": "getSavedMessagesTopicHistory", "saved_messages_topic_id": int(p[1]), "from_message_id": 0,
+                     "offset": 0, "limit": int(p[2]) if len(p) > 2 else 20})
+        if check(r):
+            for m in reversed(r.get("messages", [])):
+                fw = m.get("forward_info") or {}
+                origin = fw.get("origin", {})
+                src = "  (from %s)" % (user_name(origin["sender_user_id"]) if origin.get("sender_user_id")
+                                       else origin.get("sender_name") or origin.get("@type", "")[len("messageOrigin"):]) \
+                    if fw else ""
+                out("[%s] id=%s %s%s" % (time.strftime("%H:%M:%S", time.localtime(m["date"])), m["id"],
+                                         text_of(m["content"]), src))
+                publish("message", m["id"], False)
+            out("%d message(s)" % len(r.get("messages", [])))
+    elif sub == "pin" and len(p) in (2, 3) and p[1].lstrip("-").isdigit():
+        check(request({"@type": "toggleSavedMessagesTopicIsPinned", "saved_messages_topic_id": int(p[1]),
+                       "is_pinned": not (len(p) > 2 and p[2] == "off")}),
+              "topic unpinned" if len(p) > 2 and p[2] == "off" else "topic pinned")
+    elif sub == "del" and len(p) == 2 and p[1].lstrip("-").isdigit():
+        check(request({"@type": "deleteSavedMessagesTopicHistory", "saved_messages_topic_id": int(p[1])}),
+              "topic history deleted")
+    else:
+        out(usage)
+
+
+# -- notification settings
+
+SCOPES = {"private": "notificationSettingsScopePrivateChats", "group": "notificationSettingsScopeGroupChats",
+          "channel": "notificationSettingsScopeChannelChats"}
+
+
+def parse_notify(tokens, base, chat):
+    """Apply `mute=S|off|default sound=ID|default preview=on|off|default pinned=on|off|default mentions=...` to `base`."""
+    base = dict(base)
+    for tk in tokens:
+        k, _, v = tk.partition("=")
+        if k not in ("mute", "sound", "preview", "pinned", "mentions") or not v:
+            out("bad setting %r (mute=SECONDS|off sound=ID preview=on|off pinned=on|off mentions=on|off%s)" % (
+                tk, "; each also `default` for a chat" if chat else ""))
+            return None
+        if v == "default" and not chat:
+            out("`default` is for a chat (notify chat CHAT ...)")
+            return None
+        if k == "mute":
+            if chat:
+                base["use_default_mute_for"] = v == "default"
+            if v != "default":
+                base["mute_for"] = 0 if v == "off" else int(v)
+        elif k == "sound":
+            if chat:
+                base["use_default_sound"] = v == "default"
+            if v != "default":
+                base["sound_id"] = int(v)
+        elif k == "preview":
+            if chat:
+                base["use_default_show_preview"] = v == "default"
+            if v != "default":
+                base["show_preview"] = yes(v)
+        elif k == "pinned":      # pinned=off means pinned-message notifications are off
+            if chat:
+                base["use_default_disable_pinned_message_notifications"] = v == "default"
+            if v != "default":
+                base["disable_pinned_message_notifications"] = not yes(v)
+        elif k == "mentions":
+            if chat:
+                base["use_default_disable_mention_notifications"] = v == "default"
+            if v != "default":
+                base["disable_mention_notifications"] = not yes(v)
+    return base
+
+
+def notify_text(s, chat=False):
+    def d(key, val):
+        return "default" if chat and s.get("use_default_" + key) else val
+    return "mute=%s sound=%s preview=%s pinned=%s mentions=%s" % (
+        d("mute_for", "%ss" % s.get("mute_for")), d("sound", s.get("sound_id")),
+        d("show_preview", "on" if s.get("show_preview") else "off"),
+        d("disable_pinned_message_notifications", "off" if s.get("disable_pinned_message_notifications") else "on"),
+        d("disable_mention_notifications", "off" if s.get("disable_mention_notifications") else "on"))
+
+
+def cmd_notify(rest):
+    usage = ("usage: notify private|group|channel [mute=SECONDS|off] [sound=ID] [preview=on|off] [pinned=on|off] "
+             "[mentions=on|off] | notify chat CHAT [same, or =default] | notify reset")
+    p = shlex.split(rest)
+    if not p:
+        return out(usage)
+    if p[0] == "reset":
+        return check(request({"@type": "resetAllNotificationSettings"}), "all notification settings reset")
+    if p[0] in SCOPES:
+        scope = {"@type": SCOPES[p[0]]}
+        cur_s = request({"@type": "getScopeNotificationSettings", "scope": scope})
+        if not check(cur_s):
+            return
+        if len(p) > 1:
+            new = parse_notify(p[1:], cur_s, False)
+            if new is None:
+                return
+            new = {k: v for k, v in new.items() if not k.startswith("@")}
+            new["@type"] = "scopeNotificationSettings"
+            if not check(request({"@type": "setScopeNotificationSettings", "scope": scope,
+                                  "notification_settings": new})):
+                return
+            cur_s = request({"@type": "getScopeNotificationSettings", "scope": scope})
+        out("%s: %s" % (p[0], notify_text(cur_s)))
+    elif p[0] == "chat" and len(p) >= 2:
+        chat = resolve_chat(p[1])
+        if chat is None:
+            return
+        c = chat_of(chat)
+        if not check(c):
+            return
+        s = c.get("notification_settings") or {}
+        if len(p) > 2:
+            new = parse_notify(p[2:], s, True)
+            if new is None:
+                return
+            if not check(request({"@type": "setChatNotificationSettings", "chat_id": chat,
+                                  "notification_settings": new})):
+                return
+            s = chat_of(chat).get("notification_settings") or new
+        out("chat %s: %s" % (chat, notify_text(s, True)))
+    else:
+        out(usage)
+
+
+# -- invite links and join requests
+
+def link_rows(r):
+    for l in r.get("invite_links", []):
+        out("%s  joined=%s pending=%s%s%s" % (l.get("invite_link"), l.get("member_count"),
+                                              l.get("pending_join_request_count"),
+                                              "  revoked" if l.get("is_revoked") else "",
+                                              "  name=%r" % l["name"] if l.get("name") else ""))
+
+
+def chan_links(arg):
+    """`channel links CHAT [revoked]`: the invite links of the account in a chat."""
+    chat, p = chat_args(arg, 1, "channel links CHAT [revoked]")
+    if chat:
+        revoked = len(p) > 1 and p[1] == "revoked"
+        r = request({"@type": "getChatInviteLinks", "chat_id": chat, "creator_user_id": state["me"]["id"],
+                     "is_revoked": revoked, "offset_date": 0, "offset_invite_link": "", "limit": 50})
+        if check(r):
+            link_rows(r)
+            if revoked:
+                out("%d revoked link(s)" % len(r.get("invite_links", [])))
+
+
+def chan_revoke(arg):
+    chat, p = chat_args(arg, 2, "channel revoke CHAT LINK")
+    if chat:
+        r = request({"@type": "revokeChatInviteLink", "chat_id": chat, "invite_link": p[1]})
+        if check(r, "revoked"):
+            link_rows(r) if r.get("@type") == "chatInviteLinks" else None
+
+
+def chan_editlink(arg):
+    usage = "channel editlink CHAT LINK [--name N] [--limit N] [--expire SECONDS|0] [--approval on|off]"
+    try:
+        p, o = split_opts(shlex.split(arg), {"--name": 1, "--limit": 1, "--expire": 1, "--approval": 1})
+    except ValueError as e:
+        return out("error: %s" % e)
+    if len(p) != 2:
+        return out("usage: " + usage)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    cur_l = request({"@type": "getChatInviteLink", "chat_id": chat, "invite_link": p[1]})
+    if not check(cur_l):
+        return
+    exp = int(cur_l.get("expiration_date", 0))
+    if "--expire" in o:
+        exp = 0 if o["--expire"] == "0" else server_time() + int(o["--expire"])
+    r = request({"@type": "editChatInviteLink", "chat_id": chat, "invite_link": p[1],
+                 "name": o.get("--name", cur_l.get("name", "")), "expiration_date": exp,
+                 "member_limit": int(o["--limit"]) if "--limit" in o else cur_l.get("member_limit", 0),
+                 "creates_join_request": yes(o["--approval"]) if "--approval" in o else
+                 cur_l.get("creates_join_request", False)})
+    if check(r):
+        out("link edited: %s  limit=%s expires=%s approval=%s name=%r" % (
+            r.get("invite_link"), r.get("member_limit"), date_text(r.get("expiration_date")),
+            r.get("creates_join_request"), r.get("name")))
+
+
+def chan_deletelink(arg):
+    chat, p = chat_args(arg, 2, "channel deletelink CHAT LINK   (a revoked link)")
+    if chat:
+        check(request({"@type": "deleteRevokedChatInviteLink", "chat_id": chat, "invite_link": p[1]}), "link deleted")
+
+
+def cmd_joinrequests(rest):
+    usage = "usage: joinrequests CHAT [LINK] | joinrequests CHAT approve|decline USER_ID|all [LINK]"
+    p = shlex.split(rest)
+    if not p:
+        return out(usage)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    if len(p) >= 3 and p[1] in ("approve", "decline"):
+        ok = p[1] == "approve"
+        if p[2] == "all":
+            return check(request({"@type": "processChatJoinRequests", "chat_id": chat,
+                                  "invite_link": p[3] if len(p) > 3 else "", "approve": ok}), p[1] + "d all")
+        return check(request({"@type": "processChatJoinRequest", "chat_id": chat, "user_id": int(p[2]), "approve": ok}),
+                     p[1] + "d")
+    if len(p) > 2:
+        return out(usage)
+    r = request({"@type": "getChatJoinRequests", "chat_id": chat, "invite_link": p[1] if len(p) > 1 else "",
+                 "query": "", "offset_request": None, "limit": 50})
+    if check(r):
+        for q in r.get("requests", []):
+            out("request user=%s %s%s" % (q.get("user_id"), user_name(q["user_id"]),
+                                          "  bio=%r" % q["bio"] if q.get("bio") else ""))
+            publish("user", q.get("user_id"), q is r["requests"][0])
+        out("%d request(s)" % r.get("total_count", 0))
+
+
+# -- members: restrict, promote, ban, kick, transfer
+
+RIGHT_ALIASES = {"info": "can_change_info", "post": "can_post_messages", "edit": "can_edit_messages",
+                 "delete": "can_delete_messages", "invite": "can_invite_users", "restrict": "can_restrict_members",
+                 "ban": "can_restrict_members", "pin": "can_pin_messages", "topics": "can_manage_topics",
+                 "promote": "can_promote_members", "manage": "can_manage_chat", "videochats": "can_manage_video_chats",
+                 "anonymous": "is_anonymous", "tags": "can_manage_tags", "stories": "can_post_stories",
+                 "editstories": "can_edit_stories", "deletestories": "can_delete_stories",
+                 "messages": "can_post_messages"}
+ADMIN_ALL = ("can_manage_chat", "can_change_info", "can_post_messages", "can_edit_messages", "can_delete_messages",
+             "can_invite_users", "can_restrict_members", "can_pin_messages", "can_promote_members")
+
+
+def parse_rights(tokens):
+    """Rights words (`info`, `delete=off`, `all`, or can_* names) -> (rights dict, leftover words)."""
+    rights = {k: False for k in ADMIN_RIGHTS + ("can_manage_tags", "can_send_welcome_messages", "is_anonymous")}
+    left = []
+    for tk in tokens:
+        name, _, val = tk.partition("=")
+        on = yes(val) if val else True
+        if name == "all":
+            for k in ADMIN_ALL:
+                rights[k] = on
+            continue
+        k = name if name in rights else "can_" + name if "can_" + name in rights else RIGHT_ALIASES.get(name)
+        if k is None:
+            left.append(tk)
+        else:
+            rights[k] = on
+    rights["@type"] = "chatAdministratorRights"
+    return rights, left
+
+
+def cmd_promote(arg):
+    usage = ("channel promote CHAT USER [RIGHT[=on|off]]... [--title TAG]   (rights: manage info post edit delete invite "
+             "restrict pin promote topics videochats anonymous, `all` for the nine usual ones, or can_* names; "
+             "no right = an administrator with none)")
+    try:
+        p, o = split_opts(shlex.split(arg), {"--title": 1})
+    except ValueError as e:
+        return out("error: %s" % e)
+    if len(p) < 2:
+        return out("usage: " + usage)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    rights, left = parse_rights(p[2:])
+    title = o.get("--title", "")
+    if left:
+        if len(left) == 1 and "--title" not in o:   # the old form: a lone word after the user is the title
+            title = left[0]
+        else:
+            return out("bad right %r (usage: %s)" % (left[0], usage))
+    st = {"@type": "chatMemberStatusAdministrator", "can_be_edited": True, "rights": rights}
+    if check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(p[1]), "status": st}),
+             "promoted") and title:
+        check(request({"@type": "setChatMemberTag", "chat_id": chat, "user_id": int(p[1]), "tag": title}),
+              "tag set: %r" % title)
+
+
+def cmd_restrict(arg):
+    usage = ("channel restrict CHAT USER [PERMISSION=on|off]... [--until SECONDS]   (no permission: everything off; "
+             "names as in `permissions`; the rest stay as the chat allows)")
+    try:
+        p, o = split_opts(shlex.split(arg), {"--until": 1})
+    except ValueError as e:
+        return out("error: %s" % e)
+    if len(p) < 2:
+        return out("usage: " + usage)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    c = chat_of(chat)
+    if not check(c):
+        return
+    base = c.get("permissions") or {}
+    if len(p) > 2:
+        perms = apply_flags(base, p[2:])
+        if perms is None:
+            return
+    else:
+        perms = {k: (False if k.startswith("can_") else v) for k, v in base.items()}
+    until = server_time() + int(o["--until"]) if o.get("--until") else 0
+    st = {"@type": "chatMemberStatusRestricted", "is_member": True, "restricted_until_date": until, "permissions": perms}
+    if check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(p[1]), "status": st}),
+             "restricted" + (" until " + date_text(until) if until else "")):
+        out("permissions: " + perms_text(perms))
+
+
+def do_ban(chat, user, secs, msg):
+    until = server_time() + int(secs) if secs and secs != "forever" else 0
+    st = {"@type": "chatMemberStatusBanned", "banned_until_date": until}
+    return check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(user), "status": st}),
+                 msg + (" until " + date_text(until) if until and msg == "banned" else ""))
+
+
+def cmd_ban(rest):
+    p = shlex.split(rest)
+    if len(p) not in (2, 3):
+        return out("usage: ban CHAT USER_ID [SECONDS|forever]   (removes the user and keeps them out; the time is the server's)")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        do_ban(chat, p[1], p[2] if len(p) > 2 else None, "banned")
+
+
+def cmd_unban(rest):
+    p = shlex.split(rest)
+    if len(p) != 2:
+        return out("usage: unban CHAT USER_ID")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(p[1]),
+                       "status": {"@type": "chatMemberStatusLeft"}}), "unbanned")
+
+
+def cmd_kick(rest):
+    p = shlex.split(rest)
+    if len(p) != 2:
+        return out("usage: kick CHAT USER_ID   (removes the user; they may join again, unlike ban)")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(p[1]),
+                       "status": {"@type": "chatMemberStatusLeft"}}), "kicked")
+
+
+def cmd_transfer(arg):
+    try:
+        p, o = split_opts(shlex.split(arg), {"--password": 1})
+    except ValueError as e:
+        return out("error: %s" % e)
+    if len(p) != 2:
+        return out("usage: channel transfer CHAT USER_ID [--password PW]   (needs your two-step password)")
+    chat = resolve_chat(p[0])
+    if chat is not None:
+        check(request({"@type": "transferChatOwnership", "chat_id": chat, "user_id": int(p[1]),
+                       "password": o.get("--password", cur().password or "")}), "ownership transferred")
+
+
+# -- forum topics
+
+def cmd_topic(rest):
+    usage = ("usage: topic new CHAT NAME | edit CHAT TOPIC NAME | close CHAT TOPIC | reopen CHAT TOPIC | del CHAT TOPIC | "
+             "list CHAT [QUERY]   (a forum supergroup: `channel forum CHAT on`)")
+    p = shlex.split(rest)
+    if len(p) < 2:
+        return out(usage)
+    sub = p[0]
+    chat = resolve_chat(p[1])
+    if chat is None:
+        return
+    if sub == "new" and len(p) >= 3:
+        r = request({"@type": "createForumTopic", "chat_id": chat, "name": " ".join(p[2:]), "is_name_implicit": False,
+                     "icon": None})
+        if check(r):
+            out("topic %s created: %r" % (r.get("forum_topic_id"), r.get("name")))
+            publish("topic", r.get("forum_topic_id"))
+    elif sub == "edit" and len(p) >= 4 and p[2].isdigit():
+        check(request({"@type": "editForumTopic", "chat_id": chat, "forum_topic_id": int(p[2]),
+                       "name": " ".join(p[3:]), "edit_icon_custom_emoji": False, "icon_custom_emoji_id": 0}),
+              "topic edited")
+    elif sub in ("close", "reopen") and len(p) == 3 and p[2].isdigit():
+        check(request({"@type": "toggleForumTopicIsClosed", "chat_id": chat, "forum_topic_id": int(p[2]),
+                       "is_closed": sub == "close"}), "topic closed" if sub == "close" else "topic reopened")
+    elif sub == "del" and len(p) == 3 and p[2].isdigit():
+        check(request({"@type": "deleteForumTopic", "chat_id": chat, "forum_topic_id": int(p[2])}), "topic deleted")
+    elif sub == "list" and len(p) <= 3:
+        r = request({"@type": "getForumTopics", "chat_id": chat, "query": p[2] if len(p) > 2 else "", "offset_date": 0,
+                     "offset_message_id": 0, "offset_forum_topic_id": 0, "limit": 100})
+        if check(r):
+            for t in r.get("topics", []):
+                i = t["info"]
+                lm = t.get("last_message")
+                out("%s  %r%s%s%s  unread=%s  last: %s" % (
+                    i["forum_topic_id"], i.get("name"), "  (general)" if i.get("is_general") else "",
+                    "  (closed)" if i.get("is_closed") else "", "  (pinned)" if t.get("is_pinned") else "",
+                    t.get("unread_count"), text_of(lm["content"]) if lm else "-"))
+                publish("topic", i["forum_topic_id"], t is r["topics"][0])
+            out("%d topic(s)" % len(r.get("topics", [])))
+    else:
+        out(usage)
+
+
+def chan_forum(arg):
+    chat, p = chat_args(arg, 2, "channel forum CHAT on|off")
+    sg = supergroup_id(chat) if chat else None
+    if sg:
+        check(request({"@type": "toggleSupergroupIsForum", "supergroup_id": sg, "is_forum": yes(p[1]),
+                       "has_forum_tabs": False}), "forum %s" % ("on" if yes(p[1]) else "off"))
+
+
+# -- report and deletechat
+
+def cmd_report(rest):
+    usage = ("usage: report CHAT [MSGID...] [OPTION...] [--text TEXT]   (OPTION is a title, a prefix of one, or #N, the "
+             "index in the list; one per step of the option tree; without options the first list is printed)")
+    try:
+        p, o = split_opts(shlex.split(rest), {"--text": 1})
+    except ValueError as e:
+        return out("error: %s" % e)
+    if not p:
+        return out(usage)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    ids = [int(x) for x in p[1:] if x.isdigit() and len(x) < 12]
+    opts = [x for x in p[1:] if not (x.isdigit() and len(x) < 12)]
+    option_id = ""
+    for _ in range(8):
+        r = request({"@type": "reportChat", "chat_id": chat, "option_id": option_id, "message_ids": ids,
+                     "text": o.get("--text", "")})
+        if is_error(r):
+            return out("error " + err_text(r))
+        t = r["@type"]
+        if t == "reportChatResultOk":
+            return out("reported")
+        if t == "reportChatResultMessagesRequired":
+            return out("report needs messages: give MSGID... after CHAT")
+        if t == "reportChatResultTextRequired":
+            if o.get("--text") is not None or r.get("is_optional"):
+                option_id = r["option_id"]
+                if o.get("--text") is None:
+                    o["--text"] = ""
+                    continue
+            return out("report needs a text%s: --text TEXT" % (" (optional)" if r.get("is_optional") else ""))
+        if t == "reportChatResultOptionRequired":
+            lst = r.get("options", [])
+            if not opts:
+                out("report options%s:" % (": " + r["title"] if r.get("title") else ""))
+                for i, op in enumerate(lst):
+                    out("  #%d %s" % (i, op["text"]))
+                return
+            want = opts.pop(0)
+            pick = None
+            if want.startswith("#") and want[1:].isdigit() and int(want[1:]) < len(lst):
+                pick = lst[int(want[1:])]
+            else:
+                low = want.lower()
+                m = [op for op in lst if op["text"].lower() == low] or [op for op in lst if op["text"].lower().startswith(low)]
+                pick = m[0] if len(m) >= 1 else None
+            if pick is None:
+                return out("no option %r among: %s" % (want, " | ".join(op["text"] for op in lst)))
+            option_id = pick["id"]
+            continue
+        return out("unexpected answer " + t)
+    out("report: too many steps")
+
+
+def cmd_deletechat(rest):
+    p = shlex.split(rest)
+    if not p or len(p) > 2 or (len(p) == 2 and p[1] != "revoke"):
+        return out("usage: deletechat CHAT [revoke]   (a private chat: its history goes and the chat leaves the list; "
+                   "revoke deletes it for the other user too; a group or channel you own is deleted)")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    k, t = chat_kind(chat)
+    if k is None:
+        return
+    if k == "private":
+        check(request({"@type": "deleteChatHistory", "chat_id": chat, "remove_from_chat_list": True,
+                       "revoke": len(p) > 1}), "chat deleted")
+    else:
+        check(request({"@type": "deleteChat", "chat_id": chat}), "chat deleted")
+
+
+PHASE4_HELP = {
+    "info": ("info CHAT", "the details of a private chat (user and full info), basic group or supergroup/channel "
+             "(getUserFullInfo, getBasicGroupFullInfo, getSupergroupFullInfo)"),
+    "members": ("members CHAT [recent|admins|banned|restricted|bots|contacts|search:QUERY]",
+                "list the members of a basic group, supergroup or channel with their status"),
+    "member": ("member CHAT USER_ID", "status of one member with the rights of an administrator or the permissions of a "
+               "restricted member (getChatMember)"),
+    "admins": ("admins CHAT", "list the administrators (and the owner) of a group or channel"),
+    "permissions": ("permissions CHAT [FLAG=on|off]...", "show or set what members may do (setChatPermissions); flags: "
+                    "send photos videos audios documents videonotes voicenotes polls other links reactions info invite "
+                    "pin topics, or can_* names"),
+    "describe": ("describe CHAT TEXT", "set the description of a group or channel (`-` clears it)"),
+    "delchatphoto": ("delchatphoto CHAT", "delete the photo of a group or channel"),
+    "autodelete": ("autodelete CHAT SECONDS|off", "set the auto-delete time of a chat (setChatMessageAutoDeleteTime)"),
+    "opencontent": ("opencontent CHAT MSGID", "open a view-once or timed photo, video or voice message (starts its timer)"),
+    "archive": ("archive CHAT", "move a chat to the archive"),
+    "unarchive": ("unarchive CHAT", "move a chat out of the archive"),
+    "pinchat": ("pinchat CHAT [main|archive]", "pin a chat in the chat list"),
+    "unpinchat": ("unpinchat CHAT [main|archive]", "unpin a chat in the chat list"),
+    "markread": ("markread CHAT|all", "read a chat and clear its unread mark (all: readChatList)"),
+    "folder": ("folder new NAME [--add CHAT]... [--pin CHAT]... [--exclude CHAT]... [--icon NAME] [--groups --channels "
+               "--bots --contacts --noncontacts --nomuted --noread --noarchived] | edit ID [--name N] [--add|--remove|"
+               "--pin|--exclude CHAT]... | del ID | list | reorder ID...", "chat folders; `new` and `edit` keep the id "
+               "for `> NAME`"),
+    "saved": ("saved topics | history TOPIC [N] | pin TOPIC [off] | del TOPIC", "Saved Messages topics"),
+    "notify": ("notify private|group|channel [mute=SECONDS|off] [sound=ID] [preview=on|off] [pinned=on|off] "
+               "[mentions=on|off] | notify chat CHAT [same, or =default] | notify reset", "notification settings of a scope "
+               "or one chat (sound and preview); reset puts everything back"),
+    "joinrequests": ("joinrequests CHAT [LINK] | joinrequests CHAT approve|decline USER_ID|all", "pending join requests of a "
+                     "group or channel (basic groups too)"),
+    "ban": ("ban CHAT USER_ID [SECONDS|forever]", "ban a user from a group or channel (the time is the server's)"),
+    "unban": ("unban CHAT USER_ID", "lift a ban"),
+    "kick": ("kick CHAT USER_ID", "remove a user, who may join again"),
+    "topic": ("topic new CHAT NAME | edit CHAT TOPIC NAME | close|reopen CHAT TOPIC | del CHAT TOPIC | list CHAT [QUERY]",
+              "forum topics (the chat must be a forum: `channel forum CHAT on`)"),
+    "report": ("report CHAT [MSGID...] [OPTION...] [--text TEXT]", "report a chat or messages: walks the option tree "
+               "(reportChat); no option prints the choices"),
+    "deletechat": ("deletechat CHAT [revoke]", "delete a private chat's history and drop it from the list; delete a group "
+                   "or channel you own"),
+}
+
+
 # --- command table ------------------------------------------------------------------------------------------------
 
 COMMANDS = {
@@ -3412,6 +4457,16 @@ COMMANDS = {
     "vars": cmd_vars, "capture": cmd_capture, "timeout": cmd_timeout, "nowait": cmd_nowait,
     "updates": cmd_updates, "account": cmd_account, "accounts": cmd_accounts, "help": cmd_help,
 }
+COMMANDS.update({
+    "info": cmd_info, "members": cmd_members, "admins": cmd_admins, "member": cmd_member, "permissions": cmd_permissions,
+    "describe": cmd_describe, "delchatphoto": cmd_delchatphoto, "autodelete": cmd_autodelete,
+    "opencontent": cmd_opencontent, "archive": cmd_archive, "unarchive": lambda r: cmd_archive(r, False),
+    "pinchat": cmd_pinchat, "unpinchat": lambda r: cmd_pinchat(r, False), "markread": cmd_markread,
+    "folder": cmd_folder, "saved": cmd_saved, "notify": cmd_notify, "joinrequests": cmd_joinrequests,
+    "ban": cmd_ban, "unban": cmd_unban, "kick": cmd_kick, "topic": cmd_topic, "report": cmd_report,
+    "deletechat": cmd_deletechat,
+})
+HELP.update(PHASE4_HELP)
 # commands handled inline in run_line (they change module state)
 INLINE = ("echo", "sleep", "raw", "watch", "online", "as", "quit", "exit")
 TRANSPARENT = ("expect", "set", "capture", "flush", "vars")     # do not start a new `expect` window

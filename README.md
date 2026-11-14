@@ -42,7 +42,9 @@ a user id or `@username`.
     Kinds     sendlocation (also --live) | editlive | stoplive | sendvenue | sendcontact | senddice
     People    contact add|del | block | unblock
     Groups    group new|add|kick|leave|rename | channel ... | supergroup new
-    Rich      album | poll (also --quiz) | vote | retract | stoppoll | voters | pollinfo
+    Phase 4   info | members | admins | member | permissions | describe | delchatphoto | autodelete | opencontent | archive |
+              unarchive | pinchat | unpinchat | markread | folder | saved | notify | joinrequests | ban | unban | kick |
+              topic | report | deletechat    Rich      album | poll (also --quiz) | vote | retract | stoppoll | voters | pollinfo
     Edit      editcaption | editmedia | editmarkup
     Chat      deletehistory | clearhistory | unpinall | pinned | markunread | mentions | readmentions
     Reactions react | unreact | reactions | availablereactions | defaultreaction
@@ -146,6 +148,45 @@ A bot is a second account of the same process: BotFather makes it and tdcli logs
 * A trailing ` &` runs a command in the background, which a press needs: `press $BOT $MSG 0 &`, then `as bot wait callback-query`,
   `as bot answercb $Q text`, `wait answer: toast`.
 
+## Chats and groups (phase 4)
+
+CHAT is a chat id, `+PHONE`, a user id or `@username`; `help COMMAND` shows the usage of each.
+
+* `info CHAT` prints the chat and, by type, the user and `getUserFullInfo` fields (bio, common groups, blocked), the basic
+  group and `getBasicGroupFullInfo` (creator, description, invite link, members) or the supergroup/channel and
+  `getSupergroupFullInfo` (counts, slow mode, linked chat), then the chat's permissions. `channel info` still prints JSON.
+  `members CHAT [recent|admins|banned|restricted|bots|contacts|search:Q]` and `admins CHAT` list members with their status
+  (`tag='...'`, `until=...`) for basic groups too; `member CHAT USER` shows one member's rights or permissions.
+* `permissions CHAT [FLAG=on|off]...` shows or sets the default permissions (`send photos videos audios documents
+  videonotes voicenotes polls other links reactions info invite pin topics`, or the `can_*` names). `describe CHAT TEXT`
+  (`-` clears), `delchatphoto CHAT`, `autodelete CHAT SECONDS|off`.
+* Timed media: `sendphoto|sendvideo|sendvoice|sendvideonote ... --ttl SECONDS|once`. The receiver prints
+  `<Photo> (view-once or timed)`; `opencontent CHAT MSGID` opens it, the timer runs and both sides see `* expired photo`.
+* Chat list: `archive`, `unarchive`, `pinchat CHAT [main|archive]`, `unpinchat`, `markread CHAT|all`; folders:
+  `folder new NAME [--add CHAT]... [--pin CHAT]... [--exclude CHAT]... [--icon NAME] [--groups --channels --bots --contacts
+  --noncontacts --nomuted --noread --noarchived]`, `folder edit ID [--name N] [--add|--remove|--pin|--exclude CHAT]...`,
+  `folder del ID`, `folder list`, `folder reorder ID...` (`> NAME` keeps a new folder's id).
+* Saved Messages: `saved topics` (id, kind, pinned, last message; `> NAME` keeps the first), `saved history TOPIC [N]`,
+  `saved pin TOPIC [off]`, `saved del TOPIC`.
+* Notifications: `notify private|group|channel [mute=SECONDS|off] [sound=ID] [preview=on|off] [pinned=on|off]
+  [mentions=on|off]`, `notify chat CHAT [same, or =default]`, `notify reset`. Without settings they print the current ones.
+  A ringtone list is not served (`account.getSavedRingtones` is a Stub), so `sound=` takes a raw id.
+* Invite links and join requests: `channel links CHAT [revoked]`, `channel revoke CHAT LINK`, `channel editlink CHAT LINK
+  [--name N] [--limit N] [--expire SECONDS|0] [--approval on|off]`, `channel deletelink CHAT LINK` (a revoked link),
+  `joinrequests CHAT [LINK]` and `joinrequests CHAT approve|decline USER|all` (basic groups, supergroups, channels).
+* Members: `channel restrict CHAT USER [PERMISSION=on|off]... [--until SECONDS]` sets a real restricted status (no
+  permission given: everything off; the rest stay as the chat allows). `channel promote CHAT USER [RIGHT[=on|off]]...
+  [--title TAG]` grants only the rights named (`manage info post edit delete invite restrict pin promote topics
+  videochats anonymous`, `all`, or `can_*`); the title is the member tag (`setChatMemberTag`, supergroups only: a channel
+  answers `PEER_ID_INVALID`). `ban CHAT USER [SECONDS|forever]` (and `channel ban`) uses the server's time
+  (`getOption unix_time`); `unban`, `kick CHAT USER` (removes, may join again). `channel transfer CHAT USER [--password PW]`
+  (`transferChatOwnership`; the node answers `PASSWORD_TOO_FRESH_86400` for a password younger than a day).
+* Forums: `channel forum CHAT on|off`, `topic new|edit|close|reopen|del|list`.
+* `report CHAT [MSGID...] [OPTION...] [--text TEXT]` walks the `reportChat` option tree: no option prints the choices
+  (`#0 Spam ...`), an option is a title, a prefix of one, or `#N`; one option per step; `--text` when asked.
+  `deletechat CHAT [revoke]`: a private chat's history goes and the chat leaves the list; a group or channel you own is
+  deleted.
+
 ## Script syntax
 
 A script is one command per line; a line starting with `#` is a comment. Run it with `--script FILE` or pipe it to stdin.
@@ -231,5 +272,15 @@ Phase 3:
 * Opening a bot menu button or any web app (mini apps are out of scope): `messages.requestWebView` and
   `messages.requestSimpleWebView` are Refused. `menu` only prints the button.
 * Game buttons and payment (buy) buttons: games and payments are not served.
+
+Phase 4:
+
+* Channel and group statistics (`channel stats`, `getChatStatistics`): `stats.getBroadcastStats` and
+  `stats.getMegagroupStats` are Stubs; the full info says `can_get_statistics=false` and TDLib answers "Chat
+  statistics are not available", so no command was built.
+* Boosts (`getChatBoostStatus`, `getChatBoosts`, apply a boost): `premium.getBoostsStatus`, `getBoostsList`,
+  `getMyBoosts`, `applyBoost` are Refused.
+* Sending into a forum topic and topic pins are not wrapped (`topic` manages topics only).
+* Administrator custom titles: the TDLib build has no `custom_title` any more; the tag is set with `setChatMemberTag`.
 
 Later phases list their blocked commands here.

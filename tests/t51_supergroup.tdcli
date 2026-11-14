@@ -1,0 +1,94 @@
+# phone: +6570005111
+# Phase 4: a supergroup: info, members, restrict with permissions, promote with chosen rights, ban with server time, kick.
+account B +6570005112 --first Bob
+account C +6570005113 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570005112
+open +6570005113
+supergroup new Arena The arena > SG
+info $SG
+expect type=supergroup
+expect supergroup
+expect description='The arena'
+expect status=Creator
+group add $SG $BID
+expect added
+group add $SG $CID
+expect added
+members $SG
+expect 3 of 3
+expect creator
+admins $SG
+expect 1 of
+permissions $SG send_photos=off
+expect photos=off
+permissions $SG photos=on
+describe $SG Arena two
+info $SG
+expect description='Arena two'
+# restrict: B may not send photos, may send text
+channel restrict $SG $BID send_photos=off send_polls=off --until 3600
+expect restricted until
+expect photos=off
+expect polls=off
+expect send_basic_messages=on
+members $SG restricted
+expect $BID
+expect restricted
+expect re until=\d{4}-\d\d-\d\d
+as B send $SG text still works
+as B expect sent: message id
+as B sendphoto $SG tests/data/pic1.png no photo for me
+as B expect error 400
+# restrict with no flags: everything off
+channel restrict $SG $BID
+expect restricted
+expect send_basic_messages=off
+as B send $SG now muted
+as B expect 400
+channel restrict $SG $BID send=on photos=on audios=on documents=on videos=on videonotes=on voicenotes=on polls=on other=on links=on reactions=on tag=on
+sleep 1
+as B send $SG talking again
+as B expect sent: message id
+# promote with chosen rights only
+channel promote $SG $CID pin delete --title Keeper
+expect promoted
+admins $SG
+expect re administrator
+member $SG $CID
+expect rights: manage_chat delete_messages pin_messages
+expect not invite_users
+expect not change_info
+expect tag='Keeper'
+channel promote $SG $CID info
+expect promoted
+channel demote $SG $CID
+expect demoted
+members $SG admins
+expect 1 of
+# ban with the server's time, then lift it; kick
+ban $SG $CID 3600
+expect banned until
+members $SG banned
+expect $CID
+expect re banned  until=\d{4}-
+as C send $SG am i in
+as C expect error 400
+unban $SG $CID
+expect unbanned
+members $SG banned
+expect 0 of
+group add $SG $CID
+kick $SG $CID
+expect kicked
+members $SG
+expect 2 of 2
+group add $SG $CID
+ban $SG $BID
+expect banned
+members $SG banned
+expect forever
+channel unban $SG $BID
+expect unban

@@ -1,0 +1,55 @@
+# phone: +6570005121
+# Phase 4: invite links of a basic group: create with approval, join request, list, approve, edit, revoke, list revoked, delete.
+account B +6570005122 --first Bob
+account C +6570005123 --first Cy
+as B me > BID
+as C me > CID
+open +6570005122
+open +6570005123
+group new Links $BID > G
+channel invite $G approval
+expect invite link: https://
+capture L re invite link: (\S+)
+channel links $G
+expect pending=0
+as C channel joinlink $L
+as C expect joined (or request sent)
+joinrequests $G
+expect request user=$CID
+expect 1 request(s)
+joinrequests $G approve $CID
+expect approved
+members $G
+expect 3 member(s)
+channel editlink $G $L --name Door --limit 5 --approval off
+expect link edited
+expect limit=5
+expect name='Door'
+expect approval=False
+channel revoke $G $L
+expect revoked
+channel links $G revoked
+expect revoked
+expect 1 revoked link(s)
+channel deletelink $G $L
+expect link deleted
+channel links $G revoked
+expect 0 revoked link(s)
+# administrators and bans in a basic group
+channel promote $G $CID pin delete
+expect promoted
+sleep 1
+admins $G
+expect administrator
+member $G $CID
+expect administrator
+channel demote $G $CID
+expect demoted
+sleep 1
+admins $G
+expect 1 member(s)
+ban $G $CID
+expect banned
+sleep 1
+members $G
+expect 2 member(s)

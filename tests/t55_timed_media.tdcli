@@ -1,0 +1,32 @@
+# phone: +6570005151
+# Phase 4: timed and view-once media (--ttl), opening them, auto-delete of a private chat.
+account B +6570005152 --first Bob
+as B me > BID
+me > AID
+open +6570005152
+sendphoto $BID tests/data/pic1.png --ttl 3 look quick
+expect sent photo: message id
+as B wait (view-once or timed) 10
+as B capture PM message
+as B capture BCH chat
+as B opencontent $BCH $PM
+as B expect opened
+as B wait * expired photo 20
+wait * expired photo 10
+sendphoto $BID tests/data/pic2.png --ttl once
+as B wait (view-once or timed) 10
+sendvideo $BID tests/data/clip.mp4 --ttl 5
+expect sent video: message id
+as B wait Video 10
+sendvoice $BID tests/data/song.mp3 3 --ttl 5
+expect sent voice
+# the opened one expires on the receiver after its timer
+autodelete $BID 604800
+expect auto-delete 604800 s
+as B wait * auto-delete set to 604800 s 10
+autodelete $BID off
+expect auto-delete off
+autodelete $BID 3600
+expect error 400 TTL_PERIOD_INVALID
+info $BID
+expect auto-delete=0s

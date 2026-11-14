@@ -1,0 +1,50 @@
+# phone: +6570005131
+# Phase 4: forum topics (new, edit, close, reopen, list, delete), stats probe, report option tree, deletechat of a private chat.
+account B +6570005132 --first Bob
+as B me > BID
+me > AID
+open +6570005132
+supergroup new Forumy Topics here > SG
+group add $SG $BID
+channel forum $SG on
+expect forum on
+info $SG
+expect forum=True
+topic new $SG Alpha > T1
+expect created: 'Alpha'
+topic list $SG
+expect 'Alpha'
+expect 'General'
+topic edit $SG $T1 Alpha Two
+expect topic edited
+topic close $SG $T1
+expect topic closed
+topic list $SG Alpha
+expect (closed)
+topic reopen $SG $T1
+expect topic reopened
+as B topic list $SG
+as B expect 'Alpha Two'
+topic del $SG $T1
+expect topic deleted
+# report: no option prints the first choices, a leaf is reported
+send $BID hello bob
+as B wait hello bob 10
+send $SG offending words > M
+as B wait offending words 10
+as B report $SG $M
+as B report $SG $M #0
+as B report $SG $M #0 #0
+as B report $SG $M violence
+as B expect report options: Violence
+as B report $SG $M something
+as B expect report needs a text
+as B report $SG $M something --text details here
+as B expect reported
+as B report $SG $M spam
+as B expect reported
+# private chat: delete it
+deletechat $BID
+expect chat deleted
+chats
+expect not Bob
