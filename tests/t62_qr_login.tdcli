@@ -1,0 +1,47 @@
+# phone: +6570006121
+# Phase 5: QR login (flows 58 and 59). A second client asks for a QR link (auth qr, no phone); this account confirms it
+# (qrconfirm) and the client is logged in as this account. A used link, a link nobody exported, a login that names the
+# account in other_user_ids, and an account with a two-step password (the QR client then owes the password).
+me > AID
+account B +6570006122 --first Bob
+expect account B: logged in as Bob
+account W1 - --manual
+expect manual login, state authorizationStateWaitPhoneNumber
+as W1 auth qr > LINK
+as W1 expect auth: authorizationStateWaitOtherDeviceConfirmation
+as W1 expect qr link: tg://login?token=
+qrconfirm tg://login?token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+expect error 400 AUTH_TOKEN_INVALID
+qrconfirm https://example.org/nolink
+expect error 400 AUTH_TOKEN_INVALID
+qrconfirm $LINK
+expect qr login confirmed: session
+as W1 wait authorizationStateReady
+as W1 me
+as W1 expect "phone_number": "6570006121"
+qrconfirm $LINK
+expect error 400 AUTH_TOKEN_ALREADY_ACCEPTED
+sessions
+expect 2 session(s)
+account W2 - --manual
+as W2 auth qr $AID > LINK2
+as W2 expect auth: authorizationStateWaitOtherDeviceConfirmation
+qrconfirm $LINK2
+expect error 400 AUTH_TOKEN_EXCEPTION
+as B qrconfirm $LINK2
+as B expect qr login confirmed
+as W2 wait authorizationStateReady
+as W2 me
+as W2 expect "phone_number": "6570006122"
+password set pw1 hint
+account W3 - --manual
+as W3 auth qr > LINK3
+as W3 expect auth: authorizationStateWaitOtherDeviceConfirmation
+qrconfirm $LINK3
+expect qr login confirmed
+as W3 wait authorizationStateWaitPassword
+as W3 expect auth info: password hint 'hint'
+as W3 auth password wrong
+as W3 expect error 400 PASSWORD_HASH_INVALID
+as W3 auth password pw1
+as W3 expect logged in as

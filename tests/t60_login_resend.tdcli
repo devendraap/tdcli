@@ -1,0 +1,22 @@
+# phone: +6570006101
+# args: --code 123456
+# node: HORN_NODE_APP_CODE=1 HORN_NODE_CODE_RESEND_SECS=0 HORN_NODE_FIXED_CODE=123456
+# Phase 5: resend of the login code (flows 69 and 80). A second device of a registered number is sent its code as a
+# message of 777000 in the first device's chat; resendAuthenticationCode moves it to an SMS; a second resend is refused.
+me > AID
+account D +6570006101 --manual --code 123456
+expect manual login, state authorizationStateWaitCode
+as D auth state
+as D expect auth info: code for +6570006101 by TelegramMessage(6), next Sms
+wait Login code
+as D auth code 000000
+as D expect error 400 PHONE_CODE_INVALID
+as D auth resend
+as D expect by Sms
+as D auth resend
+as D expect error
+as D auth code 123456
+as D expect logged in as
+as D expect authorizationStateReady
+as D me
+as D expect "phone_number": "6570006101"

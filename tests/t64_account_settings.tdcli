@@ -1,0 +1,147 @@
+# phone: +6570006141
+# node: HORN_NODE_FRESH_RESET_GUARD_SECS=0
+# Phase 5: account settings. Self-destruct period (flow 119), birthdate (77), inactive-session period, can-accept-calls and
+# terminate all (48, 49, 56), privacy lists with users and chats and `privacy show` (42), emoji status lists (65), top chats,
+# sticker, GIF and recent lists, proxies (kept by TDLib).
+me > AID
+account B +6570006142 --first Bob
+as B me > BID
+account C +6570006143 --first Cora
+as C me > CID
+open +6570006142
+open +6570006143
+ttl
+expect account ttl: 180 day(s)
+ttl 365
+expect account ttl: 365 day(s)
+ttl 10
+expect error 400 TTL_DAYS_INVALID
+ttl
+expect account ttl: 365 day(s)
+birthdate
+expect birthdate: none
+birthdate 1990-05-17
+expect birthdate set
+birthdate
+expect birthdate: 1990-05-17
+birthdate 02-29
+birthdate
+expect birthdate: 02-29
+birthdate -
+expect birthdate cleared
+birthdate
+expect birthdate: none
+birthdate 13-45
+expect usage: birthdate
+account A2 +6570006141
+sessions
+expect 2 session(s)
+as A2 sessions
+as A2 capture SID re ^(\d+) .*\(current\)
+sessions ttl
+expect inactive sessions end after 180 day(s)
+sessions ttl 30
+expect inactive sessions end after 30 day(s)
+as A2 sessions ttl
+expect inactive sessions end after 30 day(s)
+sessions canaccept $SID off
+expect can_accept_calls=off
+as A2 call getActiveSessions
+as A2 expect "can_accept_calls": true
+call getActiveSessions
+expect "can_accept_calls": false
+sessions canaccept $SID on
+expect can_accept_calls=on
+sessions canaccept $SID maybe
+expect usage: sessions canaccept
+group new Hand $BID > G
+privacy show
+expect status: AllowAll
+expect voicemessages:
+privacy status contacts allow $BID deny $CID
+expect RestrictUsers[$CID]
+expect AllowUsers[$BID]
+expect AllowContacts
+as A2 privacy status
+as A2 expect RestrictUsers[$CID]
+as A2 expect AllowUsers[$BID]
+privacy photo nobody allow $G
+expect photo: AllowChatMembers[$G]
+privacy groups contacts
+expect groups: AllowContacts
+privacy about nobody
+expect about: none
+privacy bio all
+expect bio: AllowAll
+privacy p2p nobody allow $BID
+expect p2p: AllowUsers[$BID]
+privacy status allow abc
+expect usage: privacy show
+privacy show
+expect photo: AllowChatMembers[$G]
+expect RestrictUsers[$CID]
+expect p2p: AllowUsers[$BID]
+emojistatus
+expect emoji status: none
+emojistatus default
+expect default emoji statuses
+emojistatus recent
+expect recent emoji statuses
+send $BID hello bob
+send $CID hello cora
+as B wait hello bob
+topchats
+expect 2 top chat(s)
+topchats bots
+expect top chat(s)
+topchats groups
+expect chat $G
+topchats channels
+expect top chat(s)
+topchats inline
+expect top chat(s)
+topchats calls
+expect top chat(s)
+topchats forwards
+expect top chat(s)
+topchats nothing
+expect usage: topchats
+stickers
+expect sticker set(s)
+stickers masks
+expect sticker set(s)
+stickers emoji
+expect sticker set(s)
+stickers trending
+expect sticker set(s)
+stickers archived
+expect sticker set(s)
+stickers recent
+expect recent sticker(s)
+stickers favorite
+expect favorite sticker(s)
+recent
+expect recent sticker(s)
+recent chats
+expect recent chat(s)
+savedgifs
+expect saved gif(s)
+proxy list
+expect 0 proxy(ies)
+proxy add 127.0.0.1 1080 socks5 u p > PX
+expect added
+proxy add 127.0.0.1 1081 http
+proxy add 127.0.0.1 1082 mtproto 00112233445566778899aabbccddeeff
+proxy list
+expect 3 proxy(ies)
+expect 127.0.0.1:1082  Mtproto
+proxy remove $PX
+expect proxy removed
+proxy remove 99
+expect error 400
+proxy list
+expect 2 proxy(ies)
+terminate all
+expect terminated all other sessions
+sessions
+expect 1 session(s)

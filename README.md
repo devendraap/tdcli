@@ -7,7 +7,8 @@ A command-line client on TDLib (`libtdjson`) for testing a Horn dev server by ha
 
     python3 tdcli.py --dir /tmp/alice --phone +6570000001 [--script FILE] [--record FILE] [--replay FILE]
 
-It logs in on its own (code `12345`, registration with `--first`/`--last`, password with `--password`), then reads
+It logs in on its own (code `12345`, registration with `--first`/`--last`, password with `--password`; at a terminal,
+without `--code` or `--password`, it asks for the code and the password instead, see phase 5), then reads
 commands from `--script`, from stdin, or, at a terminal, from a prompt with line editing, history
 (`DIR/.tdcli_history`) and tab completion of command names (`as` completes account names).
 
@@ -20,6 +21,8 @@ commands from `--script`, from stdin, or, at a terminal, from a prompt with line
 | `--timeout S` | request timeout (default 20 s; `timeout S` changes it in a script) |
 | `--nowait` | a send prints `(pending)` at once instead of waiting for the delivery result |
 | `--prompt TEXT` | prompt at a terminal (default `tdcli> `) |
+| `--manual` | log in by hand: stop at every login step and drive it with `auth ...` (phase 5) |
+| `--email ADDRESS` | answer a login e-mail request; the mailed code is read from `$TDCLI_OPERATOR_LOG` |
 | `--bot-token TOKEN` | log in as a bot (`checkAuthenticationBotToken`) instead of a phone; also `account NAME --bot-token TOKEN` |
 | `--record FILE` | append every request and event to a JSONL file |
 | `--replay FILE` | after login, send the recorded requests again (see below) |
@@ -52,6 +55,8 @@ a user id or `@username`.
     Search    search | searchall | count | calendar
     Account   setname | setbio | setusername | setphoto | photos | delphoto | privacy | topchats | chatphoto | password |
               terminate | logout | online on|off
+    Phase 5   auth | qrconfirm | mailcode | ttl | deleteaccount | changephone | birthdate | emojistatus | proxy | stickers |
+              recent | savedgifs
     Scripts   set | vars | capture | flush | wait | waitfor | expect | echo | sleep | timeout | nowait | updates | watch | raw
     Accounts  account | accounts | as
     Bots      inline | sendinline | keyboard | press | pressurl | switchinline | start | commands | menu
@@ -187,6 +192,34 @@ CHAT is a chat id, `+PHONE`, a user id or `@username`; `help COMMAND` shows the 
   `deletechat CHAT [revoke]`: a private chat's history goes and the chat leaves the list; a group or channel you own is
   deleted.
 
+## Account and login (phase 5)
+
+* Interactive login: at a terminal (no `--script`), without `--code` the login asks `Login code (r = send again)` and asks
+  again after a wrong one; without `--password` it asks for the password without echo (`!recover` asks the recovery
+  e-mail for a code); a login e-mail request is answered by `--email` (code read from `$TDCLI_OPERATOR_LOG`, the
+  operator log of the node) or asked for. Scripts and pipes never prompt.
+* Login by hand: `tdcli.py --manual ...` or `account NAME PHONE --manual` (PHONE `-` sends no number, for QR) stops at
+  every step; `as NAME auth state|phone NUM|code [CODE]|resend|email ADDR|emailcode CODE|resetemail|password PW|recover|
+  recovercheck CODE|recoverwith CODE [NEW [HINT]]|register FIRST [LAST]|qr [USER_ID...]`. Each step waits for the next
+  `auth: ...` state and prints `auth info: ...` (code type and the next type, e-mail pattern, QR link). `auth qr > LINK`
+  keeps the link; another account confirms it with `qrconfirm LINK`. `mailcode ADDRESS [> NAME]` reads the newest code the
+  stub e-mail channel wrote (needs `TDCLI_OPERATOR_LOG`; `tests/run.sh` sets it).
+* Password: `password show`, `password set NEW [HINT] [--email ADDR]`, `password email set PW ADDR | code CODE | resend |
+  cancel | get PW`, `password recover` (mails a code), `password recovercheck CODE`, `password reset` (the seven-day wait; the
+  node knob `HORN_NODE_PASSWORD_RESET_WAIT_SECS` shortens it), `password cancelreset`. The recovery that sets a new password
+  works at the login (`auth recoverwith CODE [NEW [HINT]]`).
+* `ttl [DAYS]` (account self-destruct period), `deleteaccount [--password PW] [REASON]`, `changephone NEWPHONE [--code C]`
+  (or `send NEWPHONE`, `check CODE`, `resend`), `birthdate [YYYY-MM-DD | MM-DD | -]`, `sessions ttl [DAYS]`,
+  `sessions canaccept ID on|off`, `terminate all` (the node refuses it for sessions younger than a day unless
+  `HORN_NODE_FRESH_RESET_GUARD_SECS=0`).
+* Privacy: `privacy show` prints every setting; `privacy SETTING [all|contacts|nobody] [allow ID...] [deny ID...]` where an
+  ID is a user id, or a negative chat id for the members of that chat (users must be known to TDLib: contacts or seen).
+  Settings: status photo phone invites (alias groups) forwards findbyphone calls bio (alias about) birthdate p2p voicemessages.
+* `emojistatus` (shows yours), `emojistatus default|recent`; `topchats [users|bots|groups|channels|inline|calls|forwards]`;
+  `stickers [installed|masks|emoji|trending|archived|recent|favorite]`, `recent [stickers|chats]`, `savedgifs`: the node
+  answers empty lists for the sticker and GIF catalogues. `proxy list|add|remove|enable|disable` is TDLib's own list
+  (nothing reaches the server).
+
 ## Script syntax
 
 A script is one command per line; a line starting with `#` is a comment. Run it with `--script FILE` or pipe it to stdin.
@@ -247,7 +280,8 @@ pseudo terminal, stops the node and drops the database. The patched TDLib dials 
 takes the same lock directory as the R4 flows (`/tmp/r4-flow.lock`) and refuses to start when the port is busy.
 Environment: `NODE_BIN` (default `/tmp/horn-target/node/debug/horn-node`), `HORN_REPO`, `TDCLI_LIB`, `PY`,
 `TDCLI_TEST_TIMEOUT` (seconds per script, default 240), `NO_PTY=1`. Script headers: `# phone:`, `# args:` (`@RUN@` is the
-run directory), `# env:`, `# exit:` (the exit status the script must end with). Use a different phone in each script:
+run directory), `# env:`, `# node:` (environment of the node: it is restarted, on the same database, when a script wants
+another one; the e-mail codes land in `$RUN/operator.log`), `# exit:` (the exit status the script must end with). Use a different phone in each script:
 the server limits login codes per phone number.
 
 ## Not built: not supported by Horn
@@ -283,4 +317,17 @@ Phase 4:
 * Sending into a forum topic and topic pins are not wrapped (`topic` manages topics only).
 * Administrator custom titles: the TDLib build has no `custom_title` any more; the tag is set with `setChatMemberTag`.
 
-Later phases list their blocked commands here.
+Phase 5:
+
+* Setting or clearing the emoji status (`setEmojiStatus`): TDLib answers "The method is available only to Telegram
+  Premium users" before anything reaches the server (`account.updateEmojiStatus` is Native, but Premium is out of scope).
+  Themed emoji statuses (`getThemedEmojiStatuses`): they need `messages.getEmojiStatusGroups`, which is not served, so
+  TDLib never answers.
+* Finishing the password recovery from a signed-in session (`recoverPassword`): `auth.recoverPassword` answers
+  `INPUT_METHOD_INVALID` for an authorized key. The recovery works at the login (`auth recoverwith`); the code request
+  and check (`password recover`, `recovercheck`) work in a session.
+* `resetPassword` and `cancelPasswordReset` at the password prompt of a login: `account.resetPassword` needs an authorized
+  key (401); they work in a session as `password reset` and `password cancelreset`.
+* Choosing a data centre: TDLib has no request for it (only `--test-dc`), and `help.getProxyData` (promoted proxies) is not
+  in the method table. Proxies themselves are kept by TDLib and never reach the server.
+* `sessions canaccept` for secret chats: secret chats are out of scope.

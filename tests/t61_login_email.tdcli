@@ -1,0 +1,45 @@
+# phone: +6570006111
+# args: --email a61@example.org
+# node: HORN_NODE_REQUIRE_LOGIN_EMAIL=1 HORN_NODE_EMAIL_CODE_LOGIN=1 HORN_NODE_CODE_RESEND_SECS=0 HORN_NODE_LOGIN_EMAIL_RESET_WAIT_SECS=8
+# Phase 5: login e-mail (flows 81, 94, 103). The main account logs in on its own: --email answers WaitEmailAddress and the
+# mailed code is read from the operator log. Then by hand: a new device of the number is mailed the login code, a new
+# number is asked for an address, a wrong address, wrong and right codes, a resend, and the reset of the address.
+me > AID
+account D +6570006111 --manual
+expect state authorizationStateWaitEmailCode
+expect state authorizationStateWaitEmailCode
+as D expect auth info: e-mail code to a***@example.org, length 6
+as D auth emailcode 000000
+as D expect error 400 PHONE_CODE_INVALID
+mailcode a61@example.org > CODE
+as D auth emailcode $CODE
+as D expect logged in as
+as D me
+as D expect "phone_number": "6570006111"
+account C +6570006112 --manual --first Cora
+expect state authorizationStateWaitEmailAddress
+as C auth email not-an-address
+as C expect error 400 EMAIL_INVALID
+as C auth email c61@example.org
+as C expect authorizationStateWaitEmailCode
+as C expect e-mail code to c***@example.org
+as C auth emailcode 000000
+as C expect error 400 CODE_INVALID
+sleep 1
+as C auth resend
+as C expect authorizationStateWaitEmailCode
+sleep 1
+mailcode c61@example.org > CODE2
+as C auth emailcode $CODE2
+as C expect authorizationStateWaitCode
+as C auth code 12345
+as C expect authorizationStateWaitRegistration
+as C auth register Cora Horn
+as C expect logged in as
+account E +6570006113 --manual --first Eve
+as E auth email e61@example.org
+as E expect authorizationStateWaitEmailCode
+as E auth resetemail
+as E expect authorizationStateWaitEmailAddress
+as E auth email e61b@example.org
+as E expect authorizationStateWaitEmailCode

@@ -1,0 +1,39 @@
+# phone: +6570006151
+# node: HORN_NODE_FRESH_RESET_GUARD_SECS=0
+# Phase 5: change of the phone number (flow 119) and deletion of an account (flows 119 and 121). Only throw-away numbers.
+me > AID
+account B +6570006152 --first Bob
+as B me > BID
+open +6570006152
+changephone +6570006152
+expect error 400 PHONE_NUMBER_OCCUPIED
+changephone send +6570006153
+expect code sent to
+changephone check 00000
+expect error 400 PHONE_CODE_INVALID
+changephone check 12345
+expect phone number changed
+expect phone number now 6570006153
+account A2 +6570006153 --first Again
+as A2 me
+as A2 expect "id": $AID
+account OLD +6570006151 --first Fresh
+as OLD me > OLDID
+as OLD expect "phone_number": "6570006151"
+send $BID before the end
+as B password set pw1 hint
+as B deleteaccount --password wrong testing
+as B expect error 400 PASSWORD_HASH_INVALID
+as B deleteaccount --password pw1 leaving
+as B expect account deleted
+sleep 2
+account A3 +6570006153 --first Third
+as A3 chats
+as A3 call getUser {"user_id": $BID}
+as A3 expect userTypeDeleted
+account B2 +6570006152 --first Brand
+as B2 me > B2ID
+as B2 expect "phone_number": "6570006152"
+as B2 expect "first_name": "Brand"
+changephone +6570006154 --code 12345
+expect phone number now 6570006154

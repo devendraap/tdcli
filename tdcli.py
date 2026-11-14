@@ -3,8 +3,9 @@
 
   tdcli.py --dir PROFILE_DIR --phone +6511111111 [--first Ada --last Horn] [--code 12345] [--lib PATH]
            [--script FILE] [--record FILE.jsonl] [--replay FILE.jsonl] [--raw] [--timeout SECONDS] [--nowait]
-           [--prompt TEXT] [--api-id N] [--api-hash HEX] [--bot-token TOKEN]
-  Environment: TDCLI_LIB (default for --lib), TDCLI_API_ID, TDCLI_API_HASH (defaults for --api-id and --api-hash).
+           [--prompt TEXT] [--api-id N] [--api-hash HEX] [--bot-token TOKEN] [--manual] [--email ADDRESS]
+  Environment: TDCLI_LIB (default for --lib), TDCLI_API_ID, TDCLI_API_HASH (defaults for --api-id and --api-hash),
+  TDCLI_OPERATOR_LOG (the node's operator log, where the mailed codes are read).
 
 Logs in automatically (code, registration, 2FA password via --password), then runs commands from --script or stdin
 (at a terminal: line editing, history and tab completion). CHAT is a chat id, a +PHONE (imported as a contact first),
@@ -47,6 +48,13 @@ Account       setname FIRST [LAST] | setbio TEXT | setusername NAME | setphoto P
               privacy status|photo|phone|invites|forwards|findbyphone|calls|bio|birthdate [all|contacts|nobody]
               topchats | chatphoto CHAT PATH
               password set NEW [HINT] | password change OLD NEW | password remove OLD | terminate SESSION_ID | logout
+Phase 5       auth ... (login by hand: --manual or `account NAME PHONE|- --manual`; resend, e-mail, QR, recovery)
+              qrconfirm LINK | mailcode ADDRESS | ttl [DAYS] | deleteaccount [--password PW] [REASON] | changephone NEWPHONE
+              birthdate [DATE|-] | emojistatus [default|recent] | sessions ttl|canaccept | terminate all
+              password show|email|recover|recovercheck|reset|cancelreset | privacy show, privacy SETTING BASE allow|deny ID...
+              proxy list|add|remove|enable|disable | stickers [KIND] | recent [stickers|chats] | savedgifs | topchats [CATEGORY]
+              (at a terminal, without --code or --password, the login asks for them; --email ADDR answers a login e-mail
+              request, reading the mailed code from $TDCLI_OPERATOR_LOG)
 Presence      online on|off   (default on while tdcli is open; TDLib refreshes it at the server-set online_update_period_ms)
 Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P] | accounts | as NAME COMMAND...
               (several accounts in one process, each with its own directory under DIR/account-NAME; `as B send ...`)
@@ -97,7 +105,13 @@ ap.add_argument("--timeout", type=float, default=20.0, help="request timeout in 
 ap.add_argument("--nowait", action="store_true",
                 help="a send prints (pending) at once instead of waiting for the delivery result")
 ap.add_argument("--prompt", default="tdcli> ", help="prompt at a terminal (default 'tdcli> ')")
+ap.add_argument("--manual", action="store_true",
+                help="log in by hand: stop at every login step and drive it with the `auth` command")
+ap.add_argument("--email", help="login e-mail address, when the server asks for one (the code is read from "
+                                "$TDCLI_OPERATOR_LOG, the node's operator log, when that is set)")
 args = ap.parse_args()
+CODE_GIVEN = any(a == "--code" or a.startswith("--code=") for a in sys.argv[1:])
+PASSWORD_GIVEN = any(a == "--password" or a.startswith("--password=") for a in sys.argv[1:])
 
 lib = ctypes.CDLL(args.lib)
 lib.td_create_client_id.restype = ctypes.c_int
@@ -165,6 +179,11 @@ class Account:
         self.published = []         # (kind, value) made by the running command (for `> NAME`)
         self.folders = []           # chatFolderInfo of the last updateChatFolders
         self.saved = {}             # Saved Messages topic id -> savedMessagesTopic (updateSavedMessagesTopic)
+        self.manual = False         # login steps are driven by `auth` commands
+        self.email = None           # login e-mail address for an automatic login
+        self.prompt_ok = False      # the login asks at the terminal for what --code and --password did not give
+        self.auth_n = 0             # number of authorization state updates seen
+        self.auth_obj = None        # the last authorization state
 
     # -- output
     def out(self, line, kind="o"):
@@ -222,6 +241,13 @@ class Account:
         t = st["@type"]
         self.state["auth"] = t
         self.out("auth: " + t)
+        with self.cond:
+            self.auth_obj = st
+            self.auth_n += 1
+            self.cond.notify_all()
+        info = auth_info(st)
+        if info and (self.manual or self.prompt_ok or t == "authorizationStateWaitOtherDeviceConfirmation"):
+            self.out("auth info: " + info)
         if t == "authorizationStateWaitTdlibParameters":
             self.send({"@type": "setTdlibParameters", "use_test_dc": args.test_dc,
                        "database_directory": os.path.join(self.dir, "db"),
@@ -233,20 +259,98 @@ class Account:
         elif t == "authorizationStateWaitPhoneNumber":
             if self.bot_token:
                 self.send({"@type": "checkAuthenticationBotToken", "token": self.bot_token})
-            elif self.phone:
+            elif self.phone and self.phone != "-":
                 self.send({"@type": "setAuthenticationPhoneNumber", "phone_number": self.phone})
-            else:
+            elif not self.manual:
                 self.out("no --phone given; use: call setAuthenticationPhoneNumber {\"phone_number\": \"+...\"}")
+        elif self.manual:
+            pass        # the script drives the login with `auth ...`
         elif t == "authorizationStateWaitCode":
-            self.send({"@type": "checkAuthenticationCode", "code": self.code})
+            if self.prompt_ok and not self.code_given:
+                self.prompt_thread("code")
+            else:
+                self.send({"@type": "checkAuthenticationCode", "code": self.code})
+        elif t == "authorizationStateWaitEmailAddress":
+            if self.email:
+                self.send({"@type": "setAuthenticationEmailAddress", "email_address": self.email})
+            elif self.prompt_ok:
+                self.prompt_thread("email")
+            else:
+                self.out("the server asks for a login e-mail address: give --email ADDRESS")
+        elif t == "authorizationStateWaitEmailCode":
+            if self.email and os.environ.get("TDCLI_OPERATOR_LOG"):
+                threading.Thread(target=self.mail_code_login, args=(self.email,), daemon=True).start()
+            elif self.prompt_ok:
+                self.prompt_thread("emailcode")
+            else:
+                self.out("the server mailed a code: set TDCLI_OPERATOR_LOG to the node's operator log, or log in "
+                         "by hand (--manual)")
         elif t == "authorizationStateWaitRegistration":
             self.send({"@type": "registerUser", "first_name": self.first, "last_name": self.last})
         elif t == "authorizationStateWaitPassword":
-            self.send({"@type": "checkAuthenticationPassword", "password": self.password})
+            if self.prompt_ok and not self.password_given:
+                self.prompt_thread("password", st)
+            else:
+                self.send({"@type": "checkAuthenticationPassword", "password": self.password})
         elif t == "authorizationStateReady":
             self.auth_ready.set()
         elif t == "authorizationStateClosed":
             self.state["closed"] = True
+
+    code_given = True
+    password_given = True
+
+    def mail_code_login(self, address):
+        code = operator_mail_code(address, 20)
+        if code is None:
+            return self.out("no mailed code for %s in %s" % (address, os.environ.get("TDCLI_OPERATOR_LOG")))
+        self.send({"@type": "checkAuthenticationEmailCode", "code": {"@type": "emailAddressAuthenticationCode",
+                                                                       "code": code}})
+
+    def prompt_thread(self, kind, st=None):
+        threading.Thread(target=self.prompt_login, args=(kind, st), daemon=True).start()
+
+    def prompt_login(self, kind, st):
+        """Ask at the terminal for the login code, password, e-mail address or e-mail code and send it; asks again
+        after an error (a wrong code leaves the state unchanged, so no update would ask again)."""
+        import getpass
+        try:
+            while True:
+                if kind == "code":
+                    s = input("Login code (r = send again): ").strip()
+                    r = self.request({"@type": "resendAuthenticationCode", "reason": {
+                        "@type": "resendCodeReasonUserRequest"}}) if s in ("r", "resend") else \
+                        self.request({"@type": "checkAuthenticationCode", "code": s})
+                elif kind == "email":
+                    r = self.request({"@type": "setAuthenticationEmailAddress",
+                                      "email_address": input("Login e-mail address: ").strip()})
+                elif kind == "emailcode":
+                    s = input("E-mail code (r = mail again): ").strip()
+                    r = self.request({"@type": "resendAuthenticationCode", "reason": {
+                        "@type": "resendCodeReasonUserRequest"}}) if s in ("r", "resend") else \
+                        self.request({"@type": "checkAuthenticationEmailCode",
+                                      "code": {"@type": "emailAddressAuthenticationCode", "code": s}})
+                else:
+                    hint = (st or {}).get("password_hint")
+                    s = getpass.getpass("Password%s%s: " % (" (hint: %s)" % hint if hint else "",
+                                                           ", !recover = e-mail recovery"
+                                                           if (st or {}).get("has_recovery_email_address") else ""))
+                    if s == "!recover":
+                        r = self.request({"@type": "requestAuthenticationPasswordRecovery"})
+                        if not is_error(r):
+                            self.out("recovery code sent to %s" % (st or {}).get("recovery_email_address_pattern"))
+                            r = self.request({"@type": "recoverAuthenticationPassword",
+                                              "recovery_code": input("Recovery code: ").strip(),
+                                              "new_password": getpass.getpass("New password (empty = none): "),
+                                              "new_hint": ""})
+                    else:
+                        r = self.request({"@type": "checkAuthenticationPassword", "password": s})
+                if is_error(r):
+                    self.out("error " + err_text(r))
+                    continue
+                return
+        except (EOFError, KeyboardInterrupt):
+            self.out("login prompt closed")
 
     # -- events (receiver thread)
     def handle(self, ev):
@@ -316,6 +420,52 @@ def is_error(r):
 
 def err_text(r):
     return "%s %s" % (r.get("code"), r.get("message"))
+
+
+def code_type_text(t):
+    if not t:
+        return "none"
+    n = t.get("@type", "")[len("authenticationCodeType"):]
+    return n + ("(%s)" % t["length"] if t.get("length") else "")
+
+
+def auth_info(st):
+    """One line about the details of an authorization state, or None."""
+    t = st.get("@type")
+    if t == "authorizationStateWaitCode":
+        ci = st.get("code_info") or {}
+        return "code for %s by %s, next %s, timeout %s s" % (ci.get("phone_number"), code_type_text(ci.get("type")),
+                                                            code_type_text(ci.get("next_type")), ci.get("timeout"))
+    if t == "authorizationStateWaitEmailCode":
+        ci = st.get("code_info") or {}
+        rs = st.get("email_address_reset_state") or {}
+        return "e-mail code to %s, length %s, reset state %s" % (
+            ci.get("email_address_pattern"), ci.get("length"), (rs.get("@type") or "none")[len("emailAddressResetState"):])
+    if t == "authorizationStateWaitPassword":
+        return "password hint %r, recovery e-mail %s" % (st.get("password_hint"), st.get("recovery_email_address_pattern")
+                                                          if st.get("has_recovery_email_address") else "none")
+    if t == "authorizationStateWaitOtherDeviceConfirmation":
+        return "qr link: " + st.get("link", "")
+    return None
+
+
+def operator_mail_code(address, wait=10.0):
+    """The newest code the node's stub e-mail channel wrote for `address` in the operator log ($TDCLI_OPERATOR_LOG)."""
+    path = os.environ.get("TDCLI_OPERATOR_LOG", "")
+    end = time.time() + wait
+    while True:
+        try:
+            lines = open(path, errors="replace").read().splitlines() if path else []
+        except OSError:
+            lines = []
+        for line in reversed(lines):
+            if ("email to %s:" % address) in line:
+                m = re.search(r"code (\d{5,7})", line)
+                if m:
+                    return m.group(1)
+        if time.time() >= end:
+            return None
+        time.sleep(0.25)
 
 
 def ftext(s):
@@ -1108,28 +1258,83 @@ def cmd_delphoto(rest):
 
 PRIVACY = {"status": "ShowStatus", "photo": "ShowProfilePhoto", "phone": "ShowPhoneNumber",
            "invites": "AllowChatInvites", "forwards": "ShowLinkInForwardedMessages",
-           "findbyphone": "AllowFindingByPhoneNumber", "calls": "AllowCalls", "bio": "ShowBio", "birthdate": "ShowBirthdate"}
+           "findbyphone": "AllowFindingByPhoneNumber", "calls": "AllowCalls", "bio": "ShowBio", "birthdate": "ShowBirthdate",
+           "about": "ShowBio", "groups": "AllowChatInvites", "p2p": "AllowPeerToPeerCalls",
+           "voicemessages": "AllowPrivateVoiceAndVideoNoteMessages"}
+PRIVACY_ALIASES = ("about", "groups")      # same setting as bio and invites; `privacy show` lists each setting once
 PRIVACY_RULES = {"all": "userPrivacySettingRuleAllowAll", "contacts": "userPrivacySettingRuleAllowContacts",
                  "nobody": "userPrivacySettingRuleRestrictAll"}
+PRIVACY_USAGE = ("usage: privacy show | privacy %s [all|contacts|nobody] [allow ID...] [deny ID...]   (ID: a user id, "
+                 "or a chat id (negative) for the members of a chat)" % "|".join(PRIVACY))
+
+
+def privacy_rules(tokens):
+    """Rules from `[all|contacts|nobody] [allow ID...] [deny ID...]`; returns a list of rule objects or None."""
+    base, mode, lists = None, None, {"allow": [], "deny": []}
+    for t in tokens:
+        if t in PRIVACY_RULES:
+            base, mode = t, None
+        elif t in ("allow", "deny", "disallow"):
+            mode = "allow" if t == "allow" else "deny"
+        else:
+            try:
+                n = int(t)
+            except ValueError:
+                return None
+            if mode is None:
+                return None
+            lists[mode].append(n)
+    rules = []
+    for mode, pre in (("deny", "Restrict"), ("allow", "Allow")):
+        users = [n for n in lists[mode] if n > 0]
+        chats = [n for n in lists[mode] if n < 0]
+        if users:
+            rules.append({"@type": "userPrivacySettingRule%sUsers" % pre, "user_ids": users})
+        if chats:
+            rules.append({"@type": "userPrivacySettingRule%sChatMembers" % pre, "chat_ids": chats})
+    rules.append({"@type": PRIVACY_RULES[base or "nobody"]})
+    return rules
+
+
+def privacy_line(name):
+    r = request({"@type": "getUserPrivacySettingRules", "setting": {"@type": "userPrivacySetting" + PRIVACY[name]}})
+    if is_error(r):
+        return out("%s: error %s" % (name, err_text(r)))
+
+    def rule(x):
+        ids = x.get("user_ids") or x.get("chat_ids")
+        return x["@type"][len("userPrivacySettingRule"):] + ("[%s]" % ",".join(str(i) for i in ids) if ids else "")
+
+    out("%s: %s" % (name, ", ".join(rule(x) for x in r.get("rules", []))
+                     or "none (TDLib omits a bare restrict-all: nobody)"))
 
 
 def cmd_privacy(rest):
     p = rest.split()
-    if not p or p[0] not in PRIVACY or (len(p) > 1 and p[1] not in PRIVACY_RULES):
-        return out("usage: privacy %s [all|contacts|nobody]" % "|".join(PRIVACY))
-    setting = {"@type": "userPrivacySetting" + PRIVACY[p[0]]}
+    if p == ["show"]:
+        for name in PRIVACY:
+            if name not in PRIVACY_ALIASES:
+                privacy_line(name)
+        return
+    rules = privacy_rules(p[1:]) if p and p[0] in PRIVACY else None
+    if not p or p[0] not in PRIVACY or rules is None:
+        return out(PRIVACY_USAGE)
     if len(p) > 1:
-        check(request({"@type": "setUserPrivacySettingRules", "setting": setting,
-                       "rules": {"@type": "userPrivacySettingRules", "rules": [{"@type": PRIVACY_RULES[p[1]]}]}}),
-              "%s -> %s" % (p[0], p[1]))
-    r = request({"@type": "getUserPrivacySettingRules", "setting": setting})
-    if check(r):
-        out("%s: %s" % (p[0], ", ".join(x["@type"][len("userPrivacySettingRule"):] for x in r.get("rules", []))
-                         or "none (TDLib omits a bare restrict-all: nobody)"))
+        check(request({"@type": "setUserPrivacySettingRules", "setting": {"@type": "userPrivacySetting" + PRIVACY[p[0]]},
+                       "rules": {"@type": "userPrivacySettingRules", "rules": rules}}),
+              "%s -> %s" % (p[0], " ".join(p[1:])))
+    privacy_line(p[0])
+
+
+TOP_CATEGORIES = {"users": "Users", "bots": "Bots", "groups": "Groups", "channels": "Channels", "inline": "InlineBots",
+                  "calls": "Calls", "forwards": "ForwardChats"}
 
 
 def cmd_topchats(rest):
-    r = request({"@type": "getTopChats", "category": {"@type": "topChatCategoryUsers"}, "limit": 10})
+    cat = rest.strip() or "users"
+    if cat not in TOP_CATEGORIES:
+        return out("usage: topchats [%s]" % "|".join(TOP_CATEGORIES))
+    r = request({"@type": "getTopChats", "category": {"@type": "topChatCategory" + TOP_CATEGORIES[cat]}, "limit": 10})
     if check(r):
         for cid in r.get("chat_ids", []):
             out("chat %s" % cid)
@@ -1158,23 +1363,111 @@ def cmd_setphoto(rest):
                        "is_public": False}), "photo set")
 
 
+def password_state_text(r):
+    return "password state: has_password=%s" % r.get("has_password")
+
+
+def reset_result(r):
+    t = r.get("@type")
+    if t == "resetPasswordResultPending":
+        return "reset pending until %s (date %s)" % (date_text(r.get("pending_reset_date")), r.get("pending_reset_date"))
+    if t == "resetPasswordResultDeclined":
+        return "reset declined, retry at %s (date %s)" % (date_text(r.get("retry_date")), r.get("retry_date"))
+    return "password reset: ok (the password is gone)"
+
+
 def cmd_password(rest):
     p = shlex.split(rest)
+    email = None
+    if "--email" in p:      # password set NEW [HINT] --email ADDR
+        i = p.index("--email")
+        email, p = p[i + 1], p[:i] + p[i + 2:]
     if len(p) >= 2 and p[0] == "set":
-        r = request({"@type": "setPassword", "old_password": "", "new_password": p[1],
-                     "new_hint": p[2] if len(p) > 2 else "", "set_recovery_email_address": False})
+        req = {"@type": "setPassword", "old_password": "", "new_password": p[1],
+               "new_hint": p[2] if len(p) > 2 else "", "set_recovery_email_address": email is not None}
+        if email is not None:
+            req["new_recovery_email_address"] = email
+        r = request(req)
     elif len(p) == 3 and p[0] == "change":
         r = request({"@type": "setPassword", "old_password": p[1], "new_password": p[2], "new_hint": "",
                      "set_recovery_email_address": False})
     elif len(p) == 2 and p[0] == "remove":
         r = request({"@type": "setPassword", "old_password": p[1], "new_password": "", "new_hint": "",
                      "set_recovery_email_address": False})
+    elif p == ["show"]:
+        r = request({"@type": "getPasswordState"})
+        if check(r):
+            out("has_password=%s hint=%r recovery_email=%s pending_email_code=%s login_email=%r reset_pending_date=%s" % (
+                r.get("has_password"), r.get("password_hint"), r.get("has_recovery_email_address"),
+                (r.get("recovery_email_address_code_info") or {}).get("email_address_pattern") or "none",
+                r.get("login_email_address_pattern"), r.get("pending_reset_date")))
+        return
+    elif len(p) >= 2 and p[0] == "email":       # the recovery e-mail address
+        sub = p[1]
+        if sub == "set" and len(p) == 4:
+            r = request({"@type": "setRecoveryEmailAddress", "password": p[2], "new_recovery_email_address": p[3]})
+            if check(r):
+                ci = r.get("recovery_email_address_code_info") or {}
+                out("recovery e-mail code sent to %s (length %s)" % (ci.get("email_address_pattern"), ci.get("length")))
+            return
+        if sub == "code" and len(p) == 3:
+            r = request({"@type": "checkRecoveryEmailAddressCode", "code": p[2]})
+        elif sub == "resend" and len(p) == 2:
+            r = request({"@type": "resendRecoveryEmailAddressCode"})
+        elif sub == "cancel" and len(p) == 2:
+            r = request({"@type": "cancelRecoveryEmailAddressVerification"})
+        elif sub == "get" and len(p) == 3:
+            r = request({"@type": "getRecoveryEmailAddress", "password": p[2]})
+            if check(r):
+                out("recovery e-mail: %s" % (r.get("recovery_email_address") or "none"))
+            return
+        else:
+            return out("usage: password email set PASSWORD ADDRESS | code CODE | resend | cancel | get PASSWORD")
+        if check(r):
+            out("recovery e-mail confirmed" if sub == "code" and r.get("has_recovery_email_address") else
+                "has_recovery_email_address=%s" % r.get("has_recovery_email_address"))
+        return
+    elif p == ["recover"]:      # ask for the recovery code by e-mail
+        r = request({"@type": "requestPasswordRecovery"})
+        if check(r):
+            out("recovery code sent to %s (length %s)" % (r.get("email_address_pattern"), r.get("length")))
+        return
+    elif len(p) == 2 and p[0] == "recovercheck":
+        check(request({"@type": "checkPasswordRecoveryCode", "recovery_code": p[1]}), "recovery code ok")
+        return
+    elif p == ["reset"]:
+        r = request({"@type": "resetPassword"})
+        if check(r):
+            out(reset_result(r))
+        return
+    elif p == ["cancelreset"]:
+        check(request({"@type": "cancelPasswordReset"}), "password reset cancelled")
+        return
     else:
-        return out("usage: password set NEW [HINT] | change OLD NEW | remove OLD")
-    check(r, "password state: has_password=%s" % r.get("has_password"))
+        return out("usage: password set NEW [HINT] [--email ADDR] | change OLD NEW | remove OLD | show | "
+                   "email set|code|resend|cancel|get ... | recover | recovercheck CODE | "
+                   "reset | cancelreset")
+    check(r, password_state_text(r))
 
 
 def cmd_sessions(rest):
+    p = rest.split()
+    if p[:1] == ["ttl"]:
+        if len(p) > 1:
+            if not check(request({"@type": "setInactiveSessionTtl", "inactive_session_ttl_days": int(p[1])})):
+                return
+        r = request({"@type": "getActiveSessions"})
+        if check(r):
+            out("inactive sessions end after %s day(s)" % r.get("inactive_session_ttl_days"))
+        return
+    if p[:1] == ["canaccept"]:
+        if len(p) != 3 or p[2] not in ("on", "off"):
+            return out("usage: sessions canaccept SESSION_ID on|off")
+        check(request({"@type": "toggleSessionCanAcceptCalls", "session_id": p[1],
+                       "can_accept_calls": p[2] == "on"}), "session %s can_accept_calls=%s" % (p[1], p[2]))
+        return
+    if p:
+        return out("usage: sessions | sessions ttl [DAYS] | sessions canaccept SESSION_ID on|off")
     r = request({"@type": "getActiveSessions"})
     if check(r):
         for s in r.get("sessions", []):
@@ -1185,6 +1478,9 @@ def cmd_sessions(rest):
 
 
 def cmd_terminate(rest):
+    if rest.strip() == "all":
+        check(request({"@type": "terminateAllOtherSessions"}), "terminated all other sessions")
+        return
     check(request({"@type": "terminateSession", "session_id": rest.strip()}), "terminated")
 
 
@@ -1195,6 +1491,294 @@ def cmd_logout(rest):
 def cmd_call(rest):
     typ, _, js = rest.partition(" ")
     pretty(request(dict(json.loads(js) if js.strip() else {}, **{"@type": typ})))
+
+
+# --- phase 5: login and account --------------------------------------------------------------------------------------
+
+def auth_step(req, ok_msg=None):
+    """Send a login request of the current account, then wait (up to 10 s) for the next authorization state."""
+    a = cur()
+    n = a.auth_n
+    r = request(req)
+    if not check(r, ok_msg):
+        return False
+    end = time.time() + 10
+    with a.cond:
+        while a.auth_n == n and a.state["auth"] != "authorizationStateReady" and time.time() < end:
+            a.cond.wait(0.2)
+    if a.state["auth"] == "authorizationStateReady" and not a.state["me"]:
+        a.auth_ready.set()
+        a.state["me"] = request({"@type": "getMe"})
+        if online_on and not a.bot_token:
+            go_online(True)
+        me = a.state["me"]
+        out("logged in as %s (id %s, %s)" % (me.get("first_name"), me.get("id"), me.get("phone_number")))
+        a.publish("user", me.get("id"), False)
+        publish("user", me.get("id"))
+    return True
+
+
+def cmd_auth(rest):
+    a = cur()
+    sub, _, arg = rest.strip().partition(" ")
+    arg = arg.strip()
+    resend = {"@type": "resendAuthenticationCode", "reason": {"@type": "resendCodeReasonUserRequest"}}
+    if sub == "state":
+        out("auth: %s" % a.state["auth"])
+        info = auth_info(a.auth_obj or {})
+        if info:
+            out("auth info: " + info)
+    elif sub == "phone" and arg:
+        auth_step({"@type": "setAuthenticationPhoneNumber", "phone_number": arg})
+    elif sub == "code":
+        auth_step({"@type": "checkAuthenticationCode", "code": arg or a.code})
+    elif sub == "resend":
+        auth_step(resend)
+    elif sub == "email" and arg:
+        auth_step({"@type": "setAuthenticationEmailAddress", "email_address": arg})
+    elif sub == "emailcode" and arg:
+        auth_step({"@type": "checkAuthenticationEmailCode", "code": {"@type": "emailAddressAuthenticationCode",
+                                                                     "code": arg}})
+    elif sub == "resetemail":
+        auth_step({"@type": "resetAuthenticationEmailAddress"})
+    elif sub == "password":
+        auth_step({"@type": "checkAuthenticationPassword", "password": arg})
+    elif sub == "recover":
+        if auth_step({"@type": "requestAuthenticationPasswordRecovery"}):
+            out("recovery code sent to %s" % (a.auth_obj or {}).get("recovery_email_address_pattern"))
+    elif sub == "recovercheck" and arg:
+        check(request({"@type": "checkAuthenticationPasswordRecoveryCode", "recovery_code": arg}), "recovery code ok")
+    elif sub == "recoverwith" and arg:
+        p = shlex.split(arg)
+        auth_step({"@type": "recoverAuthenticationPassword", "recovery_code": p[0],
+                   "new_password": p[1] if len(p) > 1 else "", "new_hint": p[2] if len(p) > 2 else ""})
+    elif sub == "register":
+        p = shlex.split(arg)
+        auth_step({"@type": "registerUser", "first_name": p[0] if p else a.first,
+                   "last_name": p[1] if len(p) > 1 else a.last})
+    elif sub == "qr":
+        if auth_step({"@type": "requestQrCodeAuthentication", "other_user_ids": [int(x) for x in arg.split()]}):
+            link = (a.auth_obj or {}).get("link")
+            if link:
+                publish("link", link)
+    else:
+        out("usage: auth state | phone NUM | code [CODE] | resend | email ADDR | emailcode CODE | resetemail | "
+            "password PW | recover | recovercheck CODE | recoverwith CODE [NEW [HINT]] | "
+            "register FIRST [LAST] | qr [OTHER_USER_ID...]   (log in by hand: --manual, or `account NAME PHONE --manual`)")
+
+
+def cmd_qrconfirm(rest):
+    if not rest.strip():
+        return out("usage: qrconfirm LINK   (the link of `auth qr` on another device; this account confirms it)")
+    r = request({"@type": "confirmQrCodeAuthentication", "link": rest.strip()})
+    if check(r):
+        out("qr login confirmed: session %s %s" % (r.get("id"), r.get("device_model", "")))
+
+
+def cmd_mailcode(rest):
+    p = rest.split()
+    if len(p) != 1 or not os.environ.get("TDCLI_OPERATOR_LOG"):
+        return out("usage: mailcode ADDRESS   (needs TDCLI_OPERATOR_LOG, the node's operator log; `> NAME` captures it)")
+    code = operator_mail_code(p[0])
+    if code is None:
+        FAILS["error"] += 1
+        return out("no mailed code for %s" % p[0])
+    out("mail code for %s: %s" % (p[0], code))
+    publish("code", code)
+
+
+def cmd_ttl(rest):
+    if rest.strip():
+        if not check(request({"@type": "setAccountTtl", "ttl": {"@type": "accountTtl", "days": int(rest)}})):
+            return
+    r = request({"@type": "getAccountTtl"})
+    if check(r):
+        out("account ttl: %s day(s)" % r.get("days"))
+
+
+def cmd_deleteaccount(rest):
+    p = shlex.split(rest)
+    pw = ""
+    if "--password" in p:
+        i = p.index("--password")
+        pw, p = p[i + 1], p[:i] + p[i + 2:]
+    check(request({"@type": "deleteAccount", "reason": " ".join(p), "password": pw}), "account deleted")
+
+
+def cmd_changephone(rest):
+    p = shlex.split(rest)
+    a = cur()
+    code = a.code
+    if "--code" in p:
+        i = p.index("--code")
+        code, p = p[i + 1], p[:i] + p[i + 2:]
+
+    def sent(r):
+        if check(r):
+            out("code sent to %s by %s, timeout %s s" % (r.get("phone_number"), code_type_text(r.get("type")),
+                                                        r.get("timeout")))
+            return True
+
+    def finish(newphone):
+        if check(request({"@type": "checkPhoneNumberCode", "code": code}), "phone number changed"):
+            a.state["me"] = request({"@type": "getMe"})
+            out("phone number now %s" % a.state["me"].get("phone_number"))
+
+    if p[:1] == ["check"] and len(p) == 2:
+        code = p[1]
+        finish(None)
+    elif p[:1] == ["resend"]:
+        sent(request({"@type": "resendPhoneNumberCode", "reason": {"@type": "resendCodeReasonUserRequest"}}))
+    elif p[:1] == ["send"] and len(p) == 2:
+        sent(request({"@type": "sendPhoneNumberCode", "phone_number": p[1], "type": {"@type": "phoneNumberCodeTypeChange"},
+                      "settings": {"@type": "phoneNumberAuthenticationSettings"}}))
+    elif len(p) == 1:
+        if sent(request({"@type": "sendPhoneNumberCode", "phone_number": p[0],
+                         "type": {"@type": "phoneNumberCodeTypeChange"},
+                         "settings": {"@type": "phoneNumberAuthenticationSettings"}})):
+            finish(p[0])
+    else:
+        out("usage: changephone NEWPHONE [--code C] | send NEWPHONE | check CODE | resend")
+
+
+def cmd_birthdate(rest):
+    t = rest.strip()
+    if not t:
+        r = request({"@type": "getUserFullInfo", "user_id": state["me"]["id"]})
+        if check(r):
+            b = r.get("birthdate")
+            out("birthdate: %s" % ("%s%02d-%02d" % ("%04d-" % b["year"] if b.get("year") else "", b["month"], b["day"])
+                                    if b else "none"))
+        return
+    if t == "-":
+        req = {"@type": "setBirthdate"}
+    else:
+        m = re.fullmatch(r"(?:(\d{4})-)?(\d{1,2})-(\d{1,2})", t)
+        if not m or not 1 <= int(m.group(2)) <= 12 or not 1 <= int(m.group(3)) <= 31:
+            return out("usage: birthdate [YYYY-MM-DD | MM-DD | -]   (no argument shows it; - removes it)")
+        req = {"@type": "setBirthdate", "birthdate": {"@type": "birthdate", "day": int(m.group(3)),
+                                                      "month": int(m.group(2)), "year": int(m.group(1) or 0)}}
+    check(request(req), "birthdate cleared" if t == "-" else "birthdate set")
+
+
+def emoji_status_text(es):
+    if not es:
+        return "none"
+    ty = es.get("type") or {}
+    return "%s%s" % (ty.get("custom_emoji_id") or ty.get("@type"),
+                     (" until %s" % date_text(es["expiration_date"])) if es.get("expiration_date") else "")
+
+
+def cmd_emojistatus(rest):
+    p = rest.split()
+    if not p:
+        me = request({"@type": "getMe"})
+        if check(me):
+            out("emoji status: %s" % emoji_status_text(me.get("emoji_status")))
+    elif p[0] in ("default", "recent"):
+        r = request({"@type": {"default": "getDefaultEmojiStatuses", "recent": "getRecentEmojiStatuses"}[p[0]]})
+        if check(r):
+            ids = r.get("custom_emoji_ids") or [emoji_status_text(x) for x in r.get("emoji_statuses", [])]
+            out("%s emoji statuses (%d): %s" % (p[0], len(ids), " ".join(str(i) for i in ids[:20])))
+    else:
+        out("usage: emojistatus | default | recent")
+
+
+def cmd_proxy(rest):
+    """Proxies are kept by TDLib itself (no request reaches the server): list, add, remove, enable, disable."""
+    p = shlex.split(rest)
+    if p[:1] == ["list"] or not p:
+        r = request({"@type": "getProxies"})
+        if check(r):
+            for x in r.get("proxies", []):
+                out("proxy %s  %s:%s  %s%s" % (x["id"], x["proxy"]["server"], x["proxy"]["port"],
+                                              x["proxy"]["type"]["@type"][len("proxyType"):],
+                                              "  enabled" if x.get("is_enabled") else ""))
+            out("%d proxy(ies)" % len(r.get("proxies", [])))
+    elif p[0] == "add" and len(p) >= 4:
+        kind = p[3].lower()
+        enable = "--enable" in p
+        q = [x for x in p[4:] if x != "--enable"]
+        typ = {"socks5": {"@type": "proxyTypeSocks5", "username": q[0] if q else "", "password": q[1] if len(q) > 1 else ""},
+               "http": {"@type": "proxyTypeHttp", "username": q[0] if q else "", "password": q[1] if len(q) > 1 else "",
+                        "http_only": False},
+               "mtproto": {"@type": "proxyTypeMtproto", "secret": q[0] if q else ""}}.get(kind)
+        if typ is None:
+            return out("usage: proxy add SERVER PORT socks5|http|mtproto [USER PASS | SECRET] [--enable]")
+        r = request({"@type": "addProxy", "proxy": {"@type": "proxy", "server": p[1], "port": int(p[2]), "type": typ},
+                     "enable": enable, "comment": ""})
+        if check(r):
+            out("proxy %s added" % r.get("id"))
+            publish("proxy", r.get("id"))
+    elif p[0] == "remove" and len(p) == 2:
+        check(request({"@type": "removeProxy", "proxy_id": int(p[1])}), "proxy removed")
+    elif p[0] == "enable" and len(p) == 2:
+        check(request({"@type": "enableProxy", "proxy_id": int(p[1])}), "proxy enabled")
+    elif p[0] == "disable":
+        check(request({"@type": "disableProxy"}), "proxy disabled")
+    else:
+        out("usage: proxy list | add SERVER PORT socks5|http|mtproto [USER PASS | SECRET] [--enable] | remove ID | "
+            "enable ID | disable")
+
+
+def sticker_text(x):
+    return "sticker %s %s  set=%s" % (x.get("id"), x.get("emoji", ""), x.get("set_id"))
+
+
+def set_lines(r):
+    for x in r.get("sets", []):
+        out("set %s  %s  (%s)  %s sticker(s)" % (x.get("id"), x.get("title"), x.get("name"), x.get("size")))
+    out("%d sticker set(s)" % len(r.get("sets", [])))
+
+
+def cmd_stickers(rest):
+    w = rest.strip() or "installed"
+    reg = {"@type": "stickerTypeRegular"}
+    if w in ("installed", "masks", "emoji"):
+        r = request({"@type": "getInstalledStickerSets", "sticker_type": {
+            "installed": reg, "masks": {"@type": "stickerTypeMask"}, "emoji": {"@type": "stickerTypeCustomEmoji"}}[w]})
+        if check(r):
+            set_lines(r)
+    elif w == "trending":
+        r = request({"@type": "getTrendingStickerSets", "sticker_type": reg, "offset": 0, "limit": 20})
+        if check(r):
+            set_lines(r)
+    elif w == "archived":
+        r = request({"@type": "getArchivedStickerSets", "sticker_type": reg, "offset_sticker_set_id": 0, "limit": 20})
+        if check(r):
+            set_lines(r)
+    elif w in ("recent", "favorite"):
+        r = request({"@type": "getRecentStickers", "is_attached": False} if w == "recent"
+                    else {"@type": "getFavoriteStickers"})
+        if check(r):
+            for x in r.get("stickers", []):
+                out(sticker_text(x))
+            out("%d %s sticker(s)" % (len(r.get("stickers", [])), w))
+    else:
+        out("usage: stickers [installed|masks|emoji|trending|archived|recent|favorite]")
+
+
+def cmd_recent(rest):
+    w = rest.strip() or "stickers"
+    if w == "stickers":
+        return cmd_stickers("recent")
+    if w == "chats":
+        r = request({"@type": "getRecentlyOpenedChats", "limit": 20})
+        if check(r):
+            for cid in r.get("chat_ids", []):
+                out("chat %s" % cid)
+            out("%d recent chat(s)" % len(r.get("chat_ids", [])))
+        return
+    out("usage: recent [stickers|chats]")
+
+
+def cmd_savedgifs(rest):
+    r = request({"@type": "getSavedAnimations"})
+    if check(r):
+        for x in r.get("animations", []):
+            out("gif %s  %sx%s  %ss  %s" % (x["animation"]["id"], x.get("width"), x.get("height"), x.get("duration"),
+                                          x.get("file_name", "")))
+        out("%d saved gif(s)" % len(r.get("animations", [])))
 
 
 # --- probe --------------------------------------------------------------------------------------------------------
@@ -1512,6 +2096,15 @@ def login_wait(a):
     return True
 
 
+def wait_manual_state(a, phone_sent):
+    """Wait (up to 20 s) until a manual login reaches its first state that needs a command."""
+    skip = ("authorizationStateWaitTdlibParameters", None) + (("authorizationStateWaitPhoneNumber",) if phone_sent else ())
+    end = time.time() + 20
+    with a.cond:
+        while a.state["auth"] in skip and time.time() < end:
+            a.cond.wait(0.2)
+
+
 def cmd_account(rest):
     p = shlex.split(rest)
     usage = "usage: account NAME PHONE [--first F] [--last L] [--code C] [--password P] | account NAME --bot-token TOKEN"
@@ -1534,8 +2127,10 @@ def cmd_account(rest):
             del accounts[p[0]]
         return
     name, phone, opts = p[0], p[1], {"--first": name_default(p[0]), "--last": "User", "--code": args.code,
-                                      "--password": ""}
+                                      "--password": "", "--email": None}
     rest_args = p[2:]
+    manual = phone == "-" or "--manual" in rest_args     # PHONE `-` is a login by QR code or by hand
+    rest_args = [x for x in rest_args if x != "--manual"]
     while rest_args:
         if rest_args[0] not in opts or len(rest_args) < 2:
             return out(usage)
@@ -1545,8 +2140,12 @@ def cmd_account(rest):
         return out("account %s exists" % name)
     a = Account(name, os.path.join(args.dir, "account-" + name), phone, opts["--first"], opts["--last"],
                 opts["--password"], opts["--code"])
+    a.manual, a.email = manual, opts["--email"]
     accounts[name] = a
     a.start()
+    if manual:
+        wait_manual_state(a, phone != "-")
+        return out("account %s: manual login, state %s (drive it with `as %s auth ...`)" % (name, a.state["auth"], name))
     if login_wait(a):
         me = a.state["me"]
         out("account %s: logged in as %s (id %s, %s)" % (name, me.get("first_name"), me.get("id"),
@@ -3377,8 +3976,10 @@ HELP = {
     "vars": ("vars", "list the variables"),
     "capture": ("capture NAME [message|chat|user|file|query|inline] | capture NAME re REGEX", "keep the most recent id of that kind (default message) "
                 "of this account; `COMMAND ... > NAME` keeps the id the command produced"),
-    "account": ("account NAME PHONE [--first F] [--last L] [--code C] [--password P] | account NAME --bot-token TOKEN",
-                "log in another account in this process (directory DIR/account-NAME)"),
+    "account": ("account NAME PHONE [--first F] [--last L] [--code C] [--password P] [--email ADDR] [--manual] | "
+                "account NAME --bot-token TOKEN",
+                "log in another account in this process (directory DIR/account-NAME); --manual, or PHONE `-`, stops at "
+                "every login step for `as NAME auth ...`"),
     "accounts": ("accounts", "list the accounts"),
     "as": ("as NAME COMMAND...", "run one command as another account (`as B wait hello`, `as B expect ...`)"),
     "help": ("help [COMMAND|all]", "this help; `help all` prints the full header"),
@@ -4435,7 +5036,10 @@ COMMANDS = {
     "sessions": cmd_sessions, "terminate": cmd_terminate, "logout": cmd_logout, "call": cmd_call,
     "probe": cmd_probe, "supergroup": cmd_supergroup, "album": cmd_album, "poll": cmd_poll,
     "chatphoto": cmd_chatphoto, "photos": cmd_photos, "delphoto": cmd_delphoto, "privacy": cmd_privacy,
-    "topchats": cmd_topchats,
+    "topchats": cmd_topchats, "auth": cmd_auth, "qrconfirm": cmd_qrconfirm, "mailcode": cmd_mailcode, "ttl": cmd_ttl,
+    "deleteaccount": cmd_deleteaccount, "changephone": cmd_changephone, "birthdate": cmd_birthdate,
+    "emojistatus": cmd_emojistatus, "proxy": cmd_proxy, "stickers": cmd_stickers, "recent": cmd_recent,
+    "savedgifs": cmd_savedgifs,
     "sendvideo": lambda r: cmd_sendfile(r, "video"), "sendaudio": lambda r: cmd_sendfile(r, "audio"),
     "sendanimation": lambda r: cmd_sendfile(r, "animation"), "sendvideonote": lambda r: cmd_sendfile(r, "videonote"),
     "sendsticker": lambda r: cmd_sendfile(r, "sticker"), "sendlocation": cmd_sendlocation, "editlive": cmd_editlive,
@@ -4467,6 +5071,40 @@ COMMANDS.update({
     "deletechat": cmd_deletechat,
 })
 HELP.update(PHASE4_HELP)
+HELP.update({
+    "privacy": ("privacy show | privacy SETTING [all|contacts|nobody] [allow ID...] [deny ID...]",
+                "show or set a privacy setting; SETTING is status photo phone invites (alias groups) forwards findbyphone "
+                "calls p2p voicemessages bio (alias about) birthdate; ID is a user id, or a negative chat id for its "
+                "members; `privacy show` prints every setting"),
+    "password": ("password set NEW [HINT] [--email ADDR] | change OLD NEW | remove OLD | show | email set PW ADDR|code CODE|"
+                 "resend|cancel|get PW | recover | recovercheck CODE | reset | cancelreset",
+                 "two-step verification: password, recovery e-mail (set and confirm), recovery by e-mailed code, and the "
+                 "7-day reset (resetPassword) with its cancel"),
+    "sessions": ("sessions | sessions ttl [DAYS] | sessions canaccept SESSION_ID on|off",
+                 "list active sessions; read or set the days after which an inactive session ends; allow a session to "
+                 "accept calls"),
+    "terminate": ("terminate SESSION_ID | terminate all", "end a session, or every session but this one"),
+    "topchats": ("topchats [users|bots|groups|channels|inline|calls|forwards]", "list the top chats of a category"),
+    "auth": ("auth state|phone NUM|code [CODE]|resend|email ADDR|emailcode CODE|resetemail|password PW|recover|"
+             "recovercheck CODE|recoverwith CODE [NEW [HINT]]|register FIRST [LAST]|qr [USER_ID...]",
+             "drive a login by hand (--manual, or `account NAME PHONE --manual`; PHONE `-` is for `auth qr`). `auth qr "
+             "> LINK` captures the QR link; each step waits for the next `auth: ...` state"),
+    "qrconfirm": ("qrconfirm LINK", "confirm the QR login link of another device (confirmQrCodeAuthentication)"),
+    "mailcode": ("mailcode ADDRESS", "read the newest code the node mailed to ADDRESS from $TDCLI_OPERATOR_LOG "
+                 "(`> NAME` captures it)"),
+    "ttl": ("ttl [DAYS]", "read or set the account self-destruct period"),
+    "deleteaccount": ("deleteaccount [--password PW] [REASON]", "delete this account"),
+    "changephone": ("changephone NEWPHONE [--code C] | send NEWPHONE | check CODE | resend",
+                    "change the phone number: sends the code and checks it (default code: --code of the login)"),
+    "birthdate": ("birthdate [YYYY-MM-DD | MM-DD | -]", "show, set or remove your birthdate"),
+    "emojistatus": ("emojistatus | default | recent", "show the emoji status, or list the default or recent ones "
+                    "(TDLib lets only Premium accounts set one: not built)"),
+    "proxy": ("proxy list | add SERVER PORT socks5|http|mtproto [USER PASS | SECRET] [--enable] | remove ID | enable ID | "
+              "disable", "proxies are kept by TDLib itself; nothing reaches the server"),
+    "stickers": ("stickers [installed|masks|emoji|trending|archived|recent|favorite]", "list sticker sets or stickers"),
+    "recent": ("recent [stickers|chats]", "recently used stickers, or recently opened chats"),
+    "savedgifs": ("savedgifs", "list the saved GIFs"),
+})
 # commands handled inline in run_line (they change module state)
 INLINE = ("echo", "sleep", "raw", "watch", "online", "as", "quit", "exit")
 TRANSPARENT = ("expect", "set", "capture", "flush", "vars")     # do not start a new `expect` window
@@ -4655,18 +5293,25 @@ def main():
     threading.Thread(target=receiver, daemon=True).start()
     threading.Thread(target=printer, daemon=True).start()
     MAIN.bot_token = args.bot_token
+    interactive = sys.stdin.isatty() and not args.script and not args.replay
+    MAIN.manual, MAIN.email = args.manual or args.phone == "-", args.email
+    MAIN.prompt_ok = interactive and not MAIN.bot_token and not MAIN.manual
+    MAIN.code_given, MAIN.password_given = CODE_GIVEN, PASSWORD_GIVEN
     MAIN.start()
     tl.acct = MAIN
-    if not MAIN.auth_ready.wait(60):
-        out("login did not finish within 60 s (state: %s)" % MAIN.state["auth"])
+    if MAIN.manual:
+        wait_manual_state(MAIN, bool(args.phone) and args.phone != "-")
+        out("manual login, state %s (drive it with `auth ...`)" % MAIN.state["auth"])
+    elif not MAIN.auth_ready.wait(600 if MAIN.prompt_ok else 60):
+        out("login did not finish within %d s (state: %s)" % (600 if MAIN.prompt_ok else 60, MAIN.state["auth"]))
         return 1
-    MAIN.state["me"] = request({"@type": "getMe"})
-    if online_on and not MAIN.bot_token:
-        go_online(True)
-    out("logged in as %s (id %s, %s)" % (MAIN.state["me"].get("first_name"), MAIN.state["me"].get("id"),
-                                         MAIN.state["me"].get("phone_number")))
-    MAIN.publish("user", MAIN.state["me"].get("id"), False)
-    interactive = sys.stdin.isatty() and not args.script and not args.replay
+    else:
+        MAIN.state["me"] = request({"@type": "getMe"})
+        if online_on and not MAIN.bot_token:
+            go_online(True)
+        out("logged in as %s (id %s, %s)" % (MAIN.state["me"].get("first_name"), MAIN.state["me"].get("id"),
+                                             MAIN.state["me"].get("phone_number")))
+        MAIN.publish("user", MAIN.state["me"].get("id"), False)
     save_history = setup_readline() if interactive else None
     try:
         if args.replay:
