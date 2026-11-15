@@ -1,0 +1,10 @@
+# phone: +6570006171
+# TF-1 (TC-1): B's reply marks A's messages read, so A gets updateChatReadOutbox without B viewing the chat.
+me > AID
+account B +6570006172 --first Bob
+as B me > BID
+send +6570006172 hello bob > M1
+as B wait hello bob 10
+flush
+as B send $AID reply from bob
+waitfor updateChatReadOutbox 10

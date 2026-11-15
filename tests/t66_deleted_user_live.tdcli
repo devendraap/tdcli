@@ -1,0 +1,17 @@
+# phone: +6570006161
+# TF-2 (TC-5): a live client that holds a dialog with B and has cached B is told with updateUser when B deletes the account,
+# and shows him as deleted (a contact who never had a dialog with him learns on the next read, DL-10 c).
+me > AID
+account B +6570006162 --first Bob
+as B me > BID
+open +6570006162
+send $BID hello bob
+as B wait hello bob 10
+call getUser {"user_id": $BID}
+expect userTypeRegular
+flush
+as B deleteaccount --password none leaving
+as B expect account deleted
+waitfor updateUser 15
+call getUser {"user_id": $BID}
+expect userTypeDeleted
