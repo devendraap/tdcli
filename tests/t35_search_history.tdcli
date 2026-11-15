@@ -67,9 +67,10 @@ search $BID --filter videonote
 expect re <VideoNote>
 search $BID --filter animation
 expect re match\(es\)
-# Horn finds no message for the url filter (a text with a link, no web page preview): not asserted
+# TC-4: Horn adds the url entity of a text with a link (TDLib reads the filter from the entity), so the filter and the count find it
 search $BID --filter url
-expect re match\(es\)
+expect 1 match(es)
+expect https://example.com/page
 search $BID --filter photovideo
 expect re match\(es\)
 search $BID --filter bogus
@@ -79,7 +80,7 @@ expect count: 1
 count $BID voice
 expect count: 1
 count $BID url
-expect re count: \d
+expect count: 1
 calendar $BID photo
 expect re 1 message\(s\) in 1 day\(s\)
 echo --- pinned filter and the pinned command
@@ -109,9 +110,9 @@ expect 1 match(es)
 expect from alice
 send $G hello @bobsearch315 mention me
 as B wait mention me 10
-# the all-mentions filter finds nothing in Horn while the unread-mention filter finds the message: not asserted
+# TC-4: the all-mentions filter finds the message too (the owner's copy is flagged, the index carries the bit)
 as B search $BG --filter mention
-as B expect re match\(es\)
+as B expect 1 match(es)
 as B search $BG --filter unreadmention
 as B expect 1 match(es)
 echo --- global search
