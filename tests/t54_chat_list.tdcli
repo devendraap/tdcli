@@ -84,8 +84,8 @@ saved pin $ST off
 expect topic unpinned
 saved del $ST
 expect topic history deleted
-saved topics
-expect last: -
+# TDLib keeps the emptied topic in the list of this session (no update removes a topic); the server removes it, which a second
+# session of the account shows below (TC-7)
 # notification settings
 notify private mute=3600 preview=off
 expect private: mute=3600s
@@ -108,5 +108,22 @@ expect group: mute=0s
 expect pinned=off
 notify channel preview=off
 expect channel:
+notify chat $CCH mute=600
+expect chat $CCH: mute=600s
+# TDLib sends the writes above and the reset on separate queues; let the writes land first
+sleep 2
 notify reset
 expect reset
+sleep 2
+# a second session reads the server: scope back to defaults (TC-6), per-chat mute gone, the deleted topic gone (TC-7)
+account A2 +6570005141
+as A2 notify private
+as A2 expect private: mute=0s
+as A2 expect preview=on
+as A2 notify channel
+as A2 expect preview=on
+as A2 chats
+as A2 notify chat $CCH
+as A2 expect chat $CCH: mute=default
+as A2 saved topics
+as A2 expect 2 topic(s)
