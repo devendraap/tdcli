@@ -4345,7 +4345,8 @@ def cmd_markread(rest):
     if len(p) != 1:
         return out("usage: markread CHAT|all   (reads the chat and clears its unread mark; all reads the main list)")
     if p[0] == "all":
-        return check(request({"@type": "readChatList", "chat_list": {"@type": "chatListMain"}}), "all chats read")
+        check(request({"@type": "readChatList", "chat_list": {"@type": "chatListMain"}}), "all chats read")
+        return
     chat = resolve_chat(p[0])
     if chat is None:
         return
@@ -4490,7 +4491,8 @@ def cmd_saved(rest):
     if sub == "topics":
         r = request({"@type": "loadSavedMessagesTopics", "limit": 100})
         if is_error(r) and r.get("code") != 404:
-            return check(r)
+            check(r)
+            return
         ts = sorted(cur().saved.values(), key=lambda t: -int(t.get("order", 0) or 0))
         for t in ts:
             out(saved_topic_line(t))
@@ -4584,7 +4586,8 @@ def cmd_notify(rest):
     if not p:
         return out(usage)
     if p[0] == "reset":
-        return check(request({"@type": "resetAllNotificationSettings"}), "all notification settings reset")
+        check(request({"@type": "resetAllNotificationSettings"}), "all notification settings reset")
+        return
     if p[0] in SCOPES:
         scope = {"@type": SCOPES[p[0]]}
         cur_s = request({"@type": "getScopeNotificationSettings", "scope": scope})
@@ -4698,10 +4701,12 @@ def cmd_joinrequests(rest):
     if len(p) >= 3 and p[1] in ("approve", "decline"):
         ok = p[1] == "approve"
         if p[2] == "all":
-            return check(request({"@type": "processChatJoinRequests", "chat_id": chat,
-                                  "invite_link": p[3] if len(p) > 3 else "", "approve": ok}), p[1] + "d all")
-        return check(request({"@type": "processChatJoinRequest", "chat_id": chat, "user_id": int(p[2]), "approve": ok}),
-                     p[1] + "d")
+            check(request({"@type": "processChatJoinRequests", "chat_id": chat,
+                           "invite_link": p[3] if len(p) > 3 else "", "approve": ok}), p[1] + "d all")
+            return
+        check(request({"@type": "processChatJoinRequest", "chat_id": chat, "user_id": int(p[2]), "approve": ok}),
+              p[1] + "d")
+        return
     if len(p) > 2:
         return out(usage)
     r = request({"@type": "getChatJoinRequests", "chat_id": chat, "invite_link": p[1] if len(p) > 1 else "",
@@ -4806,8 +4811,8 @@ def cmd_restrict(arg):
 def do_ban(chat, user, secs, msg):
     until = server_time() + int(secs) if secs and secs != "forever" else 0
     st = {"@type": "chatMemberStatusBanned", "banned_until_date": until}
-    return check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(user), "status": st}),
-                 msg + (" until " + date_text(until) if until and msg == "banned" else ""))
+    check(request({"@type": "setChatMemberStatus", "chat_id": chat, "member_id": sender_of(user), "status": st}),
+          msg + (" until " + date_text(until) if until and msg == "banned" else ""))
 
 
 def cmd_ban(rest):

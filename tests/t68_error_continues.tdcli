@@ -1,0 +1,25 @@
+# phone: +6570006801
+# exit: 1
+# A server error in a command must print the error and let the script go on (these commands used to `return check(...)`,
+# which stopped the script). A script that stops early still exits 0, so the last line is an expect that must fail:
+# exit 1 means the script ran to the end, exit 0 means it stopped early. Bob is an ordinary member of Ann's group, so every administration call below is refused.
+account B +6570006802 --first Bob
+as B me > BID
+me > AID
+open +6570006802
+group new Errs $BID > G
+as B ban $G $AID
+as B expect error
+as B echo after ban
+as B expect after ban
+as B unban $G $AID
+as B expect error
+as B joinrequests $G approve $AID
+as B expect error
+as B joinrequests $G approve all
+as B expect error
+as B echo after joinrequests
+as B expect after joinrequests
+echo script ran to the end
+expect script ran to the end
+expect this line is never printed
