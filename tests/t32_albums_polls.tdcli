@@ -16,8 +16,10 @@ album $BID tests/data/clip.mp4 tests/data/clip.mp4 --captions "one|two"
 expect album sent: ids
 as B wait <Video> 3s one 10
 as B wait <Video> 3s two 10
-# a photo with a video: tdcli sends it, Horn answers MEDIA_GROUPED_INVALID (volume 26 AM-6 allows the mix); not asserted
+# a photo with a video is an allowed mix (volume 26 AM-6; TC-3)
 album $BID tests/data/pic1.png tests/data/clip.mp4
+expect album sent: ids
+as B wait <Video> 3s album 2 10
 album $BID tests/data/pic1.png tests/data/pic2.png
 expect album sent: ids
 as B wait <Photo> album 1 10

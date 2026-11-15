@@ -53,6 +53,10 @@ as B wait <Location> 1.5,2.5 10
 sendlocation $BID 3.25 4.75 --live 3600 --heading 90 --proximity 100
 expect sent location: message id
 as B wait <Location> 3.25,4.75 live 10
+# TDLib defaults (heading 0, proximity 0) must be accepted (TC-2)
+sendlocation $BID 5.25 6.75 --live 3600
+expect sent location: message id
+as B wait <Location> 5.25,6.75 live 10
 sendvenue $BID 1.5 2.5 Cafe 1 Main Street
 expect sent venue: message id
 as B wait <Venue> Cafe, 1 Main Street 10
