@@ -32,6 +32,10 @@ send $BID hello bob
 as B wait hello bob 10
 send $SG offending words > M
 as B wait offending words 10
+# TDLib, not Horn (TC-12): with no message ids, option or text, TDLib reports spam from the action bar (messages.reportSpam)
+# and answers reportChatResultOk itself; the option tree (messages.report) needs message ids
+as B report $SG
+as B expect reported
 as B report $SG $M
 as B report $SG $M #0
 as B report $SG $M #0 #0
