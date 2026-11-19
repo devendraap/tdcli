@@ -1,6 +1,8 @@
 # phone: +6570006901
 # SFX2 (SF-1, SF-2): a post of a channel or supergroup is forwarded into a private chat and into a basic group (it was
 # CHANNEL_INVALID), and an album goes into a basic group (it was CHAT_ID_INVALID). Real Telegram allows both.
+# fwdorig1: the copy of a broadcast post shows the channel and the post as its origin (messageOriginChannel); a supergroup
+# member's message keeps the user (messageOriginUser).
 account B +6570006902 --first Bob
 as B me > BID
 me > AID
@@ -31,6 +33,8 @@ as B wait <Photo> channel photo 10
 as B capture BF message
 as B message $AID $BF
 as B expect forwarded
+as B message $AID $BF --json
+as B expect re "@type": "messageOriginChannel
 echo --- a supergroup text and a channel photo into the basic group
 forward $SG $G $S1
 expect re forwarded: \d+
@@ -38,12 +42,16 @@ as B wait supergroup text 10
 as B capture BS message
 as B message $G $BS
 as B expect forwarded
+as B message $G $BS --json
+as B expect re "@type": "messageOriginUser
 forward $CH $G $P2
 expect re forwarded: \d+
 as B wait <Photo> channel photo 10
 as B capture BP message
 as B message $G $BP
 as B expect forwarded
+as B message $G $BP --json
+as B expect re "@type": "messageOriginChannel
 echo --- a member (not the owner) forwards a channel post
 flush
 as B forward $CH $AID $P3
@@ -52,6 +60,8 @@ wait post three 10
 capture AF message
 message $BID $AF
 expect forwarded
+message $BID $AF --json
+expect re "@type": "messageOriginChannel
 echo --- an album into the basic group
 as B flush
 album $G tests/data/pic2.png tests/data/pic3.jpg --captions "album g1|album g2"
