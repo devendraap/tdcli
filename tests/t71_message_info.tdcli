@@ -1,0 +1,98 @@
+# phone: +6570007101
+# Row 207: replied, props, author, linkinfo, bydate, position, positions, purge, sendas, pollopt, checklist, reaction admin,
+# searchsent, instantview, drafts.
+account B +6570007102 --first Bob
+as B me > BID
+me > AID
+send +6570007102 hello bob
+as B wait hello bob 10
+as B capture BCH chat
+echo --- replied, props, author
+send $BID first > M1
+as B wait first 10
+as B capture BM1 message
+as B reply $BCH $BM1 second > BR
+wait second 10
+capture R1 message
+replied $BID $R1
+expect first
+props $BID $M1
+expect re can_be_edited=yes
+expect re can_be_deleted_for_all_users=yes
+author $BID $M1
+expect re author:|error
+echo --- link info
+supergroup new Info71 talk > SG
+channel username $SG info71pub
+send $SG linked message > LM
+link $SG $LM
+expect re link: (https://\S+)
+linkinfo https://t.me/info71pub/1
+expect re link: public=yes
+send $SG --html <b>bold</b> text
+linkinfo https://t.me/info71pub/9999
+expect re link:|error
+echo --- bydate, position, positions
+bydate $SG +10
+expect re id=\d+
+bydate $SG 1
+expect re error|id=
+sendphoto $SG tests/data/pic1.png photo one
+sendphoto $SG tests/data/pic2.png photo two
+capture PH message
+position $SG $PH photo
+expect re position of message \d+ among photo: \d+
+positions $SG photo
+expect re 2 position\(s\) of photo
+echo --- purge in a supergroup
+as B channel join @info71pub
+as B send @info71pub from bob 1
+as B send @info71pub from bob 2
+sleep 1
+purge $SG --from $BID
+expect re messages of \d+ deleted|error
+purge $SG
+expect usage: purge
+purge $SG --dates 1 2
+expect re error|between the dates
+echo --- send as
+sendas $SG
+expect re sender\(s\)
+echo --- poll options
+group new Polls $BID > PG
+as B wait * group created 10
+poll $PG Fruit? Apple Pear --revote
+expect sent: message id
+capture PM message
+pollopt list $PG $PM
+expect re poll: can_add_option=
+pollopt add $PG $PM Plum
+expect re option added|error
+pollopt del $PG $PM 99
+expect error
+echo --- checklist (Premium only in TDLib)
+checklist new $PG Todo Milk Bread
+expect re sent checklist|error|Premium
+checklist show $PG 1
+expect re not a checklist|checklist|error
+echo --- reaction admin
+send $PG react here > RM
+as B wait react here 10
+as B capture BPG chat
+as B capture BRM message
+as B react $BPG $BRM 👍
+sleep 1
+delreactions $SG $LM $BID
+expect re reactions of|error
+reportreaction $PG $RM $BID
+expect re reported|error
+readreactions $PG
+expect reactions read
+echo --- searchsent, instantview, searchposts
+sendfile $BID tests/data/note.txt report-final.txt
+searchsent report
+expect re match\(es\)
+instantview https://example.com/
+expect re instant view:|error
+searchposts hello
+expect re match\(es\)|error

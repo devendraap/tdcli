@@ -1,0 +1,102 @@
+# phone: +6570007201
+# Row 207: chatsearch, recentfound, topchats remove, similar, checkusername, mypublic, discussion, inactive, commongroups, protect,
+# translatable, chatreactions, group upgrade, defaultttl, notify exceptions and reactions, pinchat reorder, hidebar, drafts.
+account B +6570007202 --first Bob
+as B me > BID
+me > AID
+send +6570007202 hello bob
+as B wait hello bob 10
+echo --- search
+group new Search72 $BID > G
+chatsearch Search72
+expect re chat \d+  Search72
+chatsearch Search72 --server
+expect re match|chat|error
+chatsearch Search72 --type channel
+expect re chat\(s\) found
+recentfound add $G
+expect recently found chat added
+recentfound
+expect re Search72
+recentfound rm $G
+expect recently found chat removed
+recentfound clear
+expect cleared
+topchats remove users $BID
+expect re removed from top chats|error
+echo --- public chats, discussion, similar
+channel new News72 > CH
+channel username $CH news72pub
+supergroup new Disc72 talk > SG
+checkusername news72pub
+expect re username news72pub: (occupied|ok)
+checkusername free72name
+expect re username free72name: (ok|occupied|invalid)
+checkusername $$$
+expect re username|usage
+mypublic
+expect re public chat\(s\)
+discussion groups
+expect re suitable discussion group\(s\)
+discussion $CH $SG
+expect discussion group set
+discussion $CH off
+expect discussion group removed
+similar $CH
+expect re similar chat count: \d+
+inactive
+expect re inactive chat\(s\)
+commongroups $BID
+expect re group\(s\) in common
+echo --- chat flags
+protect $G on
+expect protected content on
+protect $G off
+expect protected content off
+translatable $SG on
+expect translation on
+chatreactions $SG 👍 ❤ --max 2
+expect available reactions set
+chatreactions $SG all
+expect available reactions set
+chatreactions $SG none
+expect available reactions set
+echo --- upgrade a basic group
+group upgrade $G
+expect re upgraded: supergroup chat -100\d+
+echo --- default auto-delete, notify, pins, bar
+defaultttl 604800
+expect default auto-delete: 604800 s
+defaultttl off
+expect default auto-delete: 0 s
+notify exceptions private
+expect re chat\(s\) with their own settings
+notify chat $BID mute=300
+notify exceptions private
+expect re 1 chat|chat\(s\)
+notify reactions messages=all stories=none polls=contacts preview=off
+expect re reaction notifications: messages=all stories=none polls=contacts
+notify reactions
+expect re reaction notifications
+pinchat reorder main $SG $CH
+expect pinned chats reordered
+hidebar $BID
+expect re action bar removed|error
+echo --- drafts and chat actions
+draft $BID --md *bold* draft
+expect draft set
+draft $BID --reply 1 reply draft
+expect draft set
+draft $BID
+expect draft cleared
+draft $BID kept draft
+drafts clear
+expect all drafts cleared
+drafts
+expect usage: drafts clear
+typing $BID recordvideo
+expect recordvideo sent
+typing $BID emoji --emoji 👍
+expect emoji sent
+typing $BID cancel
+expect cancel sent

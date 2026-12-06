@@ -55,6 +55,18 @@ Phase 5       auth ... (login by hand: --manual or `account NAME PHONE|- --manua
               proxy list|add|remove|enable|disable | stickers [KIND] | recent [stickers|chats] | savedgifs | topchats [CATEGORY]
               (at a terminal, without --code or --password, the login asks for them; --email ADDR answers a login e-mail
               request, reading the mailed code from $TDCLI_OPERATOR_LOG)
+Row 207       replied props author linkinfo bydate position positions purge sendas pollopt checklist readreactions delreactions
+              reportreaction searchsent instantview searchposts chatsearch recentfound similar checkusername mypublic discussion
+              inactive commongroups protect translatable chatreactions defaultttl hidebar closefriends findphone archivesettings
+              lang appconfig timezones phoneinfo option registerdevice autosave autodownload usernames maintab music color fileinfo
+              canceldownload deletefile storage netstats downloads uploadfile drafts botinfo botcommands botrights ownedbots
+              botcanwrite; send/reply/send* take --topic ID (forum topic); typing CHAT ACTION; draft --reply --topic --md;
+              download --offset --limit --async; new subcommands: topic info|history|link|pin|unpin|reorder|notify|hidegeneral|
+              readmentions|readreactions|unpinall, channel sign|jointosend|joinrequest|history|antispam|gigagroup|reportspam|
+              notspam|usernames|linkcounts|linkmembers|deleterevoked|newprimary|viewastopics|canowner|ownerafter, contact
+              addid|note|imported|reset|link|importlink|photo|suggestbirthday|share, saved tags|taglabel|search|bydate|reorder,
+              folder suggested|tags|count, notify exceptions|reactions, pinchat reorder, group upgrade, privacy readdate|newchats,
+              sessions confirm, savedgifs add|rm, topchats remove (see GAPS.md; `help COMMAND`)
 Presence      online on|off   (default on while tdcli is open; TDLib refreshes it at the server-set online_update_period_ms)
 Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P] | accounts | as NAME COMMAND...
               (several accounts in one process, each with its own directory under DIR/account-NAME; `as B send ...`)
@@ -145,6 +157,8 @@ tl = threading.local()            # the account a thread acts as (`as NAME`); th
 MAIN = None
 interactive = False
 
+CACHED_UPDATES = ("updateReactionNotificationSettings",)
+
 WATCH_TYPES = {"updateMessageContent", "updateDeleteMessages", "updateChatReadInbox", "updateChatReadOutbox",
                "updateChatAction", "updateMessageSendSucceeded", "updateMessageSendFailed",
                "updateMessageEdited", "updateMessageInteractionInfo", "updateChatLastMessage",
@@ -179,6 +193,7 @@ class Account:
         self.published = []         # (kind, value) made by the running command (for `> NAME`)
         self.folders = []           # chatFolderInfo of the last updateChatFolders
         self.saved = {}             # Saved Messages topic id -> savedMessagesTopic (updateSavedMessagesTopic)
+        self.cache = {}             # update type -> the last such update, for the few settings TDLib has no `get` for
         self.manual = False         # login steps are driven by `auth` commands
         self.email = None           # login e-mail address for an automatic login
         self.prompt_ok = False      # the login asks at the terminal for what --code and --password did not give
@@ -372,6 +387,8 @@ class Account:
                 self.folders = ev.get("chat_folders", [])
             elif t == "updateSavedMessagesTopic":
                 self.saved[ev["topic"]["id"]] = ev["topic"]
+            elif t in CACHED_UPDATES:
+                self.cache[t] = ev
             self.cond.notify_all()
         printq.put((self, ev))
 
@@ -534,6 +551,17 @@ def text_of(content):
         return "<Contact> %s %s %s" % (c.get("first_name"), c.get("last_name"), c.get("phone_number"))
     if t == "messageDice":
         return "<Dice> %s %s" % (content.get("emoji"), content.get("value"))
+    if t == "messageChecklist":
+        return "<Checklist> %s (%d task(s))" % (fmt_ft(content["list"]["title"]), len(content["list"].get("tasks", [])))
+    if t == "messageChecklistTasksDone":
+        return "* checklist tasks done: %s, not done: %s" % (content.get("marked_as_done_task_ids"),
+                                                            content.get("marked_as_not_done_task_ids"))
+    if t == "messageChecklistTasksAdded":
+        return "* checklist tasks added: %d" % len(content.get("tasks", []))
+    if t == "messagePollOptionAdded":
+        return "* poll option added: %s" % fmt_ft(content.get("text"))
+    if t == "messagePollOptionDeleted":
+        return "* poll option deleted: %s" % fmt_ft(content.get("text"))
     # service messages
     if t == "messageChatAddMembers":
         return "* added: %s" % _names(content.get("member_user_ids", []))
@@ -1098,6 +1126,8 @@ def cmd_chan(rest):
     """channel subcommands beyond `new` (see cmd_channel)."""
     sub = rest.split(None, 1)[0] if rest.strip() else ""
     arg = rest.strip()[len(sub):].strip()
+    if sub in CHAN_EXTRA:
+        return CHAN_EXTRA[sub](arg)
     if sub == "join":
         chat, p = chat_args(arg, 1, "channel join CHAT | channel join LINK")
         if chat is not None:
@@ -2247,6 +2277,8 @@ def send_options(o):
     opts = {"@type": "messageSendOptions", "disable_notification": bool(o.get("--silent")),
             "from_background": False, "protect_content": bool(o.get("--protect")),
             "update_order_of_installed_sticker_sets": False}
+    if o.get("--topic"):
+        opts["_topic"] = int(o["--topic"])     # moved to topic_id of the request by send_content
     return opts
 
 
@@ -2387,7 +2419,7 @@ def parse_size(s):
 
 MEDIA_SPEC = {"--ttl": 1, "--silent": 0, "--protect": 0, "--spoiler": 0, "--above": 0, "--md": 0, "--html": 0,
               "--entity": 1, "--duration": 1, "--size": 1, "--title": 1, "--performer": 1, "--emoji": 1,
-              "--reply": 1}
+              "--reply": 1, "--topic": 1}
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi")
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 AUDIO_EXT = (".mp3", ".m4a", ".ogg", ".oga", ".wav", ".flac", ".aac", ".opus")
@@ -2478,6 +2510,10 @@ def send_content(chat, content, reply=None, label="sent", options=None, markup=N
     if reply:
         req["reply_to"] = reply_to(reply)
     if options:
+        options = dict(options)
+        topic = options.pop("_topic", None)
+        if topic:
+            req["topic_id"] = {"@type": "messageTopicForum", "forum_topic_id": topic}
         req["options"] = options
     r = request(req)
     if check(r):
@@ -2485,7 +2521,8 @@ def send_content(chat, content, reply=None, label="sent", options=None, markup=N
     return r
 
 
-SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1, "--kb": 1}
+SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1, "--kb": 1,
+             "--topic": 1}
 
 
 def text_message(chat, text, o, reply=None, label="sent"):
@@ -5026,6 +5063,1615 @@ PHASE4_HELP = {
 }
 
 
+# --- row 207: commands for the gaps listed in GAPS.md --------------------------------------------------------------------
+
+SUBS = {}      # command -> subcommand names for tab completion (the second word)
+
+
+def extend(name, table):
+    """`name SUB ...`: when SUB is a key of `table`, table[SUB](text after SUB) runs; anything else goes to the old command."""
+    old = COMMANDS[name]
+    SUBS.setdefault(name, set()).update(table)
+
+    def run(rest):
+        sub, _, arg = rest.strip().partition(" ")
+        if sub in table:
+            return table[sub](arg.strip())
+        return old(rest)
+    COMMANDS[name] = run
+
+
+def onoff(s):
+    if s not in ("on", "off"):
+        raise ValueError("on or off expected, got %r" % s)
+    return s == "on"
+
+
+def sender_ref(ref):
+    """messageSender of a user (id, +phone, @name) or of a chat (a negative id)."""
+    if ref.lstrip("-").isdigit():
+        n = int(ref)
+    else:
+        n = resolve_chat(ref)
+        if n is None:
+            return None
+    return sender_of(n) if n > 0 else {"@type": "messageSenderChat", "chat_id": n}
+
+
+def user_ref(ref):
+    c = resolve_chat(ref)
+    if c is None:
+        return None
+    if c < 0:
+        out("not a user: " + ref)
+        return None
+    return c
+
+
+def print_chats(r, label="chat(s)"):
+    ids = r.get("chat_ids", [])
+    for i, cid in enumerate(ids):
+        out("chat %s  %s" % (cid, chat_of(cid).get("title")))
+        publish("chat", cid, i == 0)
+    out("%d %s" % (len(ids), label))
+
+
+def print_users(r, label="user(s)"):
+    ids = r.get("user_ids", [])
+    for i, uid in enumerate(ids):
+        out("%s  %s" % (uid, user_name(uid)))
+        publish("user", uid, i == 0)
+    out("%d %s" % (len(ids), label))
+
+
+def print_found(r):
+    msgs = r.get("messages") or []
+    for m in msgs:
+        show_message(m)
+    total = r.get("total_count", len(msgs))
+    out("%d match(es)%s" % (len(msgs), " (total %d)" % total if total > len(msgs) else ""))
+
+
+def cmd_replied(rest):
+    chat, p = chat_args(rest, 2, "replied CHAT MSGID")
+    if chat is not None:
+        r = request({"@type": "getRepliedMessage", "chat_id": chat, "message_id": int(p[1])})
+        if check(r):
+            show_message(r)
+
+
+def cmd_props(rest):
+    chat, p = chat_args(rest, 2, "props CHAT MSGID")
+    if chat is not None:
+        r = request({"@type": "getMessageProperties", "chat_id": chat, "message_id": int(p[1])})
+        if check(r):
+            out("message %s: %s" % (p[1], " ".join("%s=%s" % (k, "yes" if v else "no") for k, v in r.items()
+                                                   if isinstance(v, bool))))
+
+
+def cmd_author(rest):
+    chat, p = chat_args(rest, 2, "author CHAT MSGID")
+    if chat is not None:
+        r = request({"@type": "getMessageAuthor", "chat_id": chat, "message_id": int(p[1])})
+        if check(r):
+            out("author: %s %s" % (r.get("id"), user_name(r["id"]) if r.get("id") else ""))
+            publish("user", r.get("id"))
+
+
+def cmd_linkinfo(rest):
+    if not rest.strip():
+        return out("usage: linkinfo URL")
+    r = request({"@type": "getMessageLinkInfo", "url": rest.strip()})
+    if check(r):
+        m = r.get("message")
+        out("link: public=%s chat=%s message=%s%s" % ("yes" if r.get("is_public") else "no", r.get("chat_id"),
+                                                      m["id"] if m else "none",
+                                                      " for_album=yes" if r.get("for_album") else ""))
+        if m:
+            show_message(m)
+
+
+def cmd_bydate(rest):
+    chat, p = chat_args(rest, 2, "bydate CHAT TIME   (TIME: unix time, +SECONDS or YYYY-MM-DDTHH:MM)")
+    if chat is not None:
+        r = request({"@type": "getChatMessageByDate", "chat_id": chat, "date": parse_time(" ".join(p[1:]))})
+        if check(r):
+            show_message(r)
+
+
+def cmd_position(rest):
+    chat, p = chat_args(rest, 3, "position CHAT MSGID FILTER")
+    if chat is not None:
+        r = request({"@type": "getChatMessagePosition", "chat_id": chat, "topic_id": None, "filter": get_filter(p[2]),
+                     "message_id": int(p[1])})
+        if check(r):
+            out("position of message %s among %s: %s" % (p[1], p[2], r.get("count")))
+
+
+def cmd_positions(rest):
+    chat, p = chat_args(rest, 2, "positions CHAT FILTER [N]")
+    if chat is not None:
+        r = request({"@type": "getChatSparseMessagePositions", "chat_id": chat, "filter": get_filter(p[1]),
+                     "from_message_id": 0, "limit": max(50, int(p[2]) if len(p) > 2 else 50),
+                     "saved_messages_topic_id": 0})
+        if check(r):
+            ps = r.get("positions", [])
+            out("%d position(s) of %s (total %s): %s" % (len(ps), p[1], r.get("total_count"),
+                                                         " ".join("%s@%s" % (x["message_id"], x["position"])
+                                                                  for x in ps)))
+
+
+def cmd_purge(rest):
+    usage = "usage: purge CHAT --from USER | purge CHAT --dates MIN MAX [--revoke]   (supergroups | private chats, basic groups)"
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--from": 1, "--dates": 2, "--revoke": 0})
+    chat = resolve_chat(p[0]) if p else None
+    if chat is None:
+        return out(usage) if not p else None
+    if o.get("--from"):
+        s = sender_ref(o["--from"])
+        if s is not None:
+            check(request({"@type": "deleteChatMessagesBySender", "chat_id": chat, "sender_id": s}),
+                  "messages of %s deleted" % o["--from"])
+    elif o.get("--dates"):
+        check(request({"@type": "deleteChatMessagesByDate", "chat_id": chat, "min_date": parse_time(o["--dates"][0]),
+                       "max_date": parse_time(o["--dates"][1]), "revoke": bool(o.get("--revoke"))}),
+              "messages between the dates deleted")
+    else:
+        out(usage)
+
+
+def cmd_sendas(rest):
+    chat, p = chat_args(rest, 1, "sendas CHAT [SENDER]   (no SENDER lists the choices; SENDER is a user id or a chat id)")
+    if chat is None:
+        return
+    if len(p) == 1:
+        r = request({"@type": "getChatAvailableMessageSenders", "chat_id": chat})
+        if check(r):
+            for s in r.get("senders", []):
+                sd = s["sender"]
+                if sd.get("@type") == "messageSenderUser":
+                    out("sender user %s %s%s" % (sd["user_id"], user_name(sd["user_id"]),
+                                                 " (premium)" if s.get("needs_premium") else ""))
+                else:
+                    out("sender chat %s %s%s" % (sd["chat_id"], chat_of(sd["chat_id"]).get("title"),
+                                                 " (premium)" if s.get("needs_premium") else ""))
+            out("%d sender(s)" % len(r.get("senders", [])))
+    else:
+        s = sender_ref(p[1])
+        if s is not None:
+            check(request({"@type": "setChatMessageSender", "chat_id": chat, "message_sender_id": s}),
+                  "message sender set")
+
+
+def cmd_pollopt(rest):
+    usage = "usage: pollopt list CHAT MSGID | add CHAT MSGID TEXT | del CHAT MSGID OPTION_ID"
+    p = shlex.split(rest) if rest.strip() else []
+    if len(p) < 3 or p[0] not in ("list", "add", "del"):
+        return out(usage)
+    chat = resolve_chat(p[1])
+    if chat is None:
+        return
+    mid = int(p[2])
+    if p[0] == "list":
+        m = get_message(chat, mid)
+        if m and m["content"].get("@type") == "messagePoll":
+            c = m["content"]
+            out("poll: can_add_option=%s allows_revoting=%s" % ("yes" if c.get("can_add_option") else "no",
+                                                               "yes" if c["poll"].get("allows_revoting") else "no"))
+            for o in c["poll"].get("options", []):
+                pr = request({"@type": "getPollOptionProperties", "chat_id": chat, "message_id": mid,
+                              "poll_option_id": o["id"]})
+                out("option id=%s %r votes=%s can_be_deleted=%s" % (o["id"], fmt_ft(o["text"]), o.get("voter_count"),
+                                                                    "yes" if pr.get("can_be_deleted") else "no"))
+        elif m:
+            out("not a poll")
+    elif p[0] == "add" and len(p) >= 4:
+        check(request({"@type": "addPollOption", "chat_id": chat, "message_id": mid,
+                       "option": {"@type": "inputPollOption", "text": ftext(" ".join(p[3:])), "media": None}}),
+              "option added")
+    elif p[0] == "del" and len(p) == 4:
+        check(request({"@type": "deletePollOption", "chat_id": chat, "message_id": mid, "option_id": p[3]}),
+              "option deleted")
+    else:
+        out(usage)
+
+
+def checklist_tasks(texts, first=1):
+    return [{"@type": "inputChecklistTask", "id": first + i, "text": ftext(t)} for i, t in enumerate(texts)]
+
+
+def checklist_text(c):
+    return "checklist %r: %s" % (fmt_ft(c["title"]), "; ".join(
+        "[%s] %s %s" % (t["id"], "x" if t.get("completion_date") else " ", fmt_ft(t["text"])) for t in c.get("tasks", [])))
+
+
+def cmd_checklist(rest):
+    usage = ("usage: checklist new CHAT TITLE TASK... [--others-add] [--others-done] | add CHAT MSGID TASK... | "
+             "done|undone CHAT MSGID TASKID... | edit CHAT MSGID TITLE TASK... | show CHAT MSGID   (TDLib: Premium only)")
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--others-add": 0, "--others-done": 0})
+    if len(p) < 3 or p[0] not in ("new", "add", "done", "undone", "edit", "show"):
+        return out(usage)
+    chat = resolve_chat(p[1])
+    if chat is None:
+        return
+    sub = p[0]
+    if sub == "new":
+        send_content(chat, {"@type": "inputMessageChecklist", "checklist": {
+            "@type": "inputChecklist", "title": ftext(p[2]), "tasks": checklist_tasks(p[3:]),
+            "others_can_add_tasks": bool(o.get("--others-add")),
+            "others_can_mark_tasks_as_done": bool(o.get("--others-done"))}}, label="sent checklist")
+        return
+    mid = int(p[2])
+    if sub == "add" and len(p) > 3:
+        m = get_message(chat, mid)
+        ids = [t["id"] for t in (m or {}).get("content", {}).get("list", {}).get("tasks", [])]
+        check(request({"@type": "addChecklistTasks", "chat_id": chat, "message_id": mid,
+                       "tasks": checklist_tasks(p[3:], max(ids or [0]) + 1)}), "tasks added")
+    elif sub in ("done", "undone") and len(p) > 3:
+        ids = [int(x) for x in p[3:]]
+        check(request({"@type": "markChecklistTasksAsDone", "chat_id": chat, "message_id": mid,
+                       "marked_as_done_task_ids": ids if sub == "done" else [],
+                       "marked_as_not_done_task_ids": ids if sub == "undone" else []}),
+              "tasks marked %s" % ("done" if sub == "done" else "not done"))
+    elif sub == "edit" and len(p) > 4:
+        r = request({"@type": "editMessageChecklist", "chat_id": chat, "message_id": mid, "reply_markup": None,
+                     "checklist": {"@type": "inputChecklist", "title": ftext(p[3]), "tasks": checklist_tasks(p[4:]),
+                                   "others_can_add_tasks": bool(o.get("--others-add")),
+                                   "others_can_mark_tasks_as_done": bool(o.get("--others-done"))}})
+        if check(r):
+            out("checklist edited")
+    elif sub == "show":
+        m = get_message(chat, mid)
+        if m and m["content"].get("@type") == "messageChecklist":
+            out(checklist_text(m["content"]["list"]))
+        elif m:
+            out("not a checklist: " + text_of(m["content"]))
+    else:
+        out(usage)
+
+
+def cmd_readreactions(rest):
+    chat, p = chat_args(rest, 1, "readreactions CHAT")
+    if chat is not None:
+        check(request({"@type": "readAllChatReactions", "chat_id": chat}), "reactions read")
+
+
+def cmd_delreactions(rest):
+    chat, p = chat_args(rest, 3, "delreactions CHAT MSGID SENDER   (delete the reactions of one sender: admins only)")
+    s = sender_ref(p[2]) if chat is not None else None
+    if s is not None:
+        check(request({"@type": "deleteMessageReactionsFromSender", "chat_id": chat, "message_id": int(p[1]),
+                       "sender_id": s}), "reactions of %s deleted" % p[2])
+
+
+def cmd_reportreaction(rest):
+    chat, p = chat_args(rest, 3, "reportreaction CHAT MSGID SENDER")
+    s = sender_ref(p[2]) if chat is not None else None
+    if s is not None:
+        check(request({"@type": "reportMessageReactions", "chat_id": chat, "message_id": int(p[1]), "sender_id": s}),
+              "reactions of %s reported" % p[2])
+
+
+def saved_tags(arg):
+    p = shlex.split(arg)
+    r = request({"@type": "getSavedMessagesTags", "saved_messages_topic_id": int(p[0]) if p else 0})
+    if check(r):
+        for t in r.get("tags", []):
+            out("tag %s label=%r count=%s" % (reaction_name(t["tag"]), t.get("label"), t.get("count")))
+        out("%d tag(s)" % len(r.get("tags", [])))
+
+
+def saved_taglabel(arg):
+    p = shlex.split(arg)
+    if len(p) < 2:
+        return out("usage: saved taglabel EMOJI LABEL   (an empty label is -)")
+    check(request({"@type": "setSavedMessagesTagLabel", "tag": reaction_type(p[0]),
+                   "label": "" if p[1] == "-" else " ".join(p[1:])}), "tag label set")
+
+
+def saved_search(arg):
+    p, o = split_opts(shlex.split(arg) if arg else [], {"--topic": 1, "--tag": 1, "--limit": 1})
+    r = request({"@type": "searchSavedMessages", "saved_messages_topic_id": int(o.get("--topic", 0)),
+                 "tag": reaction_type(o["--tag"]) if o.get("--tag") else None, "query": " ".join(p),
+                 "from_message_id": 0, "offset": 0, "limit": int(o.get("--limit", 20))})
+    if check(r):
+        print_found(r)
+
+
+def saved_bydate(arg):
+    p = shlex.split(arg)
+    if len(p) < 2:
+        return out("usage: saved bydate TOPIC TIME")
+    r = request({"@type": "getSavedMessagesTopicMessageByDate", "saved_messages_topic_id": int(p[0]),
+                 "date": parse_time(" ".join(p[1:]))})
+    if check(r):
+        show_message(r)
+
+
+def saved_reorder(arg):
+    ids = [int(x) for x in shlex.split(arg)]
+    check(request({"@type": "setPinnedSavedMessagesTopics", "saved_messages_topic_ids": ids}),
+          "pinned topics set to %s" % ids)
+
+
+def cmd_searchsent(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    if not p:
+        return out("usage: searchsent QUERY [N]   (your own sent documents)")
+    n = int(p[-1]) if len(p) > 1 and p[-1].isdigit() else 20
+    r = request({"@type": "searchOutgoingDocumentMessages", "query": " ".join(p[:-1] if len(p) > 1 and p[-1].isdigit()
+                                                                              else p), "limit": n})
+    if check(r):
+        print_found(r)
+
+
+def cmd_instantview(rest):
+    if not rest.strip():
+        return out("usage: instantview URL")
+    r = request({"@type": "getWebPageInstantView", "url": rest.strip(), "only_local": False})
+    if check(r):
+        out("instant view: blocks=%d version=%s full=%s views=%s" % (len(r.get("page_blocks", [])), r.get("version"),
+                                                                    "yes" if r.get("is_full") else "no", r.get("view_count")))
+
+
+def cmd_searchposts(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    if not p:
+        return out("usage: searchposts QUERY [N]   (search public channel posts)")
+    n = int(p[-1]) if len(p) > 1 and p[-1].isdigit() else 20
+    q = " ".join(p[:-1] if len(p) > 1 and p[-1].isdigit() else p)
+    lim = request({"@type": "getPublicPostSearchLimits", "query": q})
+    if check(lim):
+        out("post search limits: %s" % compact(lim))
+    r = request({"@type": "searchPublicPosts", "query": q, "offset": "", "limit": n, "star_count": 0})
+    if check(r):
+        print_found(r)
+
+
+def cmd_chatsearch(rest):
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--server": 0, "--type": 1, "--limit": 1})
+    if not p:
+        return out("usage: chatsearch QUERY [--server] [--type bot|channel] [--limit N]")
+    tf = {"@type": "searchChatTypeFilter" + o["--type"].capitalize()} if o.get("--type") else None
+    r = request({"@type": "searchChatsOnServer" if o.get("--server") else "searchChats", "query": " ".join(p),
+                 "type_filter": tf, "limit": int(o.get("--limit", 20))})
+    if check(r):
+        print_chats(r, "chat(s) found")
+
+
+def cmd_recentfound(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    if p and p[0] in ("add", "rm") and len(p) == 2:
+        chat = resolve_chat(p[1])
+        if chat is not None:
+            check(request({"@type": "addRecentlyFoundChat" if p[0] == "add" else "removeRecentlyFoundChat",
+                           "chat_id": chat}), "recently found chat %s" % ("added" if p[0] == "add" else "removed"))
+    elif p and p[0] == "clear":
+        check(request({"@type": "clearRecentlyFoundChats"}), "recently found chats cleared")
+    else:
+        r = request({"@type": "searchRecentlyFoundChats", "query": " ".join(p), "type_filter": None, "limit": 20})
+        if check(r):
+            print_chats(r, "recently found chat(s)")
+
+
+def topchats_remove(arg):
+    p = shlex.split(arg)
+    if len(p) != 2 or p[0] not in TOP_CATEGORIES:
+        return out("usage: topchats remove CATEGORY CHAT   (CATEGORY: %s)" % " ".join(TOP_CATEGORIES))
+    chat = resolve_chat(p[1])
+    if chat is not None:
+        check(request({"@type": "removeTopChat", "category": {"@type": "topChatCategory" + TOP_CATEGORIES[p[0]]},
+                       "chat_id": chat}), "removed from top chats")
+
+
+def cmd_similar(rest):
+    chat, p = chat_args(rest, 1, "similar CHAT   (channels like this one)")
+    if chat is None:
+        return
+    r = request({"@type": "getChatSimilarChats", "chat_id": chat})
+    if check(r):
+        print_chats(r, "similar chat(s)")
+    c = request({"@type": "getChatSimilarChatCount", "chat_id": chat, "return_local": False})
+    if check(c):
+        out("similar chat count: %s" % c.get("count"))
+
+
+def cmd_checkusername(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    if not p:
+        return out("usage: checkusername NAME [CHAT]   (CHAT: a chat you own; without it a new chat)")
+    chat = resolve_chat(p[1]) if len(p) > 1 else 0
+    if chat is None:
+        return
+    r = request({"@type": "checkChatUsername", "chat_id": chat, "username": p[0].lstrip("@")})
+    if check(r):
+        out("username %s: %s" % (p[0], r["@type"][len("checkChatUsernameResult"):].lower()))
+
+
+def cmd_mypublic(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    r = request({"@type": "getCreatedPublicChats", "type": {"@type": "publicChatTypeIsLocationBased" if "--location" in p
+                                                            else "publicChatTypeHasUsername"}})
+    if check(r):
+        print_chats(r, "public chat(s)")
+
+
+def cmd_discussion(rest):
+    usage = "usage: discussion groups | discussion CHAT GROUP|off   (CHAT a channel you own, GROUP its discussion group)"
+    p = shlex.split(rest) if rest.strip() else []
+    if p == ["groups"]:
+        r = request({"@type": "getSuitableDiscussionChats"})
+        if check(r):
+            print_chats(r, "suitable discussion group(s)")
+    elif len(p) == 2:
+        chat = resolve_chat(p[0])
+        other = 0 if p[1] == "off" else resolve_chat(p[1])
+        if chat is not None and other is not None:
+            check(request({"@type": "setChatDiscussionGroup", "chat_id": chat, "discussion_chat_id": other}),
+                  "discussion group %s" % ("removed" if p[1] == "off" else "set"))
+    else:
+        out(usage)
+
+
+def cmd_inactive(rest):
+    r = request({"@type": "getInactiveSupergroupChats"})
+    if check(r):
+        print_chats(r, "inactive chat(s)")
+
+
+def cmd_commongroups(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    uid = user_ref(p[0]) if p else None
+    if uid is None:
+        return out("usage: commongroups USER [N]") if not p else None
+    r = request({"@type": "getGroupsInCommon", "user_id": uid, "offset_chat_id": 0, "limit": int(p[1]) if len(p) > 1 else 50})
+    if check(r):
+        print_chats(r, "group(s) in common")
+
+
+def cmd_protect(rest):
+    chat, p = chat_args(rest, 2, "protect CHAT on|off   (no forwarding or saving of the chat's messages)")
+    if chat is not None:
+        check(request({"@type": "toggleChatHasProtectedContent", "chat_id": chat, "has_protected_content": onoff(p[1])}),
+              "protected content %s" % p[1])
+
+
+def cmd_translatable(rest):
+    chat, p = chat_args(rest, 2, "translatable CHAT on|off")
+    if chat is not None:
+        check(request({"@type": "toggleChatIsTranslatable", "chat_id": chat, "is_translatable": onoff(p[1])}),
+              "translation %s" % p[1])
+
+
+def cmd_chatreactions(rest):
+    chat, p = chat_args(rest, 2, "chatreactions CHAT all|none|EMOJI... [--max N]")
+    if chat is None:
+        return
+    p, o = split_opts(p, {"--max": 1})
+    mx = int(o.get("--max", 1))
+    if p[1] == "all":
+        ar = {"@type": "chatAvailableReactionsAll", "max_reaction_count": mx}
+    else:
+        ar = {"@type": "chatAvailableReactionsSome", "max_reaction_count": mx,
+              "reactions": [] if p[1] == "none" else [reaction_type(x) for x in p[1:]]}
+    check(request({"@type": "setChatAvailableReactions", "chat_id": chat, "available_reactions": ar}),
+          "available reactions set")
+
+
+def group_upgrade(arg):
+    chat, p = chat_args(arg, 1, "group upgrade CHAT")
+    if chat is not None:
+        r = request({"@type": "upgradeBasicGroupChatToSupergroupChat", "chat_id": chat})
+        if check(r):
+            out("upgraded: supergroup chat %s" % r.get("id"))
+            publish("chat", r.get("id"))
+
+
+def cmd_defaultttl(rest):
+    t = rest.strip()
+    if t:
+        check(request({"@type": "setDefaultMessageAutoDeleteTime", "message_auto_delete_time": {
+            "@type": "messageAutoDeleteTime", "time": 0 if t == "off" else int(t)}}), "default auto-delete set")
+    r = request({"@type": "getDefaultMessageAutoDeleteTime"})
+    if check(r):
+        out("default auto-delete: %s s" % r.get("time"))
+
+
+def notify_exceptions(arg):
+    p = shlex.split(arg)
+    if len(p) != 1 or p[0] not in SCOPES:
+        return out("usage: notify exceptions private|group|channel")
+    r = request({"@type": "getChatNotificationSettingsExceptions", "scope": {"@type": SCOPES[p[0]]}, "compare_sound": False})
+    if check(r):
+        print_chats(r, "chat(s) with their own settings")
+
+
+def reaction_source(v):
+    return {"@type": "reactionNotificationSource" + {"none": "None", "contacts": "Contacts", "all": "All"}[v]}
+
+
+def notify_reactions(arg):
+    usage = "usage: notify reactions [messages=none|contacts|all] [stories=...] [polls=...] [sound=ID] [preview=on|off]"
+    a = cur()
+    p = shlex.split(arg)
+    if p:
+        base = (a.cache.get("updateReactionNotificationSettings") or {}).get("notification_settings") or {}
+        new = {"@type": "reactionNotificationSettings", "message_reaction_source": reaction_source("contacts"),
+               "story_reaction_source": reaction_source("contacts"), "poll_vote_source": reaction_source("contacts"),
+               "sound_id": 0, "show_preview": True}
+        new.update({k: v for k, v in base.items() if not k.startswith("@")})
+        for tk in p:
+            k, _, v = tk.partition("=")
+            if k in ("messages", "stories", "polls") and v in ("none", "contacts", "all"):
+                new[{"messages": "message_reaction_source", "stories": "story_reaction_source",
+                     "polls": "poll_vote_source"}[k]] = reaction_source(v)
+            elif k == "sound" and v.isdigit():
+                new["sound_id"] = int(v)
+            elif k == "preview" and v in ("on", "off"):
+                new["show_preview"] = v == "on"
+            else:
+                return out(usage)
+        if not check(request({"@type": "setReactionNotificationSettings", "notification_settings": new})):
+            return
+        time.sleep(1)
+    s = (a.cache.get("updateReactionNotificationSettings") or {}).get("notification_settings")
+    if s:
+        out("reaction notifications: messages=%s stories=%s polls=%s sound=%s preview=%s" % (
+            s["message_reaction_source"]["@type"][len("reactionNotificationSource"):].lower(),
+            s["story_reaction_source"]["@type"][len("reactionNotificationSource"):].lower(),
+            s["poll_vote_source"]["@type"][len("reactionNotificationSource"):].lower(), s.get("sound_id"),
+            "on" if s.get("show_preview") else "off"))
+    else:
+        out("reaction notifications: no update seen yet")
+
+
+def pinchat_reorder(arg):
+    p = shlex.split(arg)
+    lst = "main"
+    if p and p[0] in ("main", "archive"):
+        lst, p = p[0], p[1:]
+    ids = []
+    for ref in p:
+        c = resolve_chat(ref)
+        if c is None:
+            return
+        ids.append(c)
+    check(request({"@type": "setPinnedChats", "chat_list": chat_list_arg(lst), "chat_ids": ids}), "pinned chats reordered")
+
+
+def cmd_hidebar(rest):
+    chat, p = chat_args(rest, 1, "hidebar CHAT   (hide the spam / add-contact bar of a chat)")
+    if chat is not None:
+        check(request({"@type": "removeChatActionBar", "chat_id": chat}), "action bar removed")
+
+
+
+# -- forum topics
+
+def topic_args(arg, usage, n=2):
+    chat, p = chat_args(arg, n, usage)
+    return (chat, p) if chat is not None else (None, None)
+
+
+def topic_info(arg):
+    chat, p = topic_args(arg, "topic info CHAT TOPIC")
+    if chat is None:
+        return
+    r = request({"@type": "getForumTopic", "chat_id": chat, "forum_topic_id": int(p[1])})
+    if check(r):
+        i = r["info"]
+        out("topic %s %r%s%s%s%s unread=%s mentions=%s reactions=%s mute_for=%s" % (
+            i["forum_topic_id"], i.get("name"), " general" if i.get("is_general") else "",
+            " closed" if i.get("is_closed") else "", " hidden" if i.get("is_hidden") else "",
+            " pinned" if r.get("is_pinned") else "", r.get("unread_count"), r.get("unread_mention_count"),
+            r.get("unread_reaction_count"), (r.get("notification_settings") or {}).get("mute_for")))
+
+
+def topic_history(arg):
+    chat, p = topic_args(arg, "topic history CHAT TOPIC [N]")
+    if chat is None:
+        return
+    r = request({"@type": "getForumTopicHistory", "chat_id": chat, "forum_topic_id": int(p[1]), "from_message_id": 0,
+                 "offset": 0, "limit": int(p[2]) if len(p) > 2 else 20})
+    if check(r):
+        for m in reversed(r.get("messages", [])):
+            show_message(m)
+        out("%d message(s)" % len(r.get("messages", [])))
+
+
+def topic_link(arg):
+    chat, p = topic_args(arg, "topic link CHAT TOPIC")
+    if chat is not None:
+        r = request({"@type": "getForumTopicLink", "chat_id": chat, "forum_topic_id": int(p[1])})
+        if check(r):
+            out("link: %s%s" % (r.get("link"), " (public)" if r.get("is_public") else ""))
+
+
+def topic_pin(arg, pin=True):
+    chat, p = topic_args(arg, "topic pin|unpin CHAT TOPIC")
+    if chat is not None:
+        check(request({"@type": "toggleForumTopicIsPinned", "chat_id": chat, "forum_topic_id": int(p[1]),
+                       "is_pinned": pin}), "topic pinned" if pin else "topic unpinned")
+
+
+def topic_reorder(arg):
+    chat, p = topic_args(arg, "topic reorder CHAT TOPIC...")
+    if chat is not None:
+        check(request({"@type": "setPinnedForumTopics", "chat_id": chat, "forum_topic_ids": [int(x) for x in p[1:]]}),
+              "pinned topics set")
+
+
+def topic_notify(arg):
+    chat, p = topic_args(arg, "topic notify CHAT TOPIC [mute=SECONDS|off|default] [sound=ID] [preview=on|off]", 3)
+    if chat is None:
+        return
+    r = request({"@type": "getForumTopic", "chat_id": chat, "forum_topic_id": int(p[1])})
+    if not check(r):
+        return
+    base = r.get("notification_settings") or {}
+    new = parse_notify(p[2:], base, True)
+    if new is not None:
+        check(request({"@type": "setForumTopicNotificationSettings", "chat_id": chat, "forum_topic_id": int(p[1]),
+                       "notification_settings": new}), "topic notification settings set")
+
+
+def topic_hidegeneral(arg):
+    chat, p = topic_args(arg, "topic hidegeneral CHAT on|off")
+    if chat is not None:
+        check(request({"@type": "toggleGeneralForumTopicIsHidden", "chat_id": chat, "is_hidden": onoff(p[1])}),
+              "general topic %s" % ("hidden" if p[1] == "on" else "shown"))
+
+
+def topic_readall(arg, what):
+    chat, p = topic_args(arg, "topic read%ss|reactions|unpinall CHAT TOPIC" % what)
+    if chat is None:
+        return
+    t = {"mention": "readAllForumTopicMentions", "reaction": "readAllForumTopicReactions",
+         "unpin": "unpinAllForumTopicMessages"}[what]
+    check(request({"@type": t, "chat_id": chat, "forum_topic_id": int(p[1])}), "done")
+
+
+# -- chat folders
+
+def folder_suggested(arg):
+    r = request({"@type": "getRecommendedChatFolders"})
+    if check(r):
+        for f in r.get("chat_folders", []):
+            out("suggested %r  %s" % (fmt_ft(f["folder"].get("name", {}).get("text")
+                                              if isinstance(f["folder"].get("name"), dict) else f["folder"].get("name")),
+                                      f.get("description")))
+        out("%d suggested folder(s)" % len(r.get("chat_folders", [])))
+
+
+def folder_tags(arg):
+    p = shlex.split(arg)
+    if len(p) != 1:
+        return out("usage: folder tags on|off")
+    check(request({"@type": "toggleChatFolderTags", "are_tags_enabled": onoff(p[0])}), "folder tags %s" % p[0])
+
+
+def folder_count(arg):
+    p = shlex.split(arg)
+    if len(p) != 1 or not p[0].isdigit():
+        return out("usage: folder count ID")
+    f = request({"@type": "getChatFolder", "chat_folder_id": int(p[0])})
+    if check(f):
+        f.pop("@extra", None)
+        f.pop("@client_id", None)
+        r = request({"@type": "getChatFolderChatCount", "folder": f})
+        if check(r):
+            out("folder %s has %s chat(s)" % (p[0], r.get("count")))
+
+
+# -- supergroup and channel settings (channel SUB ...)
+
+def sg_chat(arg, n, usage):
+    chat, p = chat_args(arg, n, usage)
+    sg = supergroup_id(chat) if chat is not None else None
+    return (sg, p, chat) if sg else (None, None, None)
+
+
+def chan_toggle(request_type, field, usage, label, extra=None):
+    def run(arg):
+        sg, p, chat = sg_chat(arg, 2, usage)
+        if sg:
+            req = {"@type": request_type, "supergroup_id": sg, field: onoff(p[1])}
+            req.update(extra or {})
+            check(request(req), "%s %s" % (label, p[1]))
+    return run
+
+
+def chan_sign(arg):
+    sg, p, chat = sg_chat(arg, 2, "channel sign CHAT on|off [names]   (names: show the sender's name too)")
+    if sg:
+        check(request({"@type": "toggleSupergroupSignMessages", "supergroup_id": sg, "sign_messages": onoff(p[1]),
+                       "show_message_sender": "names" in p[2:]}), "signatures %s" % p[1])
+
+
+def chan_history(arg):
+    sg, p, chat = sg_chat(arg, 2, "channel history CHAT visible|hidden   (history for new members)")
+    if sg and p[1] in ("visible", "hidden"):
+        check(request({"@type": "toggleSupergroupIsAllHistoryAvailable", "supergroup_id": sg,
+                       "is_all_history_available": p[1] == "visible"}), "history %s for new members" % p[1])
+
+
+def chan_gigagroup(arg):
+    sg, p, chat = sg_chat(arg, 1, "channel gigagroup CHAT   (broadcast group: irreversible)")
+    if sg:
+        check(request({"@type": "toggleSupergroupIsBroadcastGroup", "supergroup_id": sg}), "converted to broadcast group")
+
+
+def chan_reportspam(arg):
+    sg, p, chat = sg_chat(arg, 2, "channel reportspam CHAT MSGID...")
+    if sg:
+        check(request({"@type": "reportSupergroupSpam", "supergroup_id": sg, "message_ids": [int(x) for x in p[1:]]}),
+              "reported as spam")
+
+
+def chan_notspam(arg):
+    sg, p, chat = sg_chat(arg, 2, "channel notspam CHAT MSGID   (report an anti-spam false positive)")
+    if sg:
+        check(request({"@type": "reportSupergroupAntiSpamFalsePositive", "supergroup_id": sg, "message_id": int(p[1])}),
+              "false positive reported")
+
+
+def chan_usernames(arg):
+    usage = "channel usernames CHAT toggle NAME on|off | reorder NAME... | off"
+    sg, p, chat = sg_chat(arg, 2, usage)
+    if not sg:
+        return
+    if p[1] == "toggle" and len(p) == 4:
+        check(request({"@type": "toggleSupergroupUsernameIsActive", "supergroup_id": sg, "username": p[2],
+                       "is_active": onoff(p[3])}), "username %s %s" % (p[2], p[3]))
+    elif p[1] == "reorder" and len(p) > 2:
+        check(request({"@type": "reorderSupergroupActiveUsernames", "supergroup_id": sg, "usernames": p[2:]}),
+              "usernames reordered")
+    elif p[1] == "off":
+        check(request({"@type": "disableAllSupergroupUsernames", "supergroup_id": sg}), "all usernames disabled")
+    else:
+        out("usage: " + usage)
+
+
+def chan_linkcounts(arg):
+    chat, p = chat_args(arg, 1, "channel linkcounts CHAT   (invite links per administrator)")
+    if chat is not None:
+        r = request({"@type": "getChatInviteLinkCounts", "chat_id": chat})
+        if check(r):
+            for c in r.get("invite_link_counts", []):
+                out("admin %s %s: %s link(s), %s revoked" % (c["user_id"], user_name(c["user_id"]),
+                                                              c.get("invite_link_count"),
+                                                              c.get("revoked_invite_link_count")))
+            out("%d administrator(s) with links" % len(r.get("invite_link_counts", [])))
+
+
+def chan_linkmembers(arg):
+    chat, p = chat_args(arg, 2, "channel linkmembers CHAT LINK   (who joined through the link)")
+    if chat is not None:
+        r = request({"@type": "getChatInviteLinkMembers", "chat_id": chat, "invite_link": p[1],
+                     "only_with_expired_subscription": False, "offset_member": None, "limit": 50})
+        if check(r):
+            for m in r.get("members", []):
+                out("member %s %s joined=%s" % (m["user_id"], user_name(m["user_id"]), date_text(m.get("joined_chat_date"))))
+            out("%d member(s) of %s" % (len(r.get("members", [])), r.get("total_count")))
+
+
+def chan_deleterevoked(arg):
+    chat, p = chat_args(arg, 1, "channel deleterevoked CHAT [USER]   (default: your own)")
+    if chat is not None:
+        check(request({"@type": "deleteAllRevokedChatInviteLinks", "chat_id": chat,
+                       "creator_user_id": int(p[1]) if len(p) > 1 else state["me"]["id"]}), "revoked links deleted")
+
+
+def chan_newprimary(arg):
+    chat, p = chat_args(arg, 1, "channel newprimary CHAT   (revoke the primary link and make a new one)")
+    if chat is not None:
+        r = request({"@type": "replacePrimaryChatInviteLink", "chat_id": chat})
+        if check(r):
+            out("new primary link: %s" % r.get("invite_link"))
+
+
+def chan_viewastopics(arg):
+    chat, p = chat_args(arg, 2, "channel viewastopics CHAT on|off   (a forum as a list of topics or as one chat)")
+    if chat is not None:
+        check(request({"@type": "toggleChatViewAsTopics", "chat_id": chat, "view_as_topics": onoff(p[1])}),
+              "view as topics %s" % p[1])
+
+
+def chan_canowner(arg):
+    r = request({"@type": "canTransferOwnership"})
+    if check(r):
+        out("can transfer ownership: %s" % r["@type"][len("canTransferOwnershipResult"):].lower())
+
+
+def chan_ownerafter(arg):
+    chat, p = chat_args(arg, 1, "channel ownerafter CHAT   (who becomes the owner when you leave)")
+    if chat is not None:
+        r = request({"@type": "getChatOwnerAfterLeaving", "chat_id": chat})
+        if check(r):
+            out("owner after leaving: %s %s" % (r.get("id"), user_name(r["id"])))
+
+
+CHAN_EXTRA = {
+    "sign": chan_sign,
+    "jointosend": chan_toggle("toggleSupergroupJoinToSendMessages", "join_to_send_messages",
+                              "channel jointosend CHAT on|off", "join to send"),
+    "joinrequest": chan_toggle("toggleSupergroupJoinByRequest", "join_by_request", "channel joinrequest CHAT on|off",
+                               "join by request", {"guard_bot_user_id": 0, "apply_to_invite_links": False}),
+    "history": chan_history,
+    "antispam": chan_toggle("toggleSupergroupHasAggressiveAntiSpamEnabled", "has_aggressive_anti_spam_enabled",
+                            "channel antispam CHAT on|off", "aggressive anti-spam"),
+    "gigagroup": chan_gigagroup, "reportspam": chan_reportspam, "notspam": chan_notspam, "usernames": chan_usernames,
+    "linkcounts": chan_linkcounts, "linkmembers": chan_linkmembers, "deleterevoked": chan_deleterevoked,
+    "newprimary": chan_newprimary, "viewastopics": chan_viewastopics, "canowner": chan_canowner,
+    "ownerafter": chan_ownerafter,
+}
+
+
+# -- contacts
+
+def contact_addid(arg):
+    p, o = split_opts(shlex.split(arg) if arg else [], {"--share": 0})
+    if len(p) < 2:
+        return out("usage: contact addid USER_ID FIRST [LAST] [--share]   (--share also sends your phone number)")
+    uid = user_ref(p[0])
+    if uid is not None:
+        check(request({"@type": "addContact", "user_id": uid, "contact": {
+            "@type": "importedContact", "phone_number": "", "first_name": p[1], "last_name": " ".join(p[2:]),
+            "note": ftext("")}, "share_phone_number": bool(o.get("--share"))}), "contact added")
+
+
+def contact_note(arg):
+    p = shlex.split(arg) if arg else []
+    uid = user_ref(p[0]) if p else None
+    if uid is None:
+        return out("usage: contact note USER [TEXT]   (no text clears the note)") if not p else None
+    check(request({"@type": "setUserNote", "user_id": uid, "note": ftext(" ".join(p[1:]))}),
+          "note set" if len(p) > 1 else "note cleared")
+
+
+def contact_imported(arg):
+    r = request({"@type": "getImportedContactCount"})
+    if check(r):
+        out("imported contacts: %s" % r.get("count"))
+
+
+def contact_reset(arg):
+    check(request({"@type": "clearImportedContacts"}), "imported contacts cleared")
+
+
+def contact_link(arg):
+    r = request({"@type": "getUserLink"})
+    if check(r):
+        out("user link: %s (expires in %s s)" % (r.get("url"), r.get("expires_in")))
+
+
+def contact_importlink(arg):
+    t = arg.strip().rstrip("/").rsplit("/", 1)[-1]
+    if not t:
+        return out("usage: contact importlink TOKEN|URL")
+    r = request({"@type": "searchUserByToken", "token": t})
+    if check(r):
+        out("user %s %s" % (r.get("id"), user_name(r["id"])))
+        publish("user", r.get("id"))
+
+
+def contact_photo(arg):
+    p, o = split_opts(shlex.split(arg) if arg else [], {"--suggest": 0})
+    if len(p) != 2:
+        return out("usage: contact photo USER PATH [--suggest]   (a photo only you see, or a photo suggested to the user)")
+    uid, f = user_ref(p[0]), file_input(p[1])
+    if uid is not None and f:
+        check(request({"@type": "suggestUserProfilePhoto" if o.get("--suggest") else "setUserPersonalProfilePhoto",
+                       "user_id": uid, "photo": {"@type": "inputChatPhotoStatic", "photo": f}}),
+              "photo suggested" if o.get("--suggest") else "personal photo set")
+
+
+def contact_suggestbirthday(arg):
+    p = shlex.split(arg) if arg else []
+    m = re.fullmatch(r"(?:(\d{4})-)?(\d{1,2})-(\d{1,2})", p[1]) if len(p) == 2 else None
+    uid = user_ref(p[0]) if m else None
+    if not m:
+        return out("usage: contact suggestbirthday USER [YYYY-]MM-DD")
+    if uid is not None:
+        check(request({"@type": "suggestUserBirthdate", "user_id": uid, "birthdate": {
+            "@type": "birthdate", "day": int(m.group(3)), "month": int(m.group(2)), "year": int(m.group(1) or 0)}}),
+            "birthdate suggested")
+
+
+def contact_share(arg):
+    uid = user_ref(arg.strip()) if arg.strip() else None
+    if uid is not None:
+        check(request({"@type": "sharePhoneNumber", "user_id": uid}), "phone number shared")
+
+
+def cmd_closefriends(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    if p:
+        ids = []
+        for x in ([] if p == ["clear"] else p):
+            u = user_ref(x)
+            if u is None:
+                return
+            ids.append(u)
+        if not check(request({"@type": "setCloseFriends", "user_ids": ids}), "close friends set: %d" % len(ids)):
+            return
+    r = request({"@type": "getCloseFriends"})
+    if check(r):
+        print_users(r, "close friend(s)")
+
+
+def cmd_findphone(rest):
+    if not rest.strip().startswith("+"):
+        return out("usage: findphone +PHONE   (look the user up by phone number, without adding a contact)")
+    r = request({"@type": "searchUserByPhoneNumber", "phone_number": rest.strip(), "only_local": False})
+    if check(r):
+        out("user %s %s" % (r.get("id"), user_name(r["id"])))
+        publish("user", r.get("id"))
+
+
+# -- account settings
+
+def cmd_archivesettings(rest):
+    keys = {"new_unknown": "archive_and_mute_new_chats_from_unknown_users", "keep_unmuted": "keep_unmuted_chats_archived",
+            "keep_folders": "keep_chats_from_folders_archived"}
+    r = request({"@type": "getArchiveChatListSettings"})
+    if not check(r):
+        return
+    s = {k: v for k, v in r.items() if not k.startswith("@")}
+    p = shlex.split(rest) if rest.strip() else []
+    if p:
+        for tk in p:
+            k, _, v = tk.partition("=")
+            if k not in keys or v not in ("on", "off"):
+                return out("usage: archivesettings [new_unknown=on|off] [keep_unmuted=on|off] [keep_folders=on|off]")
+            s[keys[k]] = v == "on"
+        s["@type"] = "archiveChatListSettings"
+        if not check(request({"@type": "setArchiveChatListSettings", "settings": s})):
+            return
+        r = request({"@type": "getArchiveChatListSettings"})
+        if not check(r):
+            return
+    out("archive settings: " + " ".join("%s=%s" % (k, "on" if r.get(v) else "off") for k, v in keys.items()))
+
+
+def privacy_readdate(arg):
+    p = shlex.split(arg) if arg else []
+    if p:
+        check(request({"@type": "setReadDatePrivacySettings", "settings": {"@type": "readDatePrivacySettings",
+                                                                          "show_read_date": onoff(p[0])}}))
+    r = request({"@type": "getReadDatePrivacySettings"})
+    if check(r):
+        out("read date shown to others: %s" % ("on" if r.get("show_read_date") else "off"))
+
+
+def privacy_newchats(arg):
+    p = shlex.split(arg) if arg else []
+    if p:
+        check(request({"@type": "setNewChatPrivacySettings", "settings": {
+            "@type": "newChatPrivacySettings", "allow_new_chats_from_unknown_users": onoff(p[0]),
+            "incoming_paid_message_star_count": 0}}))
+    r = request({"@type": "getNewChatPrivacySettings"})
+    if check(r):
+        out("new chats from unknown users: %s" % ("on" if r.get("allow_new_chats_from_unknown_users") else "off"))
+
+
+LANG_OPTIONS = {"localization_target": "android", "language_pack_id": "en"}
+
+
+def lang_setup(pack=None):
+    """TDLib needs three options before it talks langpack.*; set them once per account."""
+    a = cur()
+    if getattr(a, "lang_ready", False) and not pack:
+        return True
+    opts = {"language_pack_database_path": os.path.join(a.dir, "langpack.db"), "localization_target": "android",
+            "language_pack_id": pack or LANG_OPTIONS["language_pack_id"]}
+    for k, v in opts.items():
+        if is_error(request({"@type": "setOption", "name": k, "value": {"@type": "optionValueString", "value": v}})):
+            out("cannot set option " + k)
+            return False
+    a.lang_ready = True
+    return True
+
+
+def cmd_lang(rest):
+    usage = "usage: lang list | info ID | strings ID KEY... | sync ID | use ID"
+    p = shlex.split(rest) if rest.strip() else []
+    if not p or not lang_setup():
+        return out(usage) if not p else None
+    sub = p[0]
+    if sub == "list":
+        r = request({"@type": "getLocalizationTargetInfo", "only_local": False})
+        if check(r):
+            for x in r.get("language_packs", []):
+                out("language %s %r (%s) strings=%s%s" % (x["id"], x.get("name"), x.get("native_name"),
+                                                         x.get("total_string_count"),
+                                                         " official" if x.get("is_official") else ""))
+            out("%d language(s)" % len(r.get("language_packs", [])))
+    elif sub == "info" and len(p) == 2:
+        r = request({"@type": "getLanguagePackInfo", "language_pack_id": p[1]})
+        if check(r):
+            out("language %s %r (%s) strings=%s translated=%s rtl=%s" % (
+                r["id"], r.get("name"), r.get("native_name"), r.get("total_string_count"),
+                r.get("translated_string_count"), "yes" if r.get("is_rtl") else "no"))
+    elif sub == "strings" and len(p) >= 3:
+        r = request({"@type": "getLanguagePackStrings", "language_pack_id": p[1], "keys": p[2:]})
+        if check(r):
+            for s in r.get("strings", []):
+                v = s["value"]
+                out("string %s = %s" % (s["key"], v.get("value", v.get("other_value", v["@type"]))))
+            out("%d string(s)" % len(r.get("strings", [])))
+    elif sub == "sync" and len(p) == 2:
+        check(request({"@type": "synchronizeLanguagePack", "language_pack_id": p[1]}), "language pack synchronized")
+    elif sub == "use" and len(p) == 2:
+        if lang_setup(p[1]):
+            out("language pack %s in use" % p[1])
+    else:
+        out(usage)
+
+
+def json_text(v, depth=0):
+    t = v.get("@type")
+    if t in ("jsonValueString", "jsonValueNumber", "jsonValueBoolean"):
+        return str(v.get("value"))
+    if t == "jsonValueNull":
+        return "null"
+    if t == "jsonValueArray":
+        return "[" + ", ".join(json_text(x) for x in v.get("values", [])) + "]"
+    if t == "jsonValueObject":
+        return "{" + ", ".join("%s: %s" % (m["key"], json_text(m["value"])) for m in v.get("members", [])) + "}"
+    return json.dumps(v)
+
+
+def cmd_appconfig(rest):
+    r = request({"@type": "getApplicationConfig"})
+    if not check(r):
+        return
+    members = {m["key"]: m["value"] for m in r.get("members", [])} if r.get("@type") == "jsonValueObject" else {}
+    key = rest.strip()
+    if key:
+        out("%s = %s" % (key, json_text(members[key])) if key in members else "no such key %r" % key)
+    else:
+        out("app config: %d key(s): %s" % (len(members), " ".join(sorted(members)[:40])))
+
+
+def cmd_timezones(rest):
+    r = request({"@type": "getTimeZones"})
+    if check(r):
+        zs = r.get("time_zones", [])
+        for z in zs[:int(rest) if rest.strip().isdigit() else 10]:
+            out("timezone %s %s utc%+d" % (z["id"], z.get("name"), z.get("utc_time_offset", 0) // 60))
+        out("%d time zone(s)" % len(zs))
+
+
+def cmd_phoneinfo(rest):
+    if not rest.strip():
+        return out("usage: phoneinfo PREFIX   (country of a phone number prefix, digits only)")
+    r = request({"@type": "getPhoneNumberInfo", "phone_number_prefix": rest.strip().lstrip("+")})
+    if check(r):
+        c = r.get("country") or {}
+        out("phone info: country=%s (%s) calling code=%s formatted=%s" % (c.get("name"), c.get("country_code"),
+                                                                           r.get("country_calling_code"),
+                                                                           r.get("formatted_phone_number")))
+
+
+def cmd_option(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    if not p:
+        return out("usage: option NAME [VALUE]   (VALUE: true|false, a number, or text; no value reads it)")
+    if len(p) > 1:
+        v = " ".join(p[1:])
+        val = {"@type": "optionValueBoolean", "value": v == "true"} if v in ("true", "false") else \
+            {"@type": "optionValueInteger", "value": v} if re.fullmatch(r"-?\d+", v) else \
+            {"@type": "optionValueString", "value": v}
+        if not check(request({"@type": "setOption", "name": p[0], "value": val})):
+            return
+    r = request({"@type": "getOption", "name": p[0]})
+    if check(r):
+        out("option %s = %s" % (p[0], r.get("value", "(empty)") if r["@type"] != "optionValueEmpty" else "(empty)"))
+
+
+def cmd_registerdevice(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    if not p:
+        return out("usage: registerdevice TOKEN   (a Firebase token; the server only stores it)")
+    r = request({"@type": "registerDevice", "device_token": {"@type": "deviceTokenFirebaseCloudMessaging", "token": p[0],
+                                                             "encrypt": False}, "other_user_ids": []})
+    if check(r):
+        out("device registered: receiver id %s" % r.get("id"))
+
+
+AUTOSAVE_SCOPES = {"private": "autosaveSettingsScopePrivateChats", "group": "autosaveSettingsScopeGroupChats",
+                   "channel": "autosaveSettingsScopeChannelChats"}
+
+
+def cmd_autosave(rest):
+    usage = "usage: autosave [show] | set private|group|channel|CHAT [photos=on|off] [videos=on|off] [maxvideo=BYTES] | clear"
+    p = shlex.split(rest) if rest.strip() else ["show"]
+    if p[0] == "show":
+        r = request({"@type": "getAutosaveSettings"})
+        if check(r):
+            for k in ("private_chat_settings", "group_settings", "channel_settings"):
+                s = r.get(k) or {}
+                out("%s: photos=%s videos=%s max_video=%s" % (k[:-len("_settings")].replace("_chat", ""),
+                                                              "on" if s.get("autosave_photos") else "off",
+                                                              "on" if s.get("autosave_videos") else "off",
+                                                              s.get("max_video_file_size")))
+            for e in r.get("exceptions", []):
+                out("exception chat %s: photos=%s videos=%s" % (e["chat_id"], "on" if e["settings"].get("autosave_photos")
+                                                                else "off", "on" if e["settings"].get("autosave_videos") else "off"))
+            out("%d exception(s)" % len(r.get("exceptions", [])))
+    elif p[0] == "clear":
+        check(request({"@type": "clearAutosaveSettingsExceptions"}), "autosave exceptions cleared")
+    elif p[0] == "set" and len(p) >= 3:
+        if p[1] in AUTOSAVE_SCOPES:
+            scope = {"@type": AUTOSAVE_SCOPES[p[1]]}
+        else:
+            chat = resolve_chat(p[1])
+            if chat is None:
+                return
+            scope = {"@type": "autosaveSettingsScopeChat", "chat_id": chat}
+        s = {"@type": "scopeAutosaveSettings", "autosave_photos": False, "autosave_videos": False,
+             "max_video_file_size": 10 * 1024 * 1024}
+        for tk in p[2:]:
+            k, _, v = tk.partition("=")
+            if k == "photos" and v in ("on", "off"):
+                s["autosave_photos"] = v == "on"
+            elif k == "videos" and v in ("on", "off"):
+                s["autosave_videos"] = v == "on"
+            elif k == "maxvideo" and v.isdigit():
+                s["max_video_file_size"] = int(v)
+            else:
+                return out(usage)
+        check(request({"@type": "setAutosaveSettings", "scope": scope, "settings": s}), "autosave settings set")
+    else:
+        out(usage)
+
+
+def cmd_autodownload(rest):
+    usage = "usage: autodownload wifi|mobile|roaming on|off [maxphoto=BYTES] [maxvideo=BYTES] [maxother=BYTES]"
+    p = shlex.split(rest) if rest.strip() else []
+    nets = {"wifi": "networkTypeWiFi", "mobile": "networkTypeMobile", "roaming": "networkTypeMobileRoaming"}
+    if len(p) < 2 or p[0] not in nets:
+        return out(usage)
+    s = {"@type": "autoDownloadSettings", "is_auto_download_enabled": onoff(p[1]), "max_photo_file_size": 1048576,
+         "max_video_file_size": 10485760, "max_other_file_size": 10485760, "video_upload_bitrate": 0,
+         "preload_large_videos": False, "preload_next_audio": False, "preload_stories": False,
+         "use_less_data_for_calls": False}
+    for tk in p[2:]:
+        k, _, v = tk.partition("=")
+        key = {"maxphoto": "max_photo_file_size", "maxvideo": "max_video_file_size",
+               "maxother": "max_other_file_size"}.get(k)
+        if not key or not v.isdigit():
+            return out(usage)
+        s[key] = int(v)
+    check(request({"@type": "setAutoDownloadSettings", "settings": s, "type": {"@type": nets[p[0]]}}),
+          "auto-download %s %s" % (p[0], p[1]))
+
+
+def sessions_confirm(arg):
+    if not arg.strip().isdigit():
+        return out("usage: sessions confirm SESSION_ID   (confirm a new session that is waiting)")
+    check(request({"@type": "confirmSession", "session_id": arg.strip()}), "session confirmed")
+
+
+def cmd_usernames(rest):
+    usage = "usage: usernames | toggle NAME on|off | reorder NAME..."
+    p = shlex.split(rest) if rest.strip() else []
+    if p[:1] == ["toggle"] and len(p) == 3:
+        check(request({"@type": "toggleUsernameIsActive", "username": p[1], "is_active": onoff(p[2])}),
+              "username %s %s" % (p[1], p[2]))
+    elif p[:1] == ["reorder"] and len(p) > 1:
+        check(request({"@type": "reorderActiveUsernames", "usernames": p[1:]}), "usernames reordered")
+    elif not p:
+        u = request({"@type": "getMe"})
+        us = u.get("usernames") or {}
+        out("usernames: active=%s disabled=%s editable=%s" % (us.get("active_usernames"), us.get("disabled_usernames"),
+                                                              us.get("editable_username")))
+    else:
+        out(usage)
+
+
+PROFILE_TABS = ("posts", "gifts", "media", "files", "links", "music", "voice", "gifs")
+
+
+def cmd_maintab(rest):
+    t = rest.strip()
+    if t:
+        if t not in PROFILE_TABS:
+            return out("usage: maintab [%s]" % "|".join(PROFILE_TABS))
+        if not check(request({"@type": "setMainProfileTab", "main_profile_tab": {"@type": "profileTab" + t.capitalize()}})):
+            return
+    r = request({"@type": "getUserFullInfo", "user_id": state["me"]["id"]})
+    if check(r):
+        out("main profile tab: %s" % ((r.get("main_profile_tab") or {}).get("@type", "none")[len("profileTab"):].lower()
+                                       or "none"))
+
+
+def cmd_music(rest):
+    usage = "usage: music list [USER] | add PATH [--title T] [--performer P] | rm FILE_ID | check FILE_ID"
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--title": 1, "--performer": 1})
+    if not p:
+        return out(usage)
+    if p[0] == "list":
+        uid = user_ref(p[1]) if len(p) > 1 else state["me"]["id"]
+        if uid is None:
+            return
+        r = request({"@type": "getUserProfileAudios", "user_id": uid, "offset": 0, "limit": 50})
+        if check(r):
+            for a in r.get("audios", []):
+                out("audio file=%s %s - %s" % ((a.get("audio") or {}).get("id"), a.get("performer"), a.get("title")))
+                publish("file", (a.get("audio") or {}).get("id"), False)
+            out("%d audio(s) (total %s)" % (len(r.get("audios", [])), r.get("total_count")))
+    elif p[0] == "add" and len(p) == 2:
+        f = file_input(p[1])
+        if f:
+            check(request({"@type": "addProfileAudio", "audio": {
+                "@type": "inputAudio", "audio": f, "album_cover_thumbnail": None, "duration": 0,
+                "title": o.get("--title", ""), "performer": o.get("--performer", "")}}), "audio added to the profile")
+    elif p[0] in ("rm", "check") and len(p) == 2:
+        if p[0] == "rm":
+            check(request({"@type": "removeProfileAudio", "file_id": int(p[1])}), "audio removed from the profile")
+        else:
+            r = request({"@type": "isProfileAudio", "file_id": int(p[1])})
+            if check(r):
+                out("profile audio: %s" % ("yes" if r["@type"] == "ok" else r["@type"]))
+    else:
+        out(usage)
+
+
+def cmd_color(rest):
+    usage = "usage: color ID [EMOJI_ID] | color profile ID [EMOJI_ID] | color chat CHAT ID [EMOJI_ID]   (ID 0 to 6 are free)"
+    p = shlex.split(rest) if rest.strip() else []
+    if p and p[0] == "profile" and len(p) in (2, 3):
+        check(request({"@type": "setProfileAccentColor", "profile_accent_color_id": int(p[1]),
+                       "profile_background_custom_emoji_id": int(p[2]) if len(p) > 2 else 0}), "profile color set")
+    elif p and p[0] == "chat" and len(p) in (3, 4):
+        chat = resolve_chat(p[1])
+        if chat is not None:
+            check(request({"@type": "setChatAccentColor", "chat_id": chat, "accent_color_id": int(p[2]),
+                           "background_custom_emoji_id": int(p[3]) if len(p) > 3 else 0}), "chat color set")
+    elif p and len(p) in (1, 2) and p[0].isdigit():
+        check(request({"@type": "setAccentColor", "accent_color_id": int(p[0]),
+                       "background_custom_emoji_id": int(p[1]) if len(p) > 1 else 0}), "name color set")
+    else:
+        out(usage)
+
+
+
+# -- files and media
+
+def file_text(f):
+    lo, rm = f.get("local") or {}, f.get("remote") or {}
+    return "file %s size=%s expected=%s local=%s downloaded=%s downloading=%s completed=%s uploading=%s uploaded=%s remote=%s" % (
+        f.get("id"), f.get("size"), f.get("expected_size"), lo.get("path") or "-", lo.get("downloaded_size"),
+        "yes" if lo.get("is_downloading_active") else "no", "yes" if lo.get("is_downloading_completed") else "no",
+        "yes" if rm.get("is_uploading_active") else "no", rm.get("uploaded_size"), "yes" if rm.get("id") else "no")
+
+
+def cmd_fileinfo(rest):
+    if not rest.strip().isdigit():
+        return out("usage: fileinfo FILE_ID")
+    r = request({"@type": "getFile", "file_id": int(rest)})
+    if check(r):
+        out(file_text(r))
+
+
+def cmd_canceldownload(rest):
+    p = rest.split()
+    if not p or not p[0].isdigit():
+        return out("usage: canceldownload FILE_ID [--pending]   (--pending: only if it has not started)")
+    check(request({"@type": "cancelDownloadFile", "file_id": int(p[0]), "only_if_pending": "--pending" in p}),
+          "download cancelled")
+
+
+def cmd_deletefile(rest):
+    if not rest.strip().isdigit():
+        return out("usage: deletefile FILE_ID   (the local copy)")
+    check(request({"@type": "deleteFile", "file_id": int(rest)}), "local file deleted")
+
+
+def cmd_storage(rest):
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--ttl": 1, "--size": 1, "--count": 1})
+    sub = p[0] if p else "stats"
+    if sub == "fast":
+        r = request({"@type": "getStorageStatisticsFast"})
+        if check(r):
+            out("storage: files=%s bytes (%s file(s)) database=%s log=%s" % (r.get("files_size"), r.get("file_count"),
+                                                                           r.get("database_size"), r.get("log_size")))
+    elif sub == "db":
+        r = request({"@type": "getDatabaseStatistics"})
+        if check(r):
+            out("database statistics: %d line(s)" % len((r.get("statistics") or "").splitlines()))
+    elif sub == "optimize":
+        r = request({"@type": "optimizeStorage", "size": int(o.get("--size", -1)), "ttl": int(o.get("--ttl", -1)),
+                     "count": int(o.get("--count", -1)), "immunity_delay": -1, "file_types": [], "chat_ids": [],
+                     "exclude_chat_ids": [], "return_deleted_file_statistics": True, "chat_limit": 5})
+        if check(r):
+            out("optimized: removed %s byte(s) in %s file(s)" % (r.get("size"), r.get("count")))
+    elif sub == "stats":
+        r = request({"@type": "getStorageStatistics", "chat_limit": 5})
+        if check(r):
+            out("storage: %s byte(s) in %s file(s), %d chat(s)" % (r.get("size"), r.get("count"), len(r.get("by_chat", []))))
+    else:
+        out("usage: storage [stats | fast | db | optimize [--ttl S] [--size BYTES] [--count N]]")
+
+
+def cmd_netstats(rest):
+    if rest.strip() == "reset":
+        return check(request({"@type": "resetNetworkStatistics"}), "network statistics reset") and None
+    r = request({"@type": "getNetworkStatistics", "only_current": False})
+    if check(r):
+        sent = sum(e.get("sent_bytes", 0) for e in r.get("entries", []))
+        rec = sum(e.get("received_bytes", 0) for e in r.get("entries", []))
+        out("network: %d entr(ies), file bytes sent=%s received=%s since %s" % (len(r.get("entries", [])), sent, rec,
+                                                                                date_text(r.get("since_date"))))
+
+
+def downloads_cmd(rest):
+    usage = ("usage: downloads add FILE_ID CHAT MSGID | list [--active] [--completed] [QUERY] | pause FILE_ID|all | "
+             "resume FILE_ID|all | remove FILE_ID [--cache] | clear [--active] [--completed] [--cache]")
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--active": 0, "--completed": 0, "--cache": 0})
+    if not p:
+        return out(usage)
+    sub = p[0]
+    if sub == "add" and len(p) == 4:
+        chat = resolve_chat(p[2])
+        if chat is not None:
+            r = request({"@type": "addFileToDownloads", "file_id": int(p[1]), "chat_id": chat, "message_id": int(p[3]),
+                         "priority": 1})
+            if check(r):
+                out("added to downloads: " + file_text(r))
+    elif sub == "list":
+        r = request({"@type": "searchFileDownloads", "query": " ".join(p[1:]), "only_active": bool(o.get("--active")),
+                     "only_completed": bool(o.get("--completed")), "offset": "", "limit": 50})
+        if check(r):
+            for d in r.get("files", []):
+                out("download file=%s chat=%s message=%s %s" % (d["file_id"], d["message"]["chat_id"], d["message"]["id"],
+                                                                  "paused" if d.get("is_paused") else
+                                                                  "done" if d.get("complete_date") else "active"))
+            c = r.get("total_counts") or {}
+            out("%d download(s): active=%s paused=%s completed=%s" % (len(r.get("files", [])), c.get("active_count"),
+                                                                       c.get("paused_count"), c.get("completed_count")))
+    elif sub in ("pause", "resume") and len(p) == 2:
+        if p[1] == "all":
+            check(request({"@type": "toggleAllDownloadsArePaused", "are_paused": sub == "pause"}), "all downloads " + sub + "d")
+        else:
+            check(request({"@type": "toggleDownloadIsPaused", "file_id": int(p[1]), "is_paused": sub == "pause"}),
+                  "download " + sub + "d")
+    elif sub == "remove" and len(p) == 2:
+        check(request({"@type": "removeFileFromDownloads", "file_id": int(p[1]), "delete_from_cache": bool(o.get("--cache"))}),
+              "removed from downloads")
+    elif sub == "clear":
+        check(request({"@type": "removeAllFilesFromDownloads", "only_active": bool(o.get("--active")),
+                       "only_completed": bool(o.get("--completed")), "delete_from_cache": bool(o.get("--cache"))}),
+              "downloads cleared")
+    else:
+        out(usage)
+
+
+UPLOAD_TYPES = {"photo": "fileTypePhoto", "video": "fileTypeVideo", "audio": "fileTypeAudio", "document": "fileTypeDocument",
+                "voice": "fileTypeVoiceNote", "animation": "fileTypeAnimation", "videonote": "fileTypeVideoNote"}
+
+
+def cmd_uploadfile(rest):
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--type": 1, "--cancel": 0})
+    if len(p) != 1 or o.get("--type", "document") not in UPLOAD_TYPES:
+        return out("usage: uploadfile PATH [--type %s] [--cancel]   (upload without sending: preliminaryUploadFile)"
+                   % "|".join(UPLOAD_TYPES))
+    f = file_input(p[0])
+    if not f:
+        return
+    r = request({"@type": "preliminaryUploadFile", "file": f, "file_type": {"@type": UPLOAD_TYPES[o.get("--type", "document")]},
+                 "priority": 1})
+    if not check(r):
+        return
+    fid = r["id"]
+    publish("file", fid)
+    deadline = time.time() + max(30, REQ_TIMEOUT[0])
+    while time.time() < deadline and not (r.get("remote") or {}).get("is_uploading_completed"):
+        time.sleep(0.5)
+        r = request({"@type": "getFile", "file_id": fid})
+        if is_error(r):
+            break
+    out("upload: " + file_text(r) if not is_error(r) else "upload error " + err_text(r))
+    if o.get("--cancel"):
+        check(request({"@type": "cancelPreliminaryUploadFile", "file_id": fid}), "upload cancelled")
+
+
+def cmd_download2(rest):
+    usage = "usage: download FILE_ID [--offset N] [--limit N] [--priority 1-32] [--async]"
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--offset": 1, "--limit": 1, "--priority": 1, "--async": 0})
+    if len(p) != 1 or not p[0].isdigit():
+        return out(usage)
+    r = request({"@type": "downloadFile", "file_id": int(p[0]), "priority": int(o.get("--priority", 1)),
+                 "offset": int(o.get("--offset", 0)), "limit": int(o.get("--limit", 0)),
+                 "synchronous": not o.get("--async")}, timeout=max(60, REQ_TIMEOUT[0]))
+    if check(r):
+        lo = r.get("local", {})
+        if o.get("--async"):
+            out("download started: file %s (downloading=%s)" % (r.get("id"), "yes" if lo.get("is_downloading_active") else "no"))
+        else:
+            out("downloaded: %s (%s bytes)" % (lo.get("path"), lo.get("downloaded_size")))
+
+
+def savedgifs_add(arg):
+    if not arg.strip().isdigit():
+        return out("usage: savedgifs add FILE_ID   (an animation you have seen)")
+    check(request({"@type": "addSavedAnimation", "animation": {"@type": "inputFileId", "id": int(arg)}}), "saved GIF added")
+
+
+def savedgifs_rm(arg):
+    if not arg.strip().isdigit():
+        return out("usage: savedgifs rm FILE_ID")
+    check(request({"@type": "removeSavedAnimation", "animation": {"@type": "inputFileId", "id": int(arg)}}), "saved GIF removed")
+
+
+# -- sending: typing actions, drafts, forum topics
+
+ACTIONS = {"typing": "chatActionTyping", "recordvideo": "chatActionRecordingVideo", "uploadvideo": "chatActionUploadingVideo",
+           "recordvoice": "chatActionRecordingVoiceNote", "uploadvoice": "chatActionUploadingVoiceNote",
+           "uploadphoto": "chatActionUploadingPhoto", "uploaddocument": "chatActionUploadingDocument",
+           "choosesticker": "chatActionChoosingSticker", "chooselocation": "chatActionChoosingLocation",
+           "choosecontact": "chatActionChoosingContact", "playgame": "chatActionStartPlayingGame",
+           "recordvideonote": "chatActionRecordingVideoNote", "uploadvideonote": "chatActionUploadingVideoNote",
+           "emoji": "chatActionWatchingAnimations", "cancel": "chatActionCancel"}
+ACTIONS_WITH_PROGRESS = ("uploadvideo", "uploadvoice", "uploadphoto", "uploaddocument", "uploadvideonote")
+
+
+def topic_of(o):
+    return {"@type": "messageTopicForum", "forum_topic_id": int(o["--topic"])} if o.get("--topic") else None
+
+
+def cmd_typing2(rest):
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--topic": 1, "--progress": 1, "--emoji": 1})
+    chat = resolve_chat(p[0]) if p else None
+    if chat is None:
+        return out("usage: typing CHAT [%s] [--topic ID] [--progress PERCENT] [--emoji E]" % "|".join(ACTIONS)) if not p else None
+    name = p[1] if len(p) > 1 else "typing"
+    if name not in ACTIONS:
+        return out("unknown action %r (%s)" % (name, " ".join(ACTIONS)))
+    act = {"@type": ACTIONS[name]}
+    if name in ACTIONS_WITH_PROGRESS:
+        act["progress"] = int(o.get("--progress", 50))
+    if name == "emoji":
+        act["emoji"] = o.get("--emoji", "\U0001F44D")
+    check(request({"@type": "sendChatAction", "chat_id": chat, "topic_id": topic_of(o), "business_connection_id": "",
+                   "action": act}), "%s sent" % name)
+
+
+DRAFT_SPEC = {"--reply": 1, "--topic": 1, "--md": 0, "--html": 0, "--nopreview": 0}
+
+
+def cmd_draft2(rest):
+    ref, _, text = rest.partition(" ")
+    chat = resolve_chat(ref) if ref else None
+    if chat is None:
+        return out("usage: draft CHAT [--reply MSGID] [--topic ID] [--md|--html] [--nopreview] [TEXT]   (no text clears)") \
+            if not ref else None
+    o, text = lead_opts(text, DRAFT_SPEC)
+    req = {"@type": "setChatDraftMessage", "chat_id": chat, "topic_id": topic_of(o)}
+    if text.strip():
+        ft = build_text(text, o)
+        if ft is None:
+            return
+        content = {"@type": "draftMessageContentText", "text": ft}
+        if o.get("--nopreview"):
+            content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
+        req["draft_message"] = {"@type": "draftMessage", "date": int(time.time()), "content": content,
+                                "reply_to": reply_to(o["--reply"]) if o.get("--reply") else None}
+    check(request(req), "draft set" if text.strip() else "draft cleared")
+
+
+def cmd_drafts(rest):
+    if rest.strip() != "clear":
+        return out("usage: drafts clear   (remove every draft; one chat: draft CHAT)")
+    check(request({"@type": "clearAllDraftMessages", "exclude_secret_chats": True}), "all drafts cleared")
+
+
+# -- bots: profile texts, commands, rights, ownership
+
+def bot_arg(o):
+    return int(o["--bot"]) if o.get("--bot") else state["me"]["id"]
+
+
+def cmd_botinfo(rest):
+    usage = "usage: botinfo name|about|description [--bot ID] [--lang CODE] [TEXT]   (a bot account; no text reads it)"
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--bot": 1, "--lang": 1})
+    if not p or p[0] not in ("name", "about", "description"):
+        return out(usage)
+    what, lang, text = p[0], o.get("--lang", ""), " ".join(p[1:])
+    setter, getter, field = {"name": ("setBotName", "getBotName", "name"),
+                             "about": ("setBotInfoShortDescription", "getBotInfoShortDescription", "short_description"),
+                             "description": ("setBotInfoDescription", "getBotInfoDescription", "description")}[what]
+    if text:
+        if not check(request({"@type": setter, "bot_user_id": bot_arg(o), "language_code": lang, field: text})):
+            return
+    r = request({"@type": getter, "bot_user_id": bot_arg(o), "language_code": lang})
+    if check(r):
+        out("bot %s%s: %r" % (what, " (%s)" % lang if lang else "", r.get("text")))
+
+
+def command_scope(s):
+    if s in ("default", ""):
+        return {"@type": "botCommandScopeDefault"}
+    m = {"private": "botCommandScopeAllPrivateChats", "group": "botCommandScopeAllGroupChats",
+         "admins": "botCommandScopeAllChatAdministrators"}
+    if s in m:
+        return {"@type": m[s]}
+    kind, _, rest = s.partition(":")
+    if kind in ("chat", "chatadmins"):
+        chat = resolve_chat(rest)
+        return None if chat is None else {"@type": "botCommandScopeChat" if kind == "chat" else
+                                          "botCommandScopeChatAdministrators", "chat_id": chat}
+    if kind == "member":
+        c, _, u = rest.partition(":")
+        chat = resolve_chat(c)
+        return None if chat is None else {"@type": "botCommandScopeChatMember", "chat_id": chat, "user_id": int(u)}
+    raise ValueError("bad scope %r (default private group admins chat:CHAT chatadmins:CHAT member:CHAT:USER)" % s)
+
+
+def cmd_botcommands(rest):
+    usage = ("usage: botcommands get | set CMD=DESC... | reset  [--scope SCOPE] [--lang CODE]   (a bot account; SCOPE: default "
+             "private group admins chat:CHAT chatadmins:CHAT member:CHAT:USER)")
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--scope": 1, "--lang": 1})
+    if not p or p[0] not in ("get", "set", "reset"):
+        return out(usage)
+    scope = command_scope(o.get("--scope", "default"))
+    if scope is None:
+        return
+    lang = o.get("--lang", "")
+    if p[0] == "set":
+        cmds = []
+        for it in p[1:]:
+            c, sep, d = it.partition("=")
+            if not sep or not c:
+                return out(usage)
+            cmds.append({"@type": "botCommand", "command": c.lstrip("/"), "description": d})
+        check(request({"@type": "setCommands", "scope": scope, "language_code": lang, "commands": cmds}),
+              "commands set: %d" % len(cmds))
+    elif p[0] == "reset":
+        check(request({"@type": "deleteCommands", "scope": scope, "language_code": lang}), "commands reset")
+    else:
+        r = request({"@type": "getCommands", "scope": scope, "language_code": lang})
+        if check(r):
+            for c in r.get("commands", []):
+                out("/%s - %s" % (c.get("command"), c.get("description")))
+            out("%d command(s)" % len(r.get("commands", [])))
+
+
+def cmd_botrights(rest):
+    usage = "usage: botrights group|channel [RIGHT[=on|off]]...   (a bot account; the rights it asks for when added as admin)"
+    p = shlex.split(rest) if rest.strip() else []
+    if not p or p[0] not in ("group", "channel"):
+        return out(usage)
+    rights, left = parse_rights(p[1:])
+    if left:
+        return out("unknown right %r" % left[0])
+    key = "default_%s_administrator_rights" % p[0]
+    check(request({"@type": "setDefaultGroupAdministratorRights" if p[0] == "group"
+                   else "setDefaultChannelAdministratorRights", key: rights}), "default %s rights set" % p[0])
+
+
+def cmd_ownedbots(rest):
+    r = request({"@type": "getOwnedBots"})
+    if check(r):
+        print_users(r, "bot(s) owned")
+
+
+def cmd_botcanwrite(rest):
+    p = shlex.split(rest) if rest.strip() else []
+    uid = user_ref(p[0]) if p else None
+    if uid is None:
+        return out("usage: botcanwrite BOT [allow]   (may the bot write to you? `allow` lets it)") if not p else None
+    if len(p) > 1 and p[1] == "allow":
+        check(request({"@type": "allowBotToSendMessages", "bot_user_id": uid}), "bot allowed to write")
+    else:
+        r = request({"@type": "canBotSendMessages", "bot_user_id": uid})
+        if check(r):
+            out("bot %s can write to you" % uid)
+
+
+
 # --- command table ------------------------------------------------------------------------------------------------
 
 COMMANDS = {
@@ -5075,6 +6721,61 @@ COMMANDS.update({
     "ban": cmd_ban, "unban": cmd_unban, "kick": cmd_kick, "topic": cmd_topic, "report": cmd_report,
     "deletechat": cmd_deletechat,
 })
+
+COMMANDS.update({
+    "replied": cmd_replied, "props": cmd_props, "author": cmd_author, "linkinfo": cmd_linkinfo, "bydate": cmd_bydate,
+    "position": cmd_position, "positions": cmd_positions, "purge": cmd_purge, "sendas": cmd_sendas, "pollopt": cmd_pollopt,
+    "checklist": cmd_checklist, "readreactions": cmd_readreactions, "delreactions": cmd_delreactions,
+    "reportreaction": cmd_reportreaction, "searchsent": cmd_searchsent, "instantview": cmd_instantview,
+    "searchposts": cmd_searchposts, "chatsearch": cmd_chatsearch, "recentfound": cmd_recentfound, "similar": cmd_similar,
+    "checkusername": cmd_checkusername, "mypublic": cmd_mypublic, "discussion": cmd_discussion, "inactive": cmd_inactive,
+    "commongroups": cmd_commongroups, "protect": cmd_protect, "translatable": cmd_translatable,
+    "chatreactions": cmd_chatreactions, "defaultttl": cmd_defaultttl, "hidebar": cmd_hidebar,
+    "closefriends": cmd_closefriends, "findphone": cmd_findphone, "archivesettings": cmd_archivesettings,
+    "lang": cmd_lang, "appconfig": cmd_appconfig, "timezones": cmd_timezones, "phoneinfo": cmd_phoneinfo,
+    "option": cmd_option, "registerdevice": cmd_registerdevice, "autosave": cmd_autosave,
+    "autodownload": cmd_autodownload, "usernames": cmd_usernames, "maintab": cmd_maintab, "music": cmd_music,
+    "color": cmd_color, "fileinfo": cmd_fileinfo, "canceldownload": cmd_canceldownload, "deletefile": cmd_deletefile,
+    "storage": cmd_storage, "netstats": cmd_netstats, "downloads": downloads_cmd, "uploadfile": cmd_uploadfile,
+    "download": cmd_download2, "typing": cmd_typing2, "draft": cmd_draft2, "drafts": cmd_drafts,
+    "botinfo": cmd_botinfo, "botcommands": cmd_botcommands, "botrights": cmd_botrights, "ownedbots": cmd_ownedbots,
+    "botcanwrite": cmd_botcanwrite,
+})
+extend("saved", {"tags": saved_tags, "taglabel": saved_taglabel, "search": saved_search, "bydate": saved_bydate,
+                 "reorder": saved_reorder})
+extend("topchats", {"remove": topchats_remove})
+extend("group", {"upgrade": group_upgrade})
+extend("notify", {"exceptions": notify_exceptions, "reactions": notify_reactions})
+extend("pinchat", {"reorder": pinchat_reorder})
+extend("topic", {"info": topic_info, "history": topic_history, "link": topic_link, "pin": topic_pin,
+                 "unpin": lambda a: topic_pin(a, False), "reorder": topic_reorder, "notify": topic_notify,
+                 "hidegeneral": topic_hidegeneral, "readmentions": lambda a: topic_readall(a, "mention"),
+                 "readreactions": lambda a: topic_readall(a, "reaction"), "unpinall": lambda a: topic_readall(a, "unpin")})
+extend("folder", {"suggested": folder_suggested, "tags": folder_tags, "count": folder_count})
+extend("contact", {"addid": contact_addid, "note": contact_note, "imported": contact_imported, "reset": contact_reset,
+                   "link": contact_link, "importlink": contact_importlink, "photo": contact_photo,
+                   "suggestbirthday": contact_suggestbirthday, "share": contact_share})
+extend("privacy", {"readdate": privacy_readdate, "newchats": privacy_newchats})
+extend("sessions", {"confirm": sessions_confirm})
+extend("savedgifs", {"add": savedgifs_add, "rm": savedgifs_rm})
+SUBS["channel"] = set(CHAN_EXTRA) | {"new", "join", "joinlink", "checklink", "username", "photo", "slow", "invite", "links",
+                                     "revoke", "editlink", "deletelink", "forum", "transfer", "restrict", "requests", "approve",
+                                     "decline", "ban", "unban", "promote", "demote", "members", "log", "info", "hidemembers",
+                                     "find", "delete"}
+SUBS.update({"lang": {"list", "info", "strings", "sync", "use"}, "downloads": {"add", "list", "pause", "resume", "remove", "clear"},
+             "checklist": {"new", "add", "done", "undone", "edit", "show"}, "pollopt": {"list", "add", "del"},
+             "music": {"list", "add", "rm", "check"}, "storage": {"stats", "fast", "db", "optimize"},
+             "botinfo": {"name", "about", "description"}, "botcommands": {"get", "set", "reset"},
+             "botrights": {"group", "channel"}, "autosave": {"show", "set", "clear"}, "drafts": {"clear"},
+             "discussion": {"groups"}, "recentfound": {"add", "rm", "clear"}, "color": {"profile", "chat"}})
+SUBS["saved"] |= {"topics", "history", "pin", "del"}
+SUBS["topic"] |= {"new", "edit", "close", "reopen", "del", "list"}
+SUBS["folder"] |= {"new", "edit", "del", "list", "reorder"}
+SUBS["contact"] |= {"add", "del"}
+SUBS["group"] |= {"new", "add", "kick", "leave", "rename"}
+SUBS["notify"] |= {"private", "group", "channel", "chat", "reset"}
+SUBS["privacy"] |= {"show"}
+SUBS["sessions"] |= {"ttl", "canaccept"}
 HELP.update(PHASE4_HELP)
 HELP.update({
     "privacy": ("privacy show | privacy SETTING [all|contacts|nobody] [allow ID...] [deny ID...]",
@@ -5110,6 +6811,107 @@ HELP.update({
     "recent": ("recent [stickers|chats]", "recently used stickers, or recently opened chats"),
     "savedgifs": ("savedgifs", "list the saved GIFs"),
 })
+NEW_HELP = {
+    "replied": ("replied CHAT MSGID", "the message that a message replies to (getRepliedMessage; also a pinned or service target)"),
+    "props": ("props CHAT MSGID", "what you may do with a message: can_be_edited, can_be_deleted_for_all_users, ... (getMessageProperties)"),
+    "author": ("author CHAT MSGID", "the user behind a message sent on behalf of a channel or anonymous admin (getMessageAuthor)"),
+    "linkinfo": ("linkinfo URL", "what a t.me message link points to (getMessageLinkInfo): public, chat, message"),
+    "bydate": ("bydate CHAT TIME", "the last message no later than TIME (unix time, +SECONDS or YYYY-MM-DDTHH:MM)"),
+    "position": ("position CHAT MSGID FILTER", "1-based position of a message among those the filter finds (getChatMessagePosition)"),
+    "positions": ("positions CHAT FILTER [N]", "sparse positions of messages of a kind, for a media scroll bar"),
+    "purge": ("purge CHAT --from USER | purge CHAT --dates MIN MAX [--revoke]", "delete all messages of a sender (supergroups) or "
+              "between two dates (private chats, basic groups)"),
+    "sendas": ("sendas CHAT [SENDER]", "list who you may send as in a chat, or choose (user id or negative chat id)"),
+    "pollopt": ("pollopt list CHAT MSGID | add CHAT MSGID TEXT | del CHAT MSGID OPTION_ID", "option ids, add or delete a poll option"),
+    "checklist": ("checklist new CHAT TITLE TASK... [--others-add] [--others-done] | add CHAT MSGID TASK... | done|undone CHAT MSGID "
+                  "TASKID... | edit CHAT MSGID TITLE TASK... | show CHAT MSGID", "checklists (TDLib allows them to Premium accounts only)"),
+    "readreactions": ("readreactions CHAT", "mark every unread reaction of a chat as read"),
+    "delreactions": ("delreactions CHAT MSGID SENDER", "delete all reactions of one sender on a message (admins)"),
+    "reportreaction": ("reportreaction CHAT MSGID SENDER", "report the reactions of a sender on a message"),
+    "searchsent": ("searchsent QUERY [N]", "search the documents you sent (searchOutgoingDocumentMessages)"),
+    "instantview": ("instantview URL", "the instant view of a web page, if it has one (getWebPageInstantView)"),
+    "searchposts": ("searchposts QUERY [N]", "search the posts of public channels, with the free-search limits"),
+    "chatsearch": ("chatsearch QUERY [--server] [--type bot|channel] [--limit N]", "search chats by name (local, or on the server)"),
+    "recentfound": ("recentfound [QUERY] | add CHAT | rm CHAT | clear", "the list of recently found chats"),
+    "similar": ("similar CHAT", "channels similar to a channel (getChatSimilarChats) and how many"),
+    "checkusername": ("checkusername NAME [CHAT]", "may this public name be used for a new chat, or for CHAT (checkChatUsername)"),
+    "mypublic": ("mypublic [--location]", "the public chats you created"),
+    "discussion": ("discussion groups | discussion CHAT GROUP|off", "list the groups that can be a discussion group, link or unlink one"),
+    "inactive": ("inactive", "your inactive supergroups and channels (getInactiveSupergroupChats)"),
+    "commongroups": ("commongroups USER [N]", "the groups you share with a user"),
+    "protect": ("protect CHAT on|off", "forbid forwarding and saving of the messages of a chat (toggleChatHasProtectedContent)"),
+    "translatable": ("translatable CHAT on|off", "offer translation of the chat's messages (toggleChatIsTranslatable)"),
+    "chatreactions": ("chatreactions CHAT all|none|EMOJI... [--max N]", "which reactions a group or channel allows"),
+    "defaultttl": ("defaultttl [SECONDS|off]", "read or set the auto-delete time new chats get"),
+    "hidebar": ("hidebar CHAT", "hide the spam / add-contact bar of a chat (removeChatActionBar)"),
+    "closefriends": ("closefriends [USER... | clear]", "read or set the list of close friends"),
+    "findphone": ("findphone +PHONE", "look a user up by phone number without adding a contact"),
+    "archivesettings": ("archivesettings [new_unknown=on|off] [keep_unmuted=on|off] [keep_folders=on|off]",
+                        "the archive settings (archive new chats from unknown users, keep unmuted or folder chats archived)"),
+    "lang": ("lang list | info ID | strings ID KEY... | sync ID | use ID", "language packs: the list, one pack, some of its strings, "
+             "a synchronisation, and switching the pack in use"),
+    "appconfig": ("appconfig [KEY]", "the server's app config (getApplicationConfig): the number of keys, or one value"),
+    "timezones": ("timezones [N]", "the time zones the server lists (getTimeZones)"),
+    "phoneinfo": ("phoneinfo PREFIX", "country and format of a phone number prefix (digits)"),
+    "option": ("option NAME [VALUE]", "read or set a TDLib option (getOption, setOption); VALUE true|false, a number, or text"),
+    "registerdevice": ("registerdevice TOKEN", "register a push device token (a Firebase token) with the server"),
+    "autosave": ("autosave [show] | set private|group|channel|CHAT [photos=on|off] [videos=on|off] [maxvideo=BYTES] | clear",
+                 "auto-save settings of media to the gallery (stored on the server)"),
+    "autodownload": ("autodownload wifi|mobile|roaming on|off [maxphoto=B] [maxvideo=B] [maxother=B]", "auto-download settings per network"),
+    "usernames": ("usernames | toggle NAME on|off | reorder NAME...", "show your usernames, enable or disable a collectible one, reorder"),
+    "maintab": ("maintab [posts|gifts|media|files|links|music|voice|gifs]", "the tab your profile opens on"),
+    "music": ("music list [USER] | add PATH [--title T] [--performer P] | rm FILE_ID | check FILE_ID", "the audio list of a profile"),
+    "color": ("color ID [EMOJI_ID] | color profile ID [EMOJI_ID] | color chat CHAT ID [EMOJI_ID]", "name color, profile color, or a chat's color"),
+    "fileinfo": ("fileinfo FILE_ID", "what TDLib knows about a file: size, local path, download and upload state (getFile)"),
+    "canceldownload": ("canceldownload FILE_ID [--pending]", "stop a download"),
+    "deletefile": ("deletefile FILE_ID", "delete the local copy of a file"),
+    "storage": ("storage [stats | fast | db | optimize [--ttl S] [--size BYTES] [--count N]]", "storage statistics and clean-up"),
+    "netstats": ("netstats [reset]", "bytes sent and received by TDLib's file transfers"),
+    "downloads": ("downloads add FILE_ID CHAT MSGID | list [--active] [--completed] [QUERY] | pause|resume FILE_ID|all | remove FILE_ID "
+                  "[--cache] | clear [--active] [--completed] [--cache]", "TDLib's download manager"),
+    "uploadfile": ("uploadfile PATH [--type photo|video|audio|document|voice|animation|videonote] [--cancel]",
+                   "upload a file without sending it (preliminaryUploadFile) and wait for the end"),
+    "download": ("download FILE_ID [--offset N] [--limit N] [--priority 1-32] [--async]", "download a file (waits unless --async)"),
+    "typing": ("typing CHAT [ACTION] [--topic ID] [--progress PERCENT] [--emoji E]", "send a chat action: typing recordvideo uploadvideo "
+               "recordvoice uploadvoice uploadphoto uploaddocument choosesticker chooselocation choosecontact playgame recordvideonote "
+               "uploadvideonote emoji cancel (default typing)"),
+    "draft": ("draft CHAT [--reply MSGID] [--topic ID] [--md|--html] [--nopreview] [TEXT]", "set a chat's draft (reply, topic and "
+              "formatting options), or clear it when no text is given"),
+    "drafts": ("drafts clear", "delete every draft"),
+    "botinfo": ("botinfo name|about|description [--bot ID] [--lang CODE] [TEXT]", "a bot account's name, short description or "
+                "description, per language; without text it reads"),
+    "botcommands": ("botcommands get | set CMD=DESC... | reset [--scope SCOPE] [--lang CODE]", "a bot's commands for a scope "
+                    "(default private group admins chat:CHAT chatadmins:CHAT member:CHAT:USER) and language"),
+    "botrights": ("botrights group|channel [RIGHT[=on|off]]...", "the administrator rights a bot asks for when added to a group or channel"),
+    "ownedbots": ("ownedbots", "the bots you own (getOwnedBots)"),
+    "botcanwrite": ("botcanwrite BOT [allow]", "may the bot write to you; `allow` lets it"),
+}
+HELP.update(NEW_HELP)
+# existing commands that gained subcommands or options
+HELP["send"] = (HELP["send"][0], HELP["send"][1] + "; --topic ID sends into a forum topic (also reply and the send* media commands)")
+HELP["saved"] = (HELP["saved"][0] + " | tags [TOPIC] | taglabel EMOJI LABEL | search [QUERY] [--topic T] [--tag EMOJI] [--limit N] | "
+                 "bydate TOPIC TIME | reorder TOPIC...", HELP["saved"][1])
+HELP["topchats"] = (HELP["topchats"][0] + " | remove CATEGORY CHAT", HELP["topchats"][1])
+HELP["group"] = ("group new TITLE USER_ID... | add CHAT USER | kick CHAT USER | leave CHAT | rename CHAT TITLE | upgrade CHAT",
+                 "basic groups; `upgrade` makes a supergroup of it (messages.migrateChat)")
+HELP["notify"] = (HELP["notify"][0] + " | exceptions private|group|channel | reactions [messages=none|contacts|all] [stories=...] "
+                  "[polls=...] [sound=ID] [preview=on|off]", HELP["notify"][1])
+HELP["pinchat"] = (HELP["pinchat"][0] + " | reorder [main|archive] CHAT...", HELP["pinchat"][1])
+HELP["topic"] = (HELP["topic"][0] + " | info CHAT TOPIC | history CHAT TOPIC [N] | link CHAT TOPIC | pin|unpin CHAT TOPIC | reorder CHAT "
+                 "TOPIC... | notify CHAT TOPIC [mute=..] | hidegeneral CHAT on|off | readmentions|readreactions|unpinall CHAT TOPIC",
+                 HELP["topic"][1])
+HELP["folder"] = (HELP["folder"][0] + " | suggested | tags on|off | count ID", HELP["folder"][1])
+HELP["contact"] = ("contact add +PHONE FIRST [LAST] | del USER_ID | addid USER FIRST [LAST] [--share] | note USER [TEXT] | imported | "
+                   "reset | link | importlink TOKEN|URL | photo USER PATH [--suggest] | suggestbirthday USER [YYYY-]MM-DD | share USER",
+                   "contacts; the new forms work by user id and for notes, personal photos and contact links")
+HELP["privacy"] = (HELP["privacy"][0] + " | readdate [on|off] | newchats [on|off]", HELP["privacy"][1])
+HELP["sessions"] = (HELP["sessions"][0] + " | confirm SESSION_ID", HELP["sessions"][1])
+HELP["savedgifs"] = ("savedgifs | add FILE_ID | rm FILE_ID", "list, add or remove saved GIFs")
+HELP["channel"] = (HELP["channel"][0] if "channel" in HELP else "channel ...",
+                   "channels and supergroups; also: sign CHAT on|off [names] | jointosend CHAT on|off | joinrequest CHAT on|off | history CHAT "
+                   "visible|hidden | antispam CHAT on|off | gigagroup CHAT | reportspam CHAT MSGID... | notspam CHAT MSGID | usernames CHAT "
+                   "toggle NAME on|off|reorder NAME...|off | linkcounts CHAT | linkmembers CHAT LINK | deleterevoked CHAT [USER] | newprimary CHAT | "
+                   "viewastopics CHAT on|off | canowner | ownerafter CHAT")
 # commands handled inline in run_line (they change module state)
 INLINE = ("echo", "sleep", "raw", "watch", "online", "as", "quit", "exit")
 TRANSPARENT = ("expect", "set", "capture", "flush", "vars")     # do not start a new `expect` window
@@ -5276,6 +7078,10 @@ def setup_readline():
             pool = names + ["all"]
         elif words[0] in ("updates",):
             pool = ["on", "off", "only"] + sorted(norm_type(t) for t in UPDATE_FORMATS)
+        elif len(words) == 1 and words[0] in SUBS:
+            pool = sorted(SUBS[words[0]])
+        elif len(words) == 2 and words[0] == "typing":
+            pool = sorted(ACTIONS)
         else:
             pool = []
         m = [x for x in pool if x.startswith(text)]

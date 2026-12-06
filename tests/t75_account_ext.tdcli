@@ -1,0 +1,73 @@
+# phone: +6570007501
+# Row 207: archivesettings, privacy readdate/newchats, lang, appconfig, timezones, phoneinfo, option, registerdevice, autosave,
+# autodownload, sessions confirm, usernames, maintab, music, color.
+account B +6570007502 --first Bob
+as B me > BID
+me > AID
+echo --- archive, read date, new chats
+archivesettings
+expect re archive settings: new_unknown=(on|off)
+archivesettings new_unknown=on keep_unmuted=on keep_folders=off
+expect archive settings: new_unknown=on keep_unmuted=on keep_folders=off
+archivesettings new_unknown=off keep_unmuted=off
+expect new_unknown=off keep_unmuted=off
+privacy readdate off
+expect read date shown to others: off
+privacy readdate on
+expect read date shown to others: on
+privacy newchats
+expect re new chats from unknown users: (on|off)
+echo --- language, app config, time zones, phone info, options
+lang list
+expect re language|error
+lang info en
+expect re language en|error
+lang strings en lng_menu
+expect re string|error
+lang sync en
+expect re synchronized|error
+appconfig
+expect re app config: \d+ key
+timezones 3
+expect re time zone\(s\)
+phoneinfo 6570
+expect re phone info:
+option unix_time
+expect re option unix_time = \d+
+option disable_top_chats true
+expect option disable_top_chats = true
+option disable_top_chats false
+echo --- device, autosave, autodownload
+registerdevice fcm-token-75
+expect re device registered|error
+autosave
+expect re exception\(s\)
+autosave set private photos=on videos=on maxvideo=5000000
+expect autosave settings set
+autosave
+expect re private: photos=on videos=on
+autosave clear
+expect autosave exceptions cleared
+autodownload wifi on maxphoto=500000
+expect auto-download wifi on
+echo --- sessions, usernames, tab, colors
+sessions confirm 123
+expect error
+usernames
+expect re usernames: active=
+usernames toggle nosuchname off
+expect error
+maintab media
+expect main profile tab: media
+maintab posts
+color 3
+expect re name color set|error
+color profile 2
+expect re profile color set|error
+music list
+expect re audio\(s\)
+music add tests/data/song.mp3 --title Song75 --performer Me
+expect re audio added|error
+music list
+music check 99999
+expect re profile audio|error

@@ -1,0 +1,62 @@
+# phone: +6570007301
+# Row 207: sign, jointosend, joinrequest, history, antispam, gigagroup, reportspam, notspam, usernames, linkcounts, linkmembers,
+# deleterevoked, newprimary, canowner, ownerafter.
+account B +6570007302 --first Bob
+as B me > BID
+me > AID
+send +6570007302 hello bob
+as B wait hello bob 10
+channel new Sign73 > CH
+channel sign $CH on names
+expect signatures on
+channel sign $CH off
+expect signatures off
+supergroup new Mega73 talk > SG
+channel jointosend $SG on
+expect join to send on
+channel joinrequest $SG on
+expect join by request on
+channel joinrequest $SG off
+expect join by request off
+channel history $SG hidden
+expect history hidden for new members
+channel history $SG visible
+expect history visible for new members
+channel antispam $SG on
+expect re aggressive anti-spam on|error
+echo --- usernames
+channel username $SG mega73pub
+channel usernames $SG toggle mega73pub off
+expect re error|username mega73pub off
+channel usernames $SG reorder mega73pub
+expect re error|usernames reordered
+channel usernames $SG off
+expect re error|all usernames disabled
+echo --- spam reports
+channel username $SG mega73two
+as B channel join @mega73two
+send $SG x1 > X1
+as B send @mega73two spam text > S1
+sleep 1
+as B capture BSG chat
+channel reportspam $SG $X1
+expect re reported as spam|error
+channel notspam $SG $X1
+expect re false positive reported|error
+echo --- invite links
+channel newprimary $SG
+expect re new primary link: https://\S+
+channel invite $SG
+expect re invite link: (https://\S+)
+channel linkcounts $SG
+expect re administrator\(s\) with links
+channel links $SG
+channel deleterevoked $SG
+expect revoked links deleted
+channel canowner
+expect re can transfer ownership: \w+
+channel ownerafter $SG
+expect re owner after leaving|error
+echo --- gigagroup
+channel gigagroup $SG
+expect re converted to broadcast group|error

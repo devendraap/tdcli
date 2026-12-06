@@ -1,0 +1,84 @@
+# phone: +6570007601
+# Row 207: fileinfo, uploadfile, download options, downloads, storage, netstats, deletefile, canceldownload, savedgifs add/rm,
+# saved search/tags/bydate/reorder.
+account B +6570007602 --first Bob
+as B me > BID
+me > AID
+send +6570007602 hello
+as B wait hello 10
+as B capture BCH chat
+echo --- upload without sending
+uploadfile tests/data/note.txt
+expect re upload: file \d+ size=\d+
+expect re uploaded=\d+ remote=yes
+uploadfile tests/data/pic1.png --type photo --cancel
+expect re upload cancelled|error
+uploadfile tests/data/none.bin
+expect no such file
+echo --- send a file, download it in parts, inspect it
+sendfile $BID tests/data/note.txt a note
+as B wait <Document> a note 10
+as B capture BF file
+as B fileinfo $BF
+as B expect re file \d+ size=\d+
+as B download $BF --offset 0 --limit 5 --async
+as B expect re download started|downloaded
+as B download $BF
+as B expect downloaded:
+as B fileinfo $BF
+as B expect re completed=yes
+as B downloads add $BF $BCH 0
+as B expect re error|added to downloads
+as B downloads list
+as B expect re download\(s\)
+as B downloads pause all
+as B expect re paused|error
+as B downloads resume all
+as B downloads remove $BF
+as B expect removed from downloads
+as B downloads clear --completed
+as B expect downloads cleared
+as B storage fast
+as B expect re storage: files=
+as B storage
+as B expect re storage: \d+ byte
+as B storage db
+as B expect database statistics
+as B storage optimize --ttl 100000
+as B expect re optimized
+as B netstats
+as B expect re network: \d+ entr
+as B canceldownload $BF
+as B expect download cancelled
+as B deletefile $BF
+as B expect local file deleted
+as B netstats reset
+as B expect network statistics reset
+echo --- saved GIFs
+sendanimation $BID tests/data/clip.mp4 an animation
+as B wait <Animation> 10
+as B capture BAN file
+as B savedgifs add $BAN
+as B expect re saved GIF added|error
+as B savedgifs
+as B savedgifs rm $BAN
+as B expect re saved GIF removed|error
+echo --- saved messages: tags, search, by date, reorder
+me > ME
+send $ME note to self one > N1
+send $ME note to self two > N2
+react $ME $N1 👍
+saved tags
+expect re tag|error
+saved taglabel 👍 Tea
+expect re tag label set|error
+saved search note
+expect re 2 match\(es\)
+saved search --tag 👍 --limit 5
+expect re match\(es\)|error
+saved topics
+expect re topic\(s\)
+saved bydate $ME +10
+expect re error|id=
+saved reorder $ME
+expect re pinned topics set|error

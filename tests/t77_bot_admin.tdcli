@@ -1,0 +1,56 @@
+# phone: +6570007701
+# Row 207: a bot account's botinfo (name, about, description), botcommands (scopes, languages), botrights, ownedbots, botcanwrite.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Admin Bot
+wait choose a username 15
+send @BotFather tdcliadm77bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+me > AID
+open @tdcliadm77bot
+echo --- name, about, description
+as bot botinfo name Admin Bot Renamed
+as bot expect re bot name: 'Admin Bot Renamed'|error
+as bot botinfo about Short about text
+as bot expect re bot about: 'Short about text'|error
+as bot botinfo description A longer description of the bot
+as bot expect re bot description: 'A longer description of the bot'|error
+as bot botinfo about --lang de Kurz
+as bot expect re bot about \(de\): 'Kurz'|error
+as bot botinfo name
+as bot expect re bot name|error
+echo --- commands per scope and language
+as bot botcommands set start=Begin help=Show_help
+as bot expect commands set: 2
+as bot botcommands get
+as bot expect /start - Begin
+as bot botcommands set admin=Admin_only --scope admins
+as bot expect commands set: 1
+as bot botcommands get --scope admins
+as bot expect /admin - Admin_only
+as bot botcommands set hallo=Hallo_Welt --lang de
+as bot botcommands get --lang de
+as bot expect /hallo - Hallo_Welt
+as bot botcommands reset --scope admins
+as bot expect commands reset
+as bot botcommands get --scope admins
+as bot expect 0 command(s)
+as bot botcommands get --scope bogus
+as bot expect bad arguments
+echo --- rights, owned bots, may the bot write
+as bot botrights group manage delete pin
+as bot expect default group rights set
+as bot botrights channel post edit
+as bot expect default channel rights set
+as bot botrights group nonsense
+as bot expect unknown right
+ownedbots
+expect re tdcliadm77bot|bot\(s\) owned
+botcanwrite $BOTID
+expect re bot \d+ can write to you|error
+botcanwrite $BOTID allow
+expect re bot allowed to write|error

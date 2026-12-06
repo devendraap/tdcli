@@ -57,6 +57,15 @@ a user id or `@username`.
               terminate | logout | online on|off
     Phase 5   auth | qrconfirm | mailcode | ttl | deleteaccount | changephone | birthdate | emojistatus | proxy | stickers |
               recent | savedgifs
+    Row 207   replied | props | author | linkinfo | bydate | position | positions | purge | sendas | pollopt | checklist |
+              readreactions | delreactions | reportreaction | searchsent | instantview | searchposts | chatsearch | recentfound |
+              similar | checkusername | mypublic | discussion | inactive | commongroups | protect | translatable | chatreactions |
+              defaultttl | hidebar | closefriends | findphone | archivesettings | lang | appconfig | timezones | phoneinfo | option |
+              registerdevice | autosave | autodownload | usernames | maintab | music | color | fileinfo | canceldownload |
+              deletefile | storage | netstats | downloads | uploadfile | drafts | botinfo | botcommands | botrights | ownedbots |
+              botcanwrite; new subcommands of topic, channel, contact, saved, folder, notify, pinchat, group, privacy, sessions,
+              savedgifs, topchats; options `--topic` (send, reply, send*, typing, draft), `typing ACTION`, `download --offset
+              --limit --async`
     Scripts   set | vars | capture | flush | wait | waitfor | expect | echo | sleep | timeout | nowait | updates | watch | raw
     Accounts  account | accounts | as
     Bots      inline | sendinline | keyboard | press | pressurl | switchinline | start | commands | menu

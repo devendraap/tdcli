@@ -1,0 +1,40 @@
+# phone: +6570007401
+# Row 207: contact addid/note/imported/reset/link/importlink/photo/suggestbirthday/share, closefriends, findphone.
+account B +6570007402 --first Bob
+account C +6570007403 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+echo --- find a user by phone, add by id
+findphone +6570007402
+expect re user \d+ Bob
+contact addid $BID Bobby Builder --share
+expect contact added
+contacts
+expect Bobby
+contact note $BID Likes tea
+expect note set
+contact note $BID
+expect note cleared
+contact imported
+expect re imported contacts: \d+
+echo --- close friends
+closefriends $BID
+expect re close friend\(s\)
+closefriends clear
+expect close friends set: 0
+echo --- contact link and token
+as B contact link
+as B expect re user link: \S+
+as B capture BLINK re user link: (\S+)
+contact importlink $BLINK
+expect re user \d+ Bob
+echo --- photo and birthday for a contact
+contact photo $BID tests/data/pic1.png
+expect personal photo set
+contact suggestbirthday $BID 1990-05-17
+expect re birthdate suggested|error
+contact share $BID
+expect re phone number shared|error
+contact reset
+expect imported contacts cleared

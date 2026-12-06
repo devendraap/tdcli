@@ -1,0 +1,77 @@
+# phone: +6570007001
+# Row 207: sending into a forum topic (--topic), topic info/history/link/pin/reorder/notify/hidegeneral/read*, chat actions and
+# drafts with a topic, channel viewastopics.
+account B +6570007002 --first Bob
+as B me > BID
+me > AID
+send +6570007002 hi
+as B wait hi 10
+supergroup new Forum7 talk > SG
+channel forum $SG on
+expect forum on
+channel username $SG forum70topic
+as B channel join @forum70topic
+as B expect joined
+echo --- topics and sending into one
+topic new $SG Alpha > T1
+topic new $SG Beta > T2
+send $SG --topic $T1 hello alpha > M1
+expect sent: message id
+as B wait hello alpha 10
+reply $SG $M1 --topic $T1 reply in alpha > M2
+expect replied: message id
+send $SG --topic $T2 hello beta
+expect sent: message id
+sendfile $SG tests/data/note.txt --topic $T2 a file in beta
+expect sent file: message id
+echo --- topic history and info
+topic history $SG $T1
+expect hello alpha
+expect reply in alpha
+expect not hello beta
+topic history $SG $T2 5
+expect hello beta
+topic info $SG $T1
+expect re topic \d+ 'Alpha'
+topic link $SG $T1
+expect re link: https://\S+
+echo --- pin, reorder, notify, general topic
+topic pin $SG $T1
+expect topic pinned
+topic info $SG $T1
+expect pinned
+topic pin $SG $T2
+topic reorder $SG $T2 $T1
+expect pinned topics set
+topic unpin $SG $T2
+expect topic unpinned
+topic notify $SG $T1 mute=600
+expect topic notification settings set
+topic info $SG $T1
+expect mute_for=600
+topic hidegeneral $SG on
+expect general topic hidden
+topic hidegeneral $SG off
+expect general topic shown
+echo --- read all, unpin all
+topic readmentions $SG $T1
+expect done
+topic readreactions $SG $T1
+expect done
+topic unpinall $SG $T1
+expect done
+echo --- chat actions and drafts with a topic
+typing $SG recordvoice --topic $T1
+expect recordvoice sent
+typing $SG uploadphoto --topic $T1 --progress 30
+expect uploadphoto sent
+typing $SG nonsense
+expect unknown action
+draft $SG --topic $T1 draft in alpha
+expect draft set
+draft $SG --topic $T1
+expect draft cleared
+channel viewastopics $SG off
+expect view as topics off
+channel viewastopics $SG on
+expect view as topics on
