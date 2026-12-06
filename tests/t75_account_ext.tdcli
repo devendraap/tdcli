@@ -19,13 +19,13 @@ privacy newchats
 expect re new chats from unknown users: (on|off)
 echo --- language, app config, time zones, phone info, options
 lang list
-expect re language|error
+expect re language en 'English' \(English\) strings=\d+ official
 lang info en
-expect re language en|error
+expect re language en 'English' .* translated=\d+
 lang strings en lng_menu
-expect re string|error
+expect re string lng_menu = 
 lang sync en
-expect re synchronized|error
+expect language pack synchronized
 appconfig
 expect re app config: \d+ key
 timezones 3
@@ -39,7 +39,7 @@ expect option disable_top_chats = true
 option disable_top_chats false
 echo --- device, autosave, autodownload
 registerdevice fcm-token-75
-expect re device registered|error
+expect re device registered: receiver id \d+
 autosave
 expect re exception\(s\)
 autosave set private photos=on videos=on maxvideo=5000000
@@ -54,20 +54,22 @@ echo --- sessions, usernames, tab, colors
 sessions confirm 123
 expect error
 usernames
-expect re usernames: active=
+expect usernames: active=[] disabled=[] editable=-
 usernames toggle nosuchname off
 expect error
 maintab media
-expect main profile tab: media
+expect error 400 Invalid profile tab
 maintab posts
+expect main profile tab: posts
 color 3
-expect re name color set|error
+expect name color set
 color profile 2
-expect re profile color set|error
+expect profile color set
 music list
 expect re audio\(s\)
 music add tests/data/song.mp3 --title Song75 --performer Me
-expect re audio added|error
+expect audio added to the profile
 music list
+expect re audio file=\d+ Me - Song75
 music check 99999
-expect re profile audio|error
+expect error

@@ -10,9 +10,9 @@ as B capture BCH chat
 echo --- upload without sending
 uploadfile tests/data/note.txt
 expect re upload: file \d+ size=\d+
-expect re uploaded=\d+ remote=yes
+expect re uploaded=20 upload_done
 uploadfile tests/data/pic1.png --type photo --cancel
-expect re upload cancelled|error
+expect upload cancelled
 uploadfile tests/data/none.bin
 expect no such file
 echo --- send a file, download it in parts, inspect it
@@ -22,17 +22,18 @@ as B capture BF file
 as B fileinfo $BF
 as B expect re file \d+ size=\d+
 as B download $BF --offset 0 --limit 5 --async
-as B expect re download started|downloaded
+as B expect re download started: file \d+
 as B download $BF
 as B expect downloaded:
 as B fileinfo $BF
 as B expect re completed=yes
-as B downloads add $BF $BCH 0
-as B expect re error|added to downloads
+as B capture BFM message
+as B downloads add $BF $BCH $BFM
+as B expect added to downloads
 as B downloads list
 as B expect re download\(s\)
 as B downloads pause all
-as B expect re paused|error
+as B expect all downloads paused
 as B downloads resume all
 as B downloads remove $BF
 as B expect removed from downloads
@@ -56,29 +57,32 @@ as B netstats reset
 as B expect network statistics reset
 echo --- saved GIFs
 sendanimation $BID tests/data/clip.mp4 an animation
-as B wait <Animation> 10
-as B capture BAN file
-as B savedgifs add $BAN
-as B expect re saved GIF added|error
-as B savedgifs
-as B savedgifs rm $BAN
-as B expect re saved GIF removed|error
+capture AN file
+savedgifs add $AN
+expect error 400 Can save only sent animations
+savedgifs
+expect 0 saved gif(s)
+savedgifs rm $AN
+expect saved GIF removed
 echo --- saved messages: tags, search, by date, reorder
 me > ME
 send $ME note to self one > N1
 send $ME note to self two > N2
 react $ME $N1 👍
 saved tags
-expect re tag|error
+expect tag 👍 label='' count=1
 saved taglabel 👍 Tea
-expect re tag label set|error
+expect tag label set
+saved tags
+expect tag 👍 label='Tea' count=1
 saved search note
 expect re 2 match\(es\)
+# TC-24: searching Saved Messages by tag finds nothing, although `saved tags` counts one message
 saved search --tag 👍 --limit 5
-expect re match\(es\)|error
+expect 0 match(es)
 saved topics
 expect re topic\(s\)
 saved bydate $ME +10
-expect re error|id=
+expect re id=\d+
 saved reorder $ME
-expect re pinned topics set|error
+expect re pinned topics set to \[\d+\]

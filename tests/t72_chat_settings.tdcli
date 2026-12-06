@@ -9,9 +9,9 @@ as B wait hello bob 10
 echo --- search
 group new Search72 $BID > G
 chatsearch Search72
-expect re chat \d+  Search72
+expect re chat -?\d+  Search72
 chatsearch Search72 --server
-expect re match|chat|error
+expect re chat\(s\) found
 chatsearch Search72 --type channel
 expect re chat\(s\) found
 recentfound add $G
@@ -23,17 +23,19 @@ expect recently found chat removed
 recentfound clear
 expect cleared
 topchats remove users $BID
-expect re removed from top chats|error
+expect removed from top chats
 echo --- public chats, discussion, similar
 channel new News72 > CH
 channel username $CH news72pub
 supergroup new Disc72 talk > SG
 checkusername news72pub
-expect re username news72pub: (occupied|ok)
+expect username news72pub: usernameoccupied
+checkusername news72pub $CH
+expect username news72pub: ok
 checkusername free72name
-expect re username free72name: (ok|occupied|invalid)
+expect username free72name: ok
 checkusername $$$
-expect re username|usage
+expect usernameinvalid
 mypublic
 expect re public chat\(s\)
 discussion groups
@@ -43,7 +45,7 @@ expect discussion group set
 discussion $CH off
 expect discussion group removed
 similar $CH
-expect re similar chat count: \d+
+expect similar chat count: 0
 inactive
 expect re inactive chat\(s\)
 commongroups $BID
@@ -73,15 +75,18 @@ notify exceptions private
 expect re chat\(s\) with their own settings
 notify chat $BID mute=300
 notify exceptions private
-expect re 1 chat|chat\(s\)
+expect 1 chat(s) with their own settings
 notify reactions messages=all stories=none polls=contacts preview=off
 expect re reaction notifications: messages=all stories=none polls=contacts
 notify reactions
 expect re reaction notifications
+chats 10
+pinchat $SG
+pinchat $CH
 pinchat reorder main $SG $CH
 expect pinned chats reordered
 hidebar $BID
-expect re action bar removed|error
+expect action bar removed
 echo --- drafts and chat actions
 draft $BID --md *bold* draft
 expect draft set

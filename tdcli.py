@@ -619,6 +619,12 @@ def text_of(content):
         return "* topic created: %r" % content.get("name")
     if t == "messageForumTopicEdited":
         return "* topic edited: %r" % content.get("name")
+    if t == "messageSuggestBirthdate":
+        b = content.get("birthdate") or {}
+        return "* birthdate suggested: %s%02d-%02d" % ("%04d-" % b["year"] if b.get("year") else "", b.get("month", 0),
+                                                       b.get("day", 0))
+    if t == "messageForumTopicIsHiddenToggled":
+        return "* general topic %s" % ("hidden" if content.get("is_hidden") else "shown")
     if t == "messageForumTopicIsClosedToggled":
         return "* topic %s" % ("closed" if content.get("is_closed") else "reopened")
     return "<%s>" % t
@@ -2730,14 +2736,16 @@ def cmd_album(rest):
 
 PAGE = int(os.environ.get("TDCLI_PAGE", "100"))    # results asked per page by history, search and ranges (tests use less)
 POLL_SPEC = {"--public": 0, "--multi": 0, "--quiz": 1, "--explanation": 1, "--period": 1, "--close": 1,
-             "--revote": 0, "--silent": 0, "--protect": 0}
+             "--revote": 0, "--silent": 0, "--protect": 0, "--shuffle": 0, "--hide-results": 0, "--members-only": 0,
+             "--description": 1, "--countries": 1, "--topic": 1}
 
 
 def cmd_poll(rest):
     p, o = split_opts(shlex.split(rest), POLL_SPEC)
     if len(p) < 4:
         return out("usage: poll CHAT QUESTION OPTION OPTION... [--public] [--multi] [--quiz INDEX[,INDEX]] "
-                   "[--explanation TEXT] [--period SECONDS] [--close TIME] [--revote]")
+                   "[--explanation TEXT] [--period SECONDS] [--close TIME] [--revote] [--shuffle] [--hide-results] "
+                   "[--members-only] [--description TEXT] [--countries CC,CC] [--topic ID]")
     chat = resolve_chat(p[0])
     if chat is None:
         return
@@ -2750,6 +2758,10 @@ def cmd_poll(rest):
                         "options": [{"@type": "inputPollOption", "text": ftext(x)} for x in p[2:]],
                         "is_anonymous": not o.get("--public"), "allows_multiple_answers": bool(o.get("--multi")),
                         "allows_revoting": bool(o.get("--revote")),
+                        "description": ftext(o.get("--description", "")), "media": None,
+                        "members_only": bool(o.get("--members-only")), "shuffle_options": bool(o.get("--shuffle")),
+                        "hide_results_until_closes": bool(o.get("--hide-results")),
+                        "country_codes": o["--countries"].split(",") if o.get("--countries") else [],
                         "type": ptype, "open_period": int(o.get("--period", 0)),
                         "close_date": parse_time(o["--close"]) if o.get("--close") else 0,
                         "is_closed": False}, label="poll", options=send_options(o))
@@ -6167,7 +6179,8 @@ def cmd_option(rest):
             return
     r = request({"@type": "getOption", "name": p[0]})
     if check(r):
-        out("option %s = %s" % (p[0], r.get("value", "(empty)") if r["@type"] != "optionValueEmpty" else "(empty)"))
+        v = r.get("value", "(empty)") if r["@type"] != "optionValueEmpty" else "(empty)"
+        out("option %s = %s" % (p[0], str(v).lower() if isinstance(v, bool) else v))
 
 
 def cmd_registerdevice(rest):
@@ -6265,8 +6278,9 @@ def cmd_usernames(rest):
     elif not p:
         u = request({"@type": "getMe"})
         us = u.get("usernames") or {}
-        out("usernames: active=%s disabled=%s editable=%s" % (us.get("active_usernames"), us.get("disabled_usernames"),
-                                                              us.get("editable_username")))
+        out("usernames: active=%s disabled=%s editable=%s" % (us.get("active_usernames") or [],
+                                                              us.get("disabled_usernames") or [],
+                                                              us.get("editable_username") or "-"))
     else:
         out(usage)
 
@@ -6342,10 +6356,11 @@ def cmd_color(rest):
 
 def file_text(f):
     lo, rm = f.get("local") or {}, f.get("remote") or {}
-    return "file %s size=%s expected=%s local=%s downloaded=%s downloading=%s completed=%s uploading=%s uploaded=%s remote=%s" % (
+    return "file %s size=%s expected=%s local=%s downloaded=%s downloading=%s completed=%s uploading=%s uploaded=%s upload_done=%s remote=%s" % (
         f.get("id"), f.get("size"), f.get("expected_size"), lo.get("path") or "-", lo.get("downloaded_size"),
         "yes" if lo.get("is_downloading_active") else "no", "yes" if lo.get("is_downloading_completed") else "no",
-        "yes" if rm.get("is_uploading_active") else "no", rm.get("uploaded_size"), "yes" if rm.get("id") else "no")
+        "yes" if rm.get("is_uploading_active") else "no", rm.get("uploaded_size"),
+        "yes" if rm.get("is_uploading_completed") else "no", "yes" if rm.get("id") else "no")
 
 
 def cmd_fileinfo(rest):
@@ -6468,7 +6483,11 @@ def cmd_uploadfile(rest):
     fid = r["id"]
     publish("file", fid)
     deadline = time.time() + max(30, REQ_TIMEOUT[0])
-    while time.time() < deadline and not (r.get("remote") or {}).get("is_uploading_completed"):
+    def finished(x):    # TDLib keeps is_uploading_completed false for a file nobody has been sent yet: uploaded_size == size
+        rm = x.get("remote") or {}
+        return rm.get("is_uploading_completed") or (not rm.get("is_uploading_active") and x.get("size")
+                                                     and rm.get("uploaded_size", 0) >= x["size"])
+    while time.time() < deadline and not finished(r):
         time.sleep(0.5)
         r = request({"@type": "getFile", "file_id": fid})
         if is_error(r):
@@ -6888,6 +6907,9 @@ NEW_HELP = {
 }
 HELP.update(NEW_HELP)
 # existing commands that gained subcommands or options
+HELP["poll"] = (HELP["poll"][0] + " [--shuffle] [--hide-results] [--members-only] [--description TEXT] [--countries CC,CC] [--topic ID]",
+                HELP["poll"][1] + "; --shuffle shuffles the options for each voter, --hide-results hides them until the poll closes, "
+                "--members-only limits voting to members, --countries limits it to countries")
 HELP["send"] = (HELP["send"][0], HELP["send"][1] + "; --topic ID sends into a forum topic (also reply and the send* media commands)")
 HELP["saved"] = (HELP["saved"][0] + " | tags [TOPIC] | taglabel EMOJI LABEL | search [QUERY] [--topic T] [--tag EMOJI] [--limit N] | "
                  "bydate TOPIC TIME | reorder TOPIC...", HELP["saved"][1])

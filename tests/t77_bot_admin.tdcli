@@ -14,15 +14,15 @@ me > AID
 open @tdcliadm77bot
 echo --- name, about, description
 as bot botinfo name Admin Bot Renamed
-as bot expect re bot name: 'Admin Bot Renamed'|error
+as bot expect re bot name: 'Admin Bot Renamed'
 as bot botinfo about Short about text
-as bot expect re bot about: 'Short about text'|error
+as bot expect re bot about: 'Short about text'
 as bot botinfo description A longer description of the bot
-as bot expect re bot description: 'A longer description of the bot'|error
+as bot expect re bot description: 'A longer description of the bot'
 as bot botinfo about --lang de Kurz
-as bot expect re bot about \(de\): 'Kurz'|error
+as bot expect re bot about \(de\): 'Kurz'
 as bot botinfo name
-as bot expect re bot name|error
+as bot expect re bot name
 echo --- commands per scope and language
 as bot botcommands set start=Begin help=Show_help
 as bot expect commands set: 2
@@ -49,8 +49,10 @@ as bot expect default channel rights set
 as bot botrights group nonsense
 as bot expect unknown right
 ownedbots
-expect re tdcliadm77bot|bot\(s\) owned
+expect re 1 bot\(s\) owned
 botcanwrite $BOTID
-expect re bot \d+ can write to you|error
+expect error 404
 botcanwrite $BOTID allow
-expect re bot allowed to write|error
+expect bot allowed to write
+botcanwrite $BOTID
+expect re bot \d+ can write to you

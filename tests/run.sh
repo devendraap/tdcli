@@ -9,7 +9,7 @@
 #   which scripts read with `mailcode ADDRESS` through TDCLI_OPERATOR_LOG), "# exit: N" the exit status the script must end with (default 0; a failed
 #   expect or wait gives 1, so a script that tests a failure says "# exit: 1").
 # Environment: HORN_REPO (default /Users/dparhate/Desktop/horn), NODE_BIN (default /tmp/horn-target/node/debug/horn-node),
-# TDCLI_LIB (libtdjson), PY (python3), FORCE_PTY=1 (run the pty test also when scripts are named), NO_PTY=1. The patched TDLib dials 127.0.0.1:8443 only, so the node listens there and one
+# TDCLI_LIB (libtdjson), TDCLI_NODE_WAIT (node start-up polls of 0.25 s, default 240), PY (python3), FORCE_PTY=1 (run the pty test also when scripts are named), NO_PTY=1. The patched TDLib dials 127.0.0.1:8443 only, so the node listens there and one
 # run at a time holds /tmp/r4-flow.lock (the lock the R4 flows use).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -52,7 +52,7 @@ start_node() {   # $1: extra node environment (NAME=VALUE ...) of the scripts ab
   # shellcheck disable=SC2086
   env HORN_NODE_CALL_LOG=$RUN/calls.jsonl $NODE_ENV "$BIN" > "$RUN/node.out" 2>> "$RUN/node.err" &
   SRV=$!
-  for i in $(seq 1 240); do
+  for i in $(seq 1 ${TDCLI_NODE_WAIT:-240}); do   # 0.25 s each: 60 s, more on a loaded machine
     grep -q '"kind":"listening"' "$RUN/node.out" 2>/dev/null && break
     kill -0 $SRV 2>/dev/null || { echo "node did not start"; tail -5 "$RUN/node.err"; exit 2; }
     sleep 0.25

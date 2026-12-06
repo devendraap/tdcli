@@ -10,8 +10,8 @@ findphone +6570007402
 expect re user \d+ Bob
 contact addid $BID Bobby Builder --share
 expect contact added
-contacts
-expect Bobby
+call getUser {"user_id": $BID}
+expect re "first_name": "Bobby"
 contact note $BID Likes tea
 expect note set
 contact note $BID
@@ -33,8 +33,9 @@ echo --- photo and birthday for a contact
 contact photo $BID tests/data/pic1.png
 expect personal photo set
 contact suggestbirthday $BID 1990-05-17
-expect re birthdate suggested|error
+expect birthdate suggested
+
 contact share $BID
-expect re phone number shared|error
+expect error 400 CONTACT_REQ_MISSING
 contact reset
 expect imported contacts cleared

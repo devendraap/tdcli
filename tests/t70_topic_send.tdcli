@@ -23,7 +23,7 @@ expect replied: message id
 send $SG --topic $T2 hello beta
 expect sent: message id
 sendfile $SG tests/data/note.txt --topic $T2 a file in beta
-expect sent file: message id
+expect sent document: message id
 echo --- topic history and info
 topic history $SG $T1
 expect hello alpha
@@ -41,7 +41,7 @@ expect topic pinned
 topic info $SG $T1
 expect pinned
 topic pin $SG $T2
-topic reorder $SG $T2 $T1
+topic reorder $SG $T1 $T2
 expect pinned topics set
 topic unpin $SG $T2
 expect topic unpinned

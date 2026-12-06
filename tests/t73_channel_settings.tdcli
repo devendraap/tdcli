@@ -15,23 +15,25 @@ supergroup new Mega73 talk > SG
 channel jointosend $SG on
 expect join to send on
 channel joinrequest $SG on
-expect join by request on
-channel joinrequest $SG off
-expect join by request off
+expect error 400 CHAT_PUBLIC_REQUIRED
 channel history $SG hidden
 expect history hidden for new members
 channel history $SG visible
 expect history visible for new members
 channel antispam $SG on
-expect re aggressive anti-spam on|error
+expect error 400 The supergroup is too small
 echo --- usernames
 channel username $SG mega73pub
+channel joinrequest $SG on
+expect join by request on
+channel joinrequest $SG off
+expect join by request off
 channel usernames $SG toggle mega73pub off
-expect re error|username mega73pub off
+expect error 400 Wrong username specified
 channel usernames $SG reorder mega73pub
-expect re error|usernames reordered
+expect usernames reordered
 channel usernames $SG off
-expect re error|all usernames disabled
+expect all usernames disabled
 echo --- spam reports
 channel username $SG mega73two
 as B channel join @mega73two
@@ -40,9 +42,9 @@ as B send @mega73two spam text > S1
 sleep 1
 as B capture BSG chat
 channel reportspam $SG $X1
-expect re reported as spam|error
+expect reported as spam
 channel notspam $SG $X1
-expect re false positive reported|error
+expect false positive reported
 echo --- invite links
 channel newprimary $SG
 expect re new primary link: https://\S+
@@ -54,9 +56,9 @@ channel links $SG
 channel deleterevoked $SG
 expect revoked links deleted
 channel canowner
-expect re can transfer ownership: \w+
+expect error 400 PEER_ID_INVALID
 channel ownerafter $SG
-expect re owner after leaving|error
+expect re owner after leaving: \d+
 echo --- gigagroup
 channel gigagroup $SG
-expect re converted to broadcast group|error
+expect converted to broadcast group

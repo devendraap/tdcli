@@ -20,7 +20,7 @@ props $BID $M1
 expect re can_be_edited=yes
 expect re can_be_deleted_for_all_users=yes
 author $BID $M1
-expect re author:|error
+expect error
 echo --- link info
 supergroup new Info71 talk > SG
 channel username $SG info71pub
@@ -31,68 +31,81 @@ linkinfo https://t.me/info71pub/1
 expect re link: public=yes
 send $SG --html <b>bold</b> text
 linkinfo https://t.me/info71pub/9999
-expect re link:|error
+expect link: public=yes chat=$SG message=none
 echo --- bydate, position, positions
 bydate $SG +10
 expect re id=\d+
 bydate $SG 1
-expect re error|id=
+expect error 404
 sendphoto $SG tests/data/pic1.png photo one
 sendphoto $SG tests/data/pic2.png photo two
 capture PH message
 position $SG $PH photo
 expect re position of message \d+ among photo: \d+
 positions $SG photo
-expect re 2 position\(s\) of photo
+expect re \d+ position\(s\) of photo \(total 2\)
 echo --- purge in a supergroup
 as B channel join @info71pub
 as B send @info71pub from bob 1
 as B send @info71pub from bob 2
 sleep 1
 purge $SG --from $BID
-expect re messages of \d+ deleted|error
+expect re messages of \d+ deleted
 purge $SG
 expect usage: purge
 purge $SG --dates 1 2
-expect re error|between the dates
+expect messages between the dates deleted
 echo --- send as
 sendas $SG
-expect re sender\(s\)
+expect 0 sender(s)
 echo --- poll options
 group new Polls $BID > PG
 as B wait * group created 10
-poll $PG Fruit? Apple Pear --revote
-expect sent: message id
+poll $PG Fruit? Apple Pear --revote --shuffle --description pick-one
+expect poll: message id
 capture PM message
 pollopt list $PG $PM
 expect re poll: can_add_option=
 pollopt add $PG $PM Plum
-expect re option added|error
+expect error 400 MESSAGE_ID_INVALID
 pollopt del $PG $PM 99
 expect error
 echo --- checklist (Premium only in TDLib)
 checklist new $PG Todo Milk Bread
-expect re sent checklist|error|Premium
-checklist show $PG 1
-expect re not a checklist|checklist|error
+expect sent checklist: message id
+capture CK message
+checklist show $PG $CK
+expect re checklist 'Todo': \[1\]   Milk; \[2\]   Bread
+checklist add $PG $CK Eggs
+expect tasks added
+checklist done $PG $CK 1
+expect tasks marked done
+checklist undone $PG $CK 1
+expect tasks marked not done
+checklist edit $PG $CK Shopping Milk Bread Eggs
+expect checklist edited
+checklist show $PG $CK
+expect re Shopping
 echo --- reaction admin
-send $PG react here > RM
-as B wait react here 10
-as B capture BPG chat
-as B capture BRM message
-as B react $BPG $BRM 👍
+as B availablereactions $PG
+as B send $PG from bob to react > BMX
+wait from bob to react 10
+capture RM message
+availablereactions $PG
+react $PG $RM 👍
 sleep 1
-delreactions $SG $LM $BID
-expect re reactions of|error
-reportreaction $PG $RM $BID
-expect re reported|error
+delreactions $PG $RM $AID
+expect re reactions of \d+ deleted
+reportreaction $PG $RM $AID
+expect re reactions of \d+ reported
 readreactions $PG
 expect reactions read
 echo --- searchsent, instantview, searchposts
 sendfile $BID tests/data/note.txt report-final.txt
 searchsent report
-expect re match\(es\)
+expect 1 match(es)
 instantview https://example.com/
-expect re instant view:|error
+expect error
 searchposts hello
-expect re match\(es\)|error
+expect re post search limits: daily_free_query_count=\d+
+expect 0 match(es)
