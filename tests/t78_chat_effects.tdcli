@@ -1,0 +1,55 @@
+# phone: +6570007801
+# Row 207: what the chat settings do for the other member: protect, chatreactions, channel linkmembers, discussion with a
+# channel post, lang use.
+account B +6570007802 --first Bob
+as B me > BID
+me > AID
+send +6570007802 hello
+as B wait hello 10
+echo --- protect: the member cannot forward or copy
+group new Eff78 $BID > G
+as B wait * group created 10
+as B capture BG chat
+protect $G on
+sleep 1
+send $G secret > M
+as B wait secret 10
+as B capture BM message
+as B props $BG $BM
+as B expect re can_be_copied=no
+as B expect re can_be_forwarded=no
+as B forward $BG $BID $BM
+as B expect error 400 Message has protected content
+echo --- chatreactions: the server refuses the others
+chatreactions $G 👍 --max 1
+expect available reactions set
+sleep 1
+as B react $BG $BM ❤
+as B expect error 400 REACTION_INVALID
+as B react $BG $BM 👍
+as B expect reacted
+echo --- invite link members
+supergroup new Link78 talk > SG
+channel invite $SG
+capture LNK re invite link: (\S+)
+as B channel joinlink $LNK
+as B expect joined
+channel linkmembers $SG $LNK
+expect re member \d+ \S+ joined=\d{4}-\d\d-\d\d
+expect 1 member(s) of 1
+channel links $SG
+expect re joined=1
+echo --- discussion group of a channel
+channel new Chan78 > CH
+channel username $CH chan78pub
+discussion $CH $SG
+expect discussion group set
+send $CH a post > P
+sleep 1
+thread $CH $P
+expect re thread: chat=-100\d+ id=\d+
+echo --- language pack in use
+lang use en
+expect language pack en in use
+lang list
+expect re 1 language\(s\)
