@@ -9,7 +9,8 @@ user needs. Column Command is the name chosen; Status is `built` (a command and 
 
 The 1.8.68 `td_api.tl` has 1065 requests; 189 had a command or were used inside one. About 876 were never sent by tdcli; most of
 them belong to features outside the scope above (stories, business, gifts, calls, wallet, stickers, payments, passport, tests).
-The lines below are the in-scope gaps (about 120 requests); the 1-to-1 mapping to a method table row is in the Method column.
+The lines below are the in-scope gaps: 107 rows that were built (about 150 requests, 57 new commands and about 50 new subcommands or
+options of old ones) and the rows marked skipped or plumbing with their reason. The Method column names the method table row.
 
 | TDLib request | Area | Method (table) | Command | Status |
 |---|---|---|---|---|

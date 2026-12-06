@@ -229,6 +229,38 @@ CHAT is a chat id, `+PHONE`, a user id or `@username`; `help COMMAND` shows the 
   answers empty lists for the sticker and GIF catalogues. `proxy list|add|remove|enable|disable` is TDLib's own list
   (nothing reaches the server).
 
+## Gap commands (row 207)
+
+`GAPS.md` lists every TDLib 1.8.68 request the Horn server can serve and how it is covered; `FINDINGS.md` has the server findings
+(TC-22 to TC-26). New in this round (each has a script `tests/t70` to `t78`; `help COMMAND` has the usage):
+
+* Forum topics: `send|reply|send*|poll --topic ID`, `topic info|history|link|pin|unpin|reorder|notify|hidegeneral|readmentions|
+  readreactions|unpinall`, `typing CHAT ACTION [--topic ID]` (typing recordvideo uploadvideo recordvoice uploadvoice uploadphoto
+  uploaddocument choosesticker chooselocation choosecontact playgame recordvideonote uploadvideonote emoji cancel),
+  `draft CHAT [--reply ID] [--topic ID] [--md|--html] TEXT`, `drafts clear`, `channel viewastopics CHAT on|off`.
+* Messages: `replied`, `props` (what you may do with a message), `author`, `linkinfo URL`, `bydate`, `position`, `positions`,
+  `purge CHAT --from USER | --dates MIN MAX [--revoke]`, `sendas CHAT [SENDER]`, `searchsent`, `instantview`, `searchposts`,
+  `pollopt list|add|del`, `checklist new|add|done|undone|edit|show`, poll options `--shuffle --hide-results --members-only
+  --description --countries`, `readreactions`, `delreactions CHAT MSGID SENDER`, `reportreaction`, `saved tags|taglabel|search|bydate|reorder`.
+* Chats: `chatsearch QUERY [--server] [--type bot|channel]`, `recentfound`, `topchats remove`, `similar`, `checkusername`, `mypublic`,
+  `discussion groups|CHAT GROUP|off`, `inactive`, `commongroups`, `protect`, `translatable`, `chatreactions CHAT all|none|EMOJI...`,
+  `group upgrade`, `defaultttl`, `notify exceptions|reactions`, `pinchat reorder` (run `chats` first), `hidebar`, `folder suggested|tags|count`.
+* Channels: `channel sign|jointosend|joinrequest|history|antispam|gigagroup|reportspam|notspam|usernames|linkcounts|linkmembers|
+  deleterevoked|newprimary|canowner|ownerafter`.
+* Contacts: `contact addid|note|imported|reset|link|importlink|photo|suggestbirthday|share`, `closefriends`, `findphone`.
+* Account: `archivesettings`, `privacy readdate|newchats`, `lang list|info|strings|sync|use`, `appconfig [KEY]`, `timezones`,
+  `phoneinfo`, `option NAME [VALUE]`, `registerdevice`, `autosave`, `autodownload`, `sessions confirm`, `usernames`, `maintab`,
+  `music list|add|rm|check`, `color`.
+* Files: `fileinfo`, `canceldownload`, `deletefile`, `storage`, `netstats`, `downloads add|list|pause|resume|remove|clear`,
+  `uploadfile PATH` (waits until TDLib has uploaded every byte), `download FILE_ID [--offset N] [--limit N] [--async]`,
+  `savedgifs add|rm`.
+* Bot accounts: `botinfo name|about|description [--lang L] [TEXT]`, `botcommands get|set|reset [--scope S] [--lang L]`,
+  `botrights group|channel RIGHT...`, `ownedbots`, `botcanwrite BOT [allow]`.
+
+Answers worth knowing: checklists are sent although TDLib's documentation says Premium only; `maintab` accepts `posts` but
+TDLib refuses the other tabs for a plain account ("Invalid profile tab"); `lang` sets TDLib's three language-pack options on first
+use; `channel antispam` needs a larger group; `uploadfile` cannot wait for `is_uploading_completed` (TC-23).
+
 ## Script syntax
 
 A script is one command per line; a line starting with `#` is a comment. Run it with `--script FILE` or pipe it to stdin.
@@ -283,7 +315,7 @@ longer exist). Without `--script` tdcli ends after the replay; with one it runs 
 ## Tests
 
 `tests/run_all.sh` runs every script in batches (the server allows about 20 login codes per IP per hour, so a node
-serves at most 14 logins; each batch gets a fresh node). `tests/run.sh [SCRIPT...]` starts a horn-node on a throw-away database of the shared dev TiDB (127.0.0.1:4001; it
+serves at most 14 logins; each batch gets a fresh node). `tests/run.sh [SCRIPT...]` (`TDCLI_NODE_WAIT=N` waits N x 0.25 s for a slow node to listen) starts a horn-node on a throw-away database of the shared dev TiDB (127.0.0.1:4001; it
 never starts or stops the TiDB), runs `tests/t*.tdcli` (or the named scripts) and an interactive-mode test on a
 pseudo terminal, stops the node and drops the database. The patched TDLib dials only `127.0.0.1:8443`, so the runner
 takes the same lock directory as the R4 flows (`/tmp/r4-flow.lock`) and refuses to start when the port is busy.
@@ -323,7 +355,7 @@ Phase 4:
   statistics are not available", so no command was built.
 * Boosts (`getChatBoostStatus`, `getChatBoosts`, apply a boost): `premium.getBoostsStatus`, `getBoostsList`,
   `getMyBoosts`, `applyBoost` are Refused.
-* Sending into a forum topic and topic pins are not wrapped (`topic` manages topics only).
+* Sending into a forum topic and topic pins: built in row 207 (`--topic`, `topic pin`).
 * Administrator custom titles: the TDLib build has no `custom_title` any more; the tag is set with `setChatMemberTag`.
 
 Phase 5:
