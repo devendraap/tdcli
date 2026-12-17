@@ -1,0 +1,65 @@
+# phone: +6570008601
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
+# Row 263: the updates a bot's own TDLib session gets once bot qts updates are on (rows 208 and 220): a member joining, a join
+# request, a reaction, a poll vote; and the update lines tdcli prints for them.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Watcher
+wait choose a username 15
+send @BotFather tdcliw86bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdcliw86bot
+capture WID chat
+account bot --bot-token $TOKEN
+expect logged in as bot Tdcli Watcher
+account B +6570008602 --first Bob
+as B me > BID
+account C +6570008603 --first Cy
+as C me > CID
+me > AID
+send +6570008602 hello
+as B wait hello 10
+echo --- a public supergroup with the bot as administrator
+supergroup new Watch86 talk > SG
+channel username $SG watch86pub
+channel promote $SG $WID manage info delete invite pin restrict
+expect promoted
+as bot wait member 10
+as bot expect re member chat=-100\d+ user=\d+ -> Administrator
+echo --- B joins: the bot is told
+as B channel join @watch86pub
+as bot wait member 10
+as bot expect re member chat=-100\d+ user=\d+ -> Member
+echo --- a reaction of B
+send $SG a message to react to > M
+as B wait a message to react to 10
+as B capture BM message
+as B react $SG $BM 👍
+as bot wait reaction 10
+as bot expect re reaction chat=-100\d+ id=\d+ by user Bob User: - -> 👍
+echo --- join by request: C asks, the bot is told
+channel joinrequest $SG on
+expect join by request on
+as C channel join @watch86pub
+as bot wait join-request 10
+as bot expect re join-request chat=-100\d+ user=Cy User
+echo --- the bot sends B a public poll, B votes
+as B open @tdcliw86bot
+as B start $WID
+as bot wait /start 10
+as bot send $BID hi from the bot
+as B wait hi from the bot 10
+as bot poll $BID Pick one A B C --public
+as B wait <poll> 10
+as B capture BP message
+as B capture BPC chat
+as B vote $BPC $BP 1
+as bot wait poll-answer 10
+as bot expect re poll-answer poll=\d+ voter=user Bob User options=\[1\]
+echo --- the chat-setting lines that arrive with every chat stay quiet unless asked for
+updates more
+expect updates: on
+updates on
+expect updates: on

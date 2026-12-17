@@ -1,0 +1,50 @@
+# phone: +6570008001
+# node: HORN_NODE_MEDIA_STICKER_ASSETS=1
+# Row 263: the special sticker sets Horn serves behind media.sticker_assets (rows 252 and 261): dice, animated emoji, forum topic
+# icons, reaction animations, default emoji statuses, custom emoji by id.
+account B +6570008002 --first Bob
+as B me > BID
+me > AID
+send +6570008002 hello
+as B wait hello 10
+echo --- dice: the stickers of each throw
+senddice +6570008002
+capture D1 message
+capture DC chat
+sleep 3
+diceinfo $DC $D1
+expect re dice .* value=\d success_frame=\d+ initial: regular sticker \d+ \| final: regular sticker \d+
+senddice +6570008002 🎰
+capture D2 message
+sleep 3
+diceinfo $DC $D2
+expect re slot machine background=\d+ lever=\d+ reels=\d+,\d+,\d+
+echo --- animated emoji
+animatedemoji 👍
+expect re animated emoji .*: sticker \d+
+echo --- topic icons, reaction animations, default statuses
+topic icons
+expect 12 topic icon(s)
+capture ICON re sticker \d+ \S* set=\d+ \S+ \S+ custom=(\d+)
+customemoji $ICON
+expect 1 custom emoji
+reactionanim
+expect 4 reaction animation(s)
+emojistatus default
+expect re default emoji statuses \(8\)
+echo --- a set by id (TDLib learns the id and the access hash from the answers above)
+animatedemoji 👍
+capture SETID re set=(\d+)
+stickerset $SETID
+expect re set \d+  'Animated Emojis'  \(AnimatedEmojies\)  type=regular official=True  10 sticker\(s\)
+topic icons
+capture TSET re set=(\d+)
+stickerset $TSET
+expect re \(HornTopicIcons\)  type=customemoji official=True  12 sticker\(s\)
+echo --- a set by short name: TDLib sends the name in lower case and Horn compares it exactly (TC-28)
+stickerset HornTopicIcons
+expect error 400 STICKERSET_INVALID
+stickerset emojies
+expect re \(emojies\)
+stickerset NoSuchPack
+expect error 400 STICKERSET_INVALID

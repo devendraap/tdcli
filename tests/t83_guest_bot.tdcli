@@ -1,0 +1,50 @@
+# phone: +6570008301
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_HTTP_LISTEN=127.0.0.1:8463 HORN_NODE_OPERATOR_TOKEN=tdcli-operator-token-0123456789
+# env: TDCLI_OPERATOR_URL=http://127.0.0.1:8463 TDCLI_OPERATOR_TOKEN=tdcli-operator-token-0123456789
+# Row 263: a guest bot (rows 111 and 114): a mention of the bot in a chat it is not in starts updateNewGuestQuery, the bot answers
+# with answerGuestQuery and the answer is posted in the chat as the bot's message that names the caller.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Guest Bot
+wait choose a username 15
+send @BotFather tdclig83bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdclig83bot
+capture KID chat
+echo --- the operator grants guest mode
+operator PUT /operator/v1/guests/$KID
+expect operator 200
+operator GET /operator/v1/guests/$KID
+expect supports_guest_queries
+account bot --bot-token $TOKEN
+expect logged in as bot Tdcli Guest Bot
+as bot me > BOTID
+echo --- a supergroup the bot is not in
+account B +6570008302 --first Bob
+as B me > BID
+me > AID
+send +6570008302 hello
+as B wait hello 10
+supergroup new Guests83 talk > SG
+channel username $SG guests83pub
+as B channel join @guests83pub
+as B expect joined
+echo --- A mentions the bot
+send $SG @tdclig83bot what is the time
+as bot wait guest-query id= 20
+as bot capture QID guestquery
+as bot expect re guest-query id=\d+ chat=-100\d+ msg=\d+ from=user Test User: @tdclig83bot what is the time
+echo --- the bot answers; the answer is a message of the bot in the group
+as bot answerguest $QID It is noon
+as bot expect re guest query answered: inline message id \S+
+wait It is noon 15
+expect guest bot caller user Test User
+as B wait It is noon 15
+echo --- a second answer is refused
+as bot answerguest $QID again
+as bot expect error
+echo --- bad arguments
+as bot answerguest
+as bot expect usage: answerguest QUERYID TEXT

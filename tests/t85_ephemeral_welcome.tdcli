@@ -1,0 +1,76 @@
+# phone: +6570008501
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453
+# Row 263: ephemeral messages (row 108): a bot sends a message that only one member of a chat receives; welcome messages of a
+# group (the creator manages them).
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Ephemeral
+wait choose a username 15
+send @BotFather tdclie85bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdclie85bot
+capture EID chat
+account bot --bot-token $TOKEN
+expect logged in as bot Tdcli Ephemeral
+account B +6570008502 --first Bob
+as B me > BID
+account C +6570008503 --first Cy
+as C me > CID
+me > AID
+send +6570008502 hello
+as B wait hello 10
+send +6570008503 hello
+as C wait hello 10
+echo --- a group of A, B, C and the bot
+group new Eph85 $BID $CID $EID
+capture G chat
+as bot wait group created 10
+as B wait group created 10
+as C wait group created 10
+channel promote $G $EID manage info delete
+expect promoted
+as bot ephemeral send $G $BID only for Bob
+as bot expect re ephemeral sent: message id \d+ ephemeral id \d+
+as B wait only for Bob 15
+as B capture EM message
+sleep 1
+echo --- A and C never see it
+history $G 5
+expect not only for Bob
+as C history $G 5
+as C expect not only for Bob
+echo --- edit and delete need the ephemeral id; the node numbers them from 1 but the sent message says 0 (TC-29)
+as bot ephemeral edit $G $BID 1 changed text
+as bot expect ephemeral edited
+as B wait changed text 10
+as bot ephemeral del $G $BID 1
+as bot expect ephemeral deleted
+echo --- usage
+ephemeral
+expect usage: ephemeral send CHAT USER TEXT
+echo --- welcome messages of the group: the creator manages them
+welcome $G list
+expect 0 welcome message(s)
+welcome $G add Hello newcomer
+expect welcome message added
+welcome $G list
+expect re welcome \d+: Hello newcomer
+expect 1 welcome message(s)
+capture WID re welcome (\d+): Hello
+welcome $G edit $WID Hello again
+expect welcome message edited
+welcome $G list
+expect re welcome \d+: Hello again
+welcome $G del $WID
+expect welcome message deleted
+welcome $G add one
+welcome $G add two
+welcome $G clear
+expect welcome messages cleared
+welcome $G list
+expect 0 welcome message(s)
+echo --- a member may not load them
+as B welcome $G list
+as B expect error

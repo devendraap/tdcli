@@ -1,0 +1,66 @@
+# phone: +6570007901
+# Row 263: block a sender chat (a channel that posts in a group), the invite link with no parameters, and the update lines
+# for chat block lists. B reads the discussion group of a channel and blocks the channel as a sender.
+account B +6570007902 --first Bob
+as B me > BID
+me > AID
+send +6570007902 hello
+as B wait hello 10
+channel new Chan79 > CH
+channel username $CH chan79pub
+supergroup new Disc79 talk > SG
+channel username $SG disc79pub
+discussion $CH $SG
+expect discussion group set
+as B channel join @disc79pub
+as B expect joined
+as B channel join @chan79pub
+as B expect joined
+echo --- a post of the channel is copied into the group
+send $CH news one
+sleep 2
+as B history $SG 10
+as B expect news one
+echo --- B blocks the channel as a sender
+as B block --chat $CH
+as B expect blocked
+as B wait chat-block-list 10
+as B blocked
+as B expect messageSenderChat
+as B expect 1 blocked
+# row 250 (SBC-5): the live push of a new post is not filtered, so B still gets the copy of "news two" while online (TC-27)
+send $CH news two
+sleep 2
+as B history $SG 10
+as B expect news two
+echo --- unblock brings the copy back
+as B unblock --chat $CH
+as B expect unblocked
+as B blocked
+as B expect 0 blocked
+as B history $SG 10
+as B expect news one
+echo --- the block of a user still works
+block $BID
+expect blocked
+blocked
+expect messageSenderUser
+unblock $BID
+expect unblocked
+echo --- bad arguments
+block --chat
+expect usage: block USER_ID | block --chat CHAT
+echo --- invite link with no parameters is a new link each time (row 251)
+channel invite $SG --plain
+capture L1 re invite link: (\S+)
+expect is_primary=False
+channel invite $SG --plain
+capture L2 re invite link: (\S+)
+expect not $L1
+expect is_primary=False
+channel invite $SG
+expect re invite link: \S+
+echo --- the list holds the three links
+channel links $SG
+expect re joined=0
+expect name='tdcli'

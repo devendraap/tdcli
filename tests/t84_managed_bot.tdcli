@@ -1,0 +1,64 @@
+# phone: +6570008401
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_HTTP_LISTEN=127.0.0.1:8463 HORN_NODE_OPERATOR_TOKEN=tdcli-operator-token-0123456789
+# env: TDCLI_OPERATOR_URL=http://127.0.0.1:8463 TDCLI_OPERATOR_TOKEN=tdcli-operator-token-0123456789
+# Row 263: managed bots (rows 107 and 143): a user makes a bot under a manager bot the operator has granted; the manager bot is told,
+# reads the new bot's token and its access settings, and the verification of a user by an owned bot.
+echo --- BotFather makes the manager bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Manager
+wait choose a username 15
+send @BotFather tdclim84bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdclim84bot
+capture MID chat
+echo --- the operator grants the manager right, then the bot logs in
+operator PUT /operator/v1/managers/$MID
+expect operator 200
+operator GET /operator/v1/managers/$MID
+expect re operator 200 .*manage
+account mbot --bot-token $TOKEN
+expect logged in as bot Tdcli Manager
+echo --- A creates a managed bot under it
+managedbot create $MID "Child Bot" tdclic84bot
+expect re managed bot \d+ @tdclic84bot created
+capture CID user
+as mbot wait managed-bot 15
+as mbot expect re managed-bot owner=\d+ bot=\d+
+echo --- the manager bot reads the token and the access settings
+as mbot managedbot token $CID
+as mbot expect re managed bot token: \d+:\S+
+as mbot managedbot token $CID --revoke
+as mbot expect re managed bot token: \d+:\S+
+as mbot managedbot access $CID
+as mbot expect managed bot access: restricted=False
+as mbot managedbot access $CID restricted on
+as mbot expect access settings set
+as mbot managedbot access $CID
+as mbot expect managed bot access: restricted=True
+echo --- bad arguments
+managedbot
+expect usage: managedbot create
+echo --- verification: an owned verifier bot verifies a user
+operator PUT /operator/v1/verifiers/$MID {"icon": 5, "company": "Acme Corp", "description": "Verified by Acme", "can_modify_description": false}
+expect operator 200
+verified $MID
+expect verifier: organization='Acme Corp' can_set_custom_description=False
+account B +6570008402 --first Bob
+as B me > BID
+send +6570008402 hello
+as B wait hello 10
+botverify set $MID $BID
+expect verified
+verified $BID
+expect re verification: by bot \d+: Verified by Acme|verification: by bot
+as B verified $BID
+as B expect verification: by bot
+botverify rm $MID $BID
+expect verification removed
+sleep 2
+verified $BID
+sleep 2
+verified $BID
+expect verification: none

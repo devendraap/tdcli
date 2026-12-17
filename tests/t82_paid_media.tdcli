@@ -1,0 +1,32 @@
+# phone: +6570008201
+# node: HORN_NODE_MESSAGING_PAID_MEDIA_ALLOWED=1
+# Row 263: paid media into a channel (row 192 run 2): the sender sees the media, a subscriber sees a preview that costs Stars.
+# Buying is not served (payments are out of scope), so the preview stays a preview.
+account B +6570008202 --first Bob
+as B me > BID
+me > AID
+channel new Paid82 > CH
+channel username $CH paid82pub
+as B channel join @paid82pub
+as B expect joined
+echo --- two photos for 7 Stars
+sendpaid $CH 7 tests/data/pic1.png tests/data/pic2.png --caption "two photos"
+expect sent paid media
+sleep 2
+history $CH 3
+expect <PaidMedia> 7 star(s): photo,photo two photos
+as B wait PaidMedia 15
+as B history $CH 3
+as B expect <PaidMedia> 7 star(s): preview,preview two photos
+echo --- a video and a caption above
+sendpaid $CH 3 tests/data/clip.mp4 --caption watch --above
+expect sent paid media
+as B wait watch 15
+echo --- bad arguments
+sendpaid $CH x tests/data/pic1.png
+expect usage: sendpaid CHANNEL STARS PATH...
+sendpaid $CH 5 tests/data/nothing.png
+expect no such file
+echo --- a plain account cannot send paid media into a private chat
+sendpaid +6570008202 5 tests/data/pic1.png
+expect error

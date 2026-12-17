@@ -1,0 +1,63 @@
+# phone: +6570008101
+# node: HORN_NODE_LINK_PREVIEW=1 HORN_NODE_BOT_API_LOCAL_PROFILE=1
+# serve: 8901
+# Row 263: link preview options (rows 210 and 230): a link the sender chooses, forced large or small media, above the text, no
+# preview, and the preview of a message the other user reads.
+account B +6570008102 --first Bob
+as B me > BID
+me > AID
+send +6570008102 hello
+as B wait hello 10
+as B capture BC chat
+echo --- a link in the text gets the server's preview
+send +6570008102 see http://127.0.0.1:8901/page.html > M1
+sleep 2
+linkpreview +6570008102 $M1
+expect re link preview: http://127.0.0.1:8901/page.html \| TdcliSite \| Tdcli Test Page
+as B wait see http 10
+as B capture BM1 message
+as B linkpreview $BC $BM1
+expect Tdcli Test Page
+echo --- a link that is not in the text, forced large, above the text
+send +6570008102 --previewurl http://127.0.0.1:8901/page.html --largepreview --previewabove look here > M2
+sleep 2
+linkpreview +6570008102 $M2
+expect Tdcli Test Page
+expect re show_large=True
+expect above_text=True
+expect force_large_media=yes
+as B wait look here 10
+as B capture BM2 message
+as B linkpreview $BC $BM2
+expect re show_large=True
+echo --- forced small media
+send +6570008102 --previewurl http://127.0.0.1:8901/page.html --smallpreview small one > M3
+sleep 2
+linkpreview +6570008102 $M3
+expect force_small_media=yes
+expect re show_large=False
+echo --- no preview
+send +6570008102 --nopreview http://127.0.0.1:8901/page.html plain > M4
+sleep 1
+linkpreview +6570008102 $M4
+expect link preview: none
+echo --- an edit that adds a link makes a preview, --nopreview takes it off
+send +6570008102 no link yet > M5
+sleep 1
+edit +6570008102 $M5 now http://127.0.0.1:8901/page.html here
+sleep 2
+linkpreview +6570008102 $M5
+expect Tdcli Test Page
+edit +6570008102 $M5 --nopreview now http://127.0.0.1:8901/page.html gone
+sleep 2
+linkpreview +6570008102 $M5
+expect link preview: none
+echo --- a draft keeps the link options
+draft +6570008102 --previewurl http://127.0.0.1:8901/page.html --largepreview draft with a link
+expect draft set
+wait draft chat=10000001 draft with a link 5
+echo --- a page that does not exist sends the text without a preview
+send +6570008102 --previewurl http://127.0.0.1:8901/missing.html nothing > M6
+sleep 1
+linkpreview +6570008102 $M6
+expect re link preview: none|error

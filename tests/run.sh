@@ -73,6 +73,12 @@ for S in "${SCRIPTS[@]}"; do
   XNODE=$(sed -n 's/^# node: *//p' "$S" | head -1)   # node environment the script needs (restarts the node when it changes)
   [ "$XNODE" != "$NODE_ENV" ] && { echo "node restart: ${XNODE:-default environment}"; start_node "$XNODE"; }
   WANT=$(sed -n 's/^# exit: *//p' "$S" | head -1); WANT=${WANT:-0}
+  XSERVE=$(sed -n 's/^# serve: *//p' "$S" | head -1)   # "PORT": serve tests/data/web on 127.0.0.1:PORT while the script runs
+  WEB=""
+  if [ -n "$XSERVE" ]; then
+    "$PY" -I -m http.server "$XSERVE" --bind 127.0.0.1 --directory "$HERE/data/web" > "$RUN/$N.web.log" 2>&1 &
+    WEB=$!
+  fi
   rm -rf "$RUN/$N"   # a fresh TDLib profile for every script
   t0=$(date +%s)
   # shellcheck disable=SC2086
@@ -82,6 +88,7 @@ for S in "${SCRIPTS[@]}"; do
   WD=$!
   wait $CLI; rc=$?
   kill $WD 2>/dev/null; wait $WD 2>/dev/null
+  [ -n "$WEB" ] && { kill "$WEB" 2>/dev/null; wait "$WEB" 2>/dev/null; }
   t1=$(date +%s)
   grep -E "^(expect ok|EXPECT FAILED|WAIT FAILED|wait ok|waitfor ok|ERROR|CAPTURE FAILED)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.out" | sed "s/^/  /"
   if [ "$rc" -eq "$WANT" ]; then echo "$N: ok (exit $rc as wanted) in $((t1 - t0)) s"; else echo "$N: FAILED exit $rc, wanted $WANT, in $((t1 - t0)) s"; rc_all=1; fi

@@ -67,6 +67,10 @@ Row 207       replied props author linkinfo bydate position positions purge send
               addid|note|imported|reset|link|importlink|photo|suggestbirthday|share, saved tags|taglabel|search|bydate|reorder,
               folder suggested|tags|count, notify exceptions|reactions, pinchat reorder, group upgrade, privacy readdate|newchats,
               sessions confirm, savedgifs add|rm, topchats remove (see GAPS.md; `help COMMAND`)
+Row 263       block|unblock --chat CHAT (a sender chat) | channel invite CHAT --plain|--name N | linkpreview sendpaid stickerset
+              animatedemoji customemoji reactionanim diceinfo topic icons | send|reply|edit|draft --previewurl URL --largepreview
+              --smallpreview --previewabove | operator answerguest managedbot botverify verified ephemeral welcome (bot side and
+              operator grants); more `~` lines: reactions, poll answers, join requests, block lists, chat settings, guest queries
 Presence      online on|off   (default on while tdcli is open; TDLib refreshes it at the server-set online_update_period_ms)
 Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P] | accounts | as NAME COMMAND...
               (several accounts in one process, each with its own directory under DIR/account-NAME; `as B send ...`)
@@ -74,7 +78,7 @@ Scripts       set NAME VALUE | vars | capture NAME [message|chat|user|file] | CO
               wait TEXT [SECONDS] | waitfor TYPE [SECONDS] | expect [-t SECONDS] [not|re] TEXT
               $NAME and ${NAME} expand in every later line ($$ is a dollar sign); a trailing ` &` runs a command in the
               background (`press ... &`, then answer as the bot)
-Testing       probe [write] | watch on|off | raw on|off | updates on|off|only TYPE... | timeout [SECONDS]
+Testing       probe [write] | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
               nowait on|off | sleep SECONDS | echo TEXT | help [COMMAND|all] | quit
               (`expect` checks the last command's output of the account; a failed expect makes the exit status 1)
 """
@@ -157,7 +161,7 @@ tl = threading.local()            # the account a thread acts as (`as NAME`); th
 MAIN = None
 interactive = False
 
-CACHED_UPDATES = ("updateReactionNotificationSettings",)
+CACHED_UPDATES = ("updateReactionNotificationSettings", "updateChatWelcomeMessages")
 
 WATCH_TYPES = {"updateMessageContent", "updateDeleteMessages", "updateChatReadInbox", "updateChatReadOutbox",
                "updateChatAction", "updateMessageSendSucceeded", "updateMessageSendFailed",
@@ -627,6 +631,13 @@ def text_of(content):
         return "* general topic %s" % ("hidden" if content.get("is_hidden") else "shown")
     if t == "messageForumTopicIsClosedToggled":
         return "* topic %s" % ("closed" if content.get("is_closed") else "reopened")
+    if t == "messagePaidMedia":
+        return paid_text(content)
+    if t == "messageUsersShared":
+        return "* users shared: %s (button %s)" % (",".join(str(u.get("user_id")) for u in content.get("users", [])),
+                                                   content.get("button_id"))
+    if t == "messageChatShared":
+        return "* chat shared: %s (button %s)" % ((content.get("chat") or {}).get("chat_id"), content.get("button_id"))
     return "<%s>" % t
 
 
@@ -645,6 +656,14 @@ def reactions_text(info):
         r = r.get("reactions")
     return ",".join("%sx%s" % ((x.get("type") or {}).get("emoji", (x.get("type") or {}).get("@type", "?")),
                               x.get("total_count")) for x in r or [])
+
+
+def draft_line(d):
+    """The text of a draft: TDLib 1.8.68 keeps it in `content` (draftMessageContentText), older builds in `input_message_text`."""
+    c = d.get("content") or d.get("input_message_text") or {}
+    if c.get("@type") in ("draftMessageContentText", "inputMessageText"):
+        return text_of({"@type": "messageText", "text": c["text"]})
+    return "<%s>" % (c.get("@type") or "none")
 
 
 def _mid(ev):
@@ -678,8 +697,7 @@ UPDATE_FORMATS = {
     "updateChatPhoto": lambda ev: "chat-photo chat=%s %s" % (ev["chat_id"], "set" if ev.get("photo") else "removed"),
     "updateMessageIsPinned": lambda ev: "pinned %s is_pinned=%s" % (_mid(ev), ev.get("is_pinned")),
     "updateChatDraftMessage": lambda ev: "draft chat=%s %s" % (
-        ev["chat_id"], text_of((ev.get("draft_message") or {}).get("input_message_text", {"@type": "none"}))
-        if ev.get("draft_message") else "cleared"),
+        ev["chat_id"], draft_line(ev["draft_message"]) if ev.get("draft_message") else "cleared"),
     "updateChatNotificationSettings": lambda ev: "notify chat=%s mute_for=%s" % (
         ev["chat_id"], ev["notification_settings"].get("mute_for")),
     "updateChatIsMarkedAsUnread": lambda ev: "marked-unread chat=%s %s" % (ev["chat_id"], ev.get("is_marked_as_unread")),
@@ -704,11 +722,21 @@ def norm_type(name):
     return low[len("update"):] if low.startswith("update") else low
 
 
+# updates that arrive with every chat that loads: printed with `updates more` or `updates only TYPE`, not by default
+QUIET_UPDATES = {"updateChatAvailableReactions", "updateChatPermissions", "updateChatMessageAutoDeleteTime",
+                 "updateChatHasProtectedContent", "updateChatIsTranslatable", "updateChatViewAsTopics",
+                 "updateChatPendingJoinRequests", "updateChatMessageSender", "updateChatUnreadReactionCount",
+                 "updateChatUnreadPollVoteCount", "updateMessageUnreadReactions", "updateMessageContainsUnreadPollVotes",
+                 "updateSavedMessagesTags", "updateChatHasWelcomeMessages"}
+
+
 def update_enabled(t):
     if UPDATES["mode"] == "off":
         return False
     if UPDATES["mode"] == "only":
         return norm_type(t) in UPDATES["only"]
+    if t in QUIET_UPDATES and not UPDATES.get("more"):
+        return False
     return True
 
 
@@ -721,6 +749,8 @@ def show_message(m, prefix="", track=False):
                                                 "  (outgoing)" if m.get("is_outgoing") else "")]
     if m.get("via_bot_user_id"):
         lines.append("  via bot %s" % user_name(m["via_bot_user_id"]))
+    if m.get("guest_bot_caller_id"):
+        lines.append("  guest bot caller %s" % sender_text(m["guest_bot_caller_id"]))
     lines += markup_lines(m.get("reply_markup"))
     if not (track and m.get("is_outgoing")):   # published before the lines appear, so a `wait` then `capture` sees them
         a.publish("message", m["id"], False)
@@ -1029,7 +1059,8 @@ def cmd_download(rest):
 
 
 def cmd_block(rest, block=True):
-    r = request({"@type": "toggleMessageSenderIsBlocked", "sender_id": sender_of(rest), "is_blocked": block})
+    r = request({"@type": "setMessageSenderBlockList", "sender_id": sender_of(rest),
+                 "block_list": {"@type": "blockListMain"} if block else None})
     check(r, "blocked" if block else "unblocked")
 
 
@@ -1162,11 +1193,19 @@ def cmd_chan(rest):
     elif sub == "invite":
         chat, p = chat_args(arg, 1, "channel invite CHAT [approval] [LIMIT]")
         if chat:
-            r = request({"@type": "createChatInviteLink", "chat_id": chat, "name": "tdcli", "expiration_date": 0,
+            name = "tdcli"
+            if "--plain" in p:      # no name, limit or expiry: Horn makes a new link (row 251), not the primary one
+                name, p = "", [x for x in p if x != "--plain"]
+            if "--name" in p and p.index("--name") + 1 < len(p):
+                i = p.index("--name")
+                name, p = p[i + 1], p[:i] + p[i + 2:]
+            r = request({"@type": "createChatInviteLink", "chat_id": chat, "name": name, "expiration_date": 0,
                          "member_limit": int(p[2]) if len(p) > 2 else 0,
                          "creates_join_request": len(p) > 1 and p[1] == "approval"})
             if check(r):
                 out("invite link: %s" % r.get("invite_link"))
+                if "--plain" in arg:
+                    out("link is_primary=%s name=%r" % (bool(r.get("is_primary")), r.get("name", "")))
     elif sub == "links":
         chan_links(arg)
     elif sub == "revoke":
@@ -2067,7 +2106,7 @@ def cmd_capture(rest):
         FAILS["error"] += 1
         return cur().out("CAPTURE FAILED: nothing printed matches %s" % rx.pattern, "x")
     if not p or len(p) > 2 or not re.fullmatch(r"[A-Za-z_]\w*", p[0]) or (len(p) > 1 and p[1] not in
-                                                                         ("message", "chat", "user", "file", "query", "inline")):
+                                                                         ("message", "chat", "user", "file", "query", "inline", "guestquery", "ephemeral")):
         return out("usage: capture NAME [message|chat|user|file|query|inline] | capture NAME re REGEX")
     kind = p[1] if len(p) > 1 else "message"
     v = cur().seen.get(kind)
@@ -2092,12 +2131,13 @@ def cmd_nowait(rest):
 
 def cmd_updates(rest):
     p = rest.split()
-    if p and p[0] in ("on", "off"):
-        UPDATES["mode"] = p[0]
+    if p and p[0] in ("on", "off", "more"):
+        UPDATES["mode"] = "on" if p[0] == "more" else p[0]
+        UPDATES["more"] = p[0] == "more"
     elif p and p[0] == "only" and len(p) > 1:
         UPDATES["mode"], UPDATES["only"] = "only", {norm_type(x) for x in p[1:]}
     elif p:
-        return out("usage: updates on|off|only TYPE...")
+        return out("usage: updates on|off|more|only TYPE...")
     if UPDATES["mode"] == "only":
         out("updates: only %s" % ", ".join(sorted(UPDATES["only"])))
     else:
@@ -2528,7 +2568,18 @@ def send_content(chat, content, reply=None, label="sent", options=None, markup=N
 
 
 SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1, "--kb": 1,
-             "--topic": 1}
+             "--topic": 1, "--previewurl": 1, "--largepreview": 0, "--smallpreview": 0, "--previewabove": 0}
+
+
+def preview_options(o):
+    """linkPreviewOptions from --nopreview, --previewurl URL, --largepreview, --smallpreview, --previewabove; None if none."""
+    if o.get("--nopreview"):
+        return {"@type": "linkPreviewOptions", "is_disabled": True}
+    if o.get("--previewurl") or o.get("--largepreview") or o.get("--smallpreview") or o.get("--previewabove"):
+        return {"@type": "linkPreviewOptions", "is_disabled": False, "url": o.get("--previewurl", ""),
+                "force_small_media": bool(o.get("--smallpreview")), "force_large_media": bool(o.get("--largepreview")),
+                "show_above_text": bool(o.get("--previewabove"))}
+    return None
 
 
 def text_message(chat, text, o, reply=None, label="sent"):
@@ -2536,8 +2587,8 @@ def text_message(chat, text, o, reply=None, label="sent"):
     if ft is None:
         return
     content = {"@type": "inputMessageText", "text": ft}
-    if o.get("--nopreview"):
-        content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
+    if preview_options(o):
+        content["link_preview_options"] = preview_options(o)
     send_content(chat, content, reply=reply, label=label, options=send_options(o),
                  markup=kb_markup(o["--kb"]) if o.get("--kb") else None)
 
@@ -2577,8 +2628,8 @@ def cmd_edit(rest):
         if ft is None:
             return
         content = {"@type": "inputMessageText", "text": ft}
-        if o.get("--nopreview"):
-            content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
+        if preview_options(o):
+            content["link_preview_options"] = preview_options(o)
         req = {"@type": "editMessageText", "chat_id": chat, "message_id": int(p[1]), "input_message_content": content}
         if o.get("--kb"):
             req["reply_markup"] = kb_markup(o["--kb"])
@@ -4009,7 +4060,7 @@ HELP = {
     "probe": ("probe [write]", "run a set of read (and with write: write) calls and list which the server serves"),
     "watch": ("watch on|off", "print the JSON of selected updates (replaces the one-line form for those types)"),
     "raw": ("raw on|off", "print every update as JSON"),
-    "updates": ("updates on|off|only TYPE...", "which updates print as one line (`updates` lists the types)"),
+    "updates": ("updates on|off|more|only TYPE...", "which updates print as one line (`updates` lists the types); `more` adds the chat-setting lines that arrive with every chat (chat-reactions, chat-permissions, unread counts, ...)"),
     "timeout": ("timeout [SECONDS]", "show or set the request timeout (also --timeout)"),
     "nowait": ("nowait on|off", "sends print (pending) at once instead of waiting for the delivery result"),
     "sleep": ("sleep SECONDS", "pause"),
@@ -6558,7 +6609,8 @@ def cmd_typing2(rest):
                    "action": act}), "%s sent" % name)
 
 
-DRAFT_SPEC = {"--reply": 1, "--topic": 1, "--md": 0, "--html": 0, "--nopreview": 0}
+DRAFT_SPEC = {"--reply": 1, "--topic": 1, "--md": 0, "--html": 0, "--nopreview": 0, "--previewurl": 1, "--largepreview": 0,
+              "--smallpreview": 0, "--previewabove": 0}
 
 
 def cmd_draft2(rest):
@@ -6574,8 +6626,8 @@ def cmd_draft2(rest):
         if ft is None:
             return
         content = {"@type": "draftMessageContentText", "text": ft}
-        if o.get("--nopreview"):
-            content["link_preview_options"] = {"@type": "linkPreviewOptions", "is_disabled": True}
+        if preview_options(o):
+            content["link_preview_options"] = preview_options(o)
         req["draft_message"] = {"@type": "draftMessage", "date": int(time.time()), "content": content,
                                 "reply_to": reply_to(o["--reply"]) if o.get("--reply") else None}
     check(request(req), "draft set" if text.strip() else "draft cleared")
@@ -6934,6 +6986,500 @@ HELP["channel"] = (HELP["channel"][0] if "channel" in HELP else "channel ...",
                    "visible|hidden | antispam CHAT on|off | gigagroup CHAT | reportspam CHAT MSGID... | notspam CHAT MSGID | usernames CHAT "
                    "toggle NAME on|off|reorder NAME...|off | linkcounts CHAT | linkmembers CHAT LINK | deleterevoked CHAT [USER] | newprimary CHAT | "
                    "viewastopics CHAT on|off | canowner | ownerafter CHAT")
+# --- row 263: features Horn gained after the row 207 round (sender chats, plain invite links, special sticker sets, link
+# preview options, paid media, bot-side guests, managers, ephemeral and welcome messages, and more update lines) ---------
+
+def rtypes_text(lst):
+    """`👍,custom:123,paid` of a vector<ReactionType>."""
+    out_ = []
+    for x in lst or []:
+        k = x.get("@type", "")
+        out_.append(x.get("emoji") if k == "reactionTypeEmoji" else
+                    "custom:%s" % x.get("custom_emoji_id") if k == "reactionTypeCustomEmoji" else
+                    "paid" if k == "reactionTypePaid" else k)
+    return ",".join(out_) or "-"
+
+
+def sender_text(s):
+    if not s:
+        return "-"
+    if s.get("@type") == "messageSenderUser":
+        return "user %s" % user_name(s["user_id"])
+    return "chat %s" % s.get("chat_id")
+
+
+def reactions_list_text(lst):
+    return ",".join("%sx%s%s" % (rtypes_text([x.get("type")]), x.get("total_count"), "*" if x.get("is_chosen") else "")
+                    for x in lst or []) or "-"
+
+
+def _fmt_available_reactions(a):
+    k = (a or {}).get("@type", "")
+    if k == "chatAvailableReactionsAll":
+        return "all"
+    if k == "chatAvailableReactionsSome":
+        return "some " + rtypes_text(a.get("reactions"))
+    return k or "-"
+
+
+def _fmt_join_request(ev):
+    r = ev.get("request") or {}
+    return "join-request chat=%s user=%s bio=%r link=%s" % (ev.get("chat_id"), user_name(r.get("user_id")), r.get("bio"),
+                                                          (ev.get("invite_link") or {}).get("invite_link") or "-")
+
+
+def _fmt_poll(ev):
+    p = ev.get("poll") or {}
+    return "poll id=%s %s total_voters=%s closed=%s" % (p.get("id"), fmt_ft(p.get("question")), p.get("total_voter_count"),
+                                                         p.get("is_closed"))
+
+
+def _fmt_guest_query(ev):
+    m = ev.get("message") or {}
+    publish("guestquery", ev.get("id"), False)
+    return "guest-query id=%s chat=%s msg=%s from=%s: %s" % (
+        ev.get("id"), m.get("chat_id"), m.get("id"), sender_text(m.get("sender_id")), text_of(m["content"]) if m else "-")
+
+
+UPDATE_FORMATS.update({
+    "updateMessageReaction": lambda ev: "reaction %s by %s: %s -> %s" % (
+        _mid(ev), sender_text(ev.get("actor_id")), rtypes_text(ev.get("old_reaction_types")),
+        rtypes_text(ev.get("new_reaction_types"))),
+    "updateMessageReactions": lambda ev: "reaction-counts %s: %s" % (_mid(ev), reactions_list_text(ev.get("reactions"))),
+    "updatePollAnswer": lambda ev: "poll-answer poll=%s voter=%s options=%s" % (
+        ev.get("poll_id"), sender_text(ev.get("voter_id")), ev.get("option_positions") or ev.get("option_ids")),
+    "updateNewChatJoinRequest": _fmt_join_request,
+    "updatePoll": _fmt_poll,
+    "updateChatBlockList": lambda ev: "chat-block-list chat=%s %s" % (
+        ev.get("chat_id"), (ev.get("block_list") or {}).get("@type", "none")[len("blockList"):].lower() or "none"),
+    "updateChatAvailableReactions": lambda ev: "chat-reactions chat=%s %s" % (
+        ev.get("chat_id"), _fmt_available_reactions(ev.get("available_reactions"))),
+    "updateChatMessageSender": lambda ev: "chat-sender chat=%s %s" % (ev.get("chat_id"), sender_text(ev.get("message_sender_id"))),
+    "updateChatPermissions": lambda ev: "chat-permissions chat=%s %s" % (
+        ev.get("chat_id"), " ".join(k[4:] for k, v in sorted((ev.get("permissions") or {}).items())
+                                    if k.startswith("can_") and v) or "none"),
+    "updateChatMessageAutoDeleteTime": lambda ev: "chat-autodelete chat=%s %s s" % (
+        ev.get("chat_id"), ev.get("message_auto_delete_time")),
+    "updateChatHasProtectedContent": lambda ev: "chat-protected chat=%s %s" % (ev.get("chat_id"), ev.get("has_protected_content")),
+    "updateChatIsTranslatable": lambda ev: "chat-translatable chat=%s %s" % (ev.get("chat_id"), ev.get("is_translatable")),
+    "updateChatViewAsTopics": lambda ev: "chat-view-as-topics chat=%s %s" % (ev.get("chat_id"), ev.get("view_as_topics")),
+    "updateChatPendingJoinRequests": lambda ev: "chat-pending-requests chat=%s %s" % (
+        ev.get("chat_id"), (ev.get("pending_join_requests") or {}).get("total_count")),
+    "updateChatUnreadReactionCount": lambda ev: "unread-reactions chat=%s %s" % (ev.get("chat_id"), ev.get("unread_reaction_count")),
+    "updateChatUnreadPollVoteCount": lambda ev: "unread-poll-votes chat=%s %s" % (
+        ev.get("chat_id"), ev.get("unread_poll_vote_count")),
+    "updateMessageUnreadReactions": lambda ev: "message-unread-reactions %s: %s" % (_mid(ev), ev.get("unread_reaction_count")),
+    "updateMessageContainsUnreadPollVotes": lambda ev: "message-unread-poll-votes %s: %s" % (
+        _mid(ev), ev.get("unread_poll_vote_count")),
+    "updateSavedMessagesTags": lambda ev: "saved-tags topic=%s %s" % (
+        ev.get("saved_messages_topic_id"), ",".join("%sx%s" % (rtypes_text([t.get("tag")]), t.get("count"))
+                                                    for t in (ev.get("tags") or {}).get("tags", [])) or "-"),
+    "updateNewGuestQuery": _fmt_guest_query,
+    "updateManagedBot": lambda ev: "managed-bot owner=%s bot=%s" % (ev.get("user_id"), ev.get("bot_user_id")),
+    "updateMessageEphemeralContent": lambda ev: "ephemeral %s: %s" % (
+        _mid(ev), text_of((ev.get("ephemeral_content") or {}).get("content") or {"@type": "none"})),
+    "updateChatWelcomeMessages": lambda ev: "welcome-messages chat=%s %d: %s" % (
+        ev.get("chat_id"), len(ev.get("messages") or []),
+        " | ".join("%s=%s" % (m.get("id"), text_of(m.get("content") or {"@type": "none"})) for m in ev.get("messages") or [])),
+    "updateChatHasWelcomeMessages": lambda ev: "has-welcome-messages chat=%s %s" % (
+        ev.get("chat_id"), ev.get("has_welcome_messages")),
+    "updatePaidMediaPurchased": lambda ev: "paid-media-purchased user=%s payload=%r" % (ev.get("user_id"), ev.get("payload")),
+})
+
+
+# -- block a sender chat (a channel that posts in a group), plain invite link
+
+def cmd_block2(rest, block=True):
+    """block USER_ID | block --chat CHAT   (setMessageSenderBlockList; a user, or a channel that posts as itself)."""
+    p = shlex.split(rest) if rest.strip() else []
+    word = "block" if block else "unblock"
+    if len(p) == 2 and p[0] == "--chat":
+        chat = resolve_chat(p[1])
+        if chat is None:
+            return
+        r = request({"@type": "setMessageSenderBlockList", "sender_id": {"@type": "messageSenderChat", "chat_id": chat},
+                     "block_list": {"@type": "blockListMain"} if block else None})
+        return check(r, "chat %s %s" % (chat, "blocked" if block else "unblocked")) and None
+    if len(p) != 1 or p[0].startswith("--"):
+        return out("usage: %s USER_ID | %s --chat CHAT   (a user, or a channel that posts in a group as itself)" % (word, word))
+    return cmd_block(rest, block)
+
+
+# -- link preview of a message, paid media
+
+def cmd_linkpreview(rest):
+    chat, p = chat_args(rest, 2, "linkpreview CHAT MSGID   (the link preview and its options of a text message)")
+    if chat is None:
+        return
+    m = request({"@type": "getMessage", "chat_id": chat, "message_id": int(p[1])})
+    if not check(m):
+        return
+    c = m.get("content") or {}
+    if c.get("@type") != "messageText":
+        return out("not a text message: %s" % c.get("@type"))
+    lp, lo = c.get("link_preview"), c.get("link_preview_options") or {}
+    opts = " ".join("%s=%s" % (k, "yes" if v is True else v) for k, v in sorted(lo.items())
+                    if k != "@type" and v not in (False, "", None)) or "-"
+    if not lp:
+        return out("link preview: none  options: %s" % opts)
+    out("link preview: %s | %s | %s | type=%s large=%s show_large=%s above_text=%s  options: %s" % (
+        lp.get("url"), lp.get("site_name") or "-", lp.get("title") or "-", (lp.get("type") or {}).get("@type", "")[
+            len("linkPreviewType"):], bool(lp.get("has_large_media")), bool(lp.get("show_large_media")),
+        bool(lp.get("show_above_text")), opts))
+
+
+def cmd_sendpaid(rest):
+    usage = "usage: sendpaid CHANNEL STARS PATH... [--caption TEXT] [--above] [--silent] [--protect] [--payload TEXT]"
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--caption": 1, "--above": 0, "--silent": 0,
+                                                                  "--protect": 0, "--payload": 1})
+    if len(p) < 3 or not p[1].isdigit():
+        return out(usage)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    media = []
+    for path in p[2:]:
+        f = file_input(path)
+        if f is None:
+            return
+        dur, w, h = media_dims(f["path"], {})
+        if kind_of_path(path) == "video":
+            media.append({"@type": "inputPaidMedia", "type": {"@type": "inputPaidMediaTypeVideo", "cover": None,
+                                                              "start_timestamp": 0, "duration": dur,
+                                                              "supports_streaming": True}, "media": f, "width": w,
+                          "height": h})
+        else:
+            im = image_size(f["path"])
+            if im:
+                w, h = im
+            media.append({"@type": "inputPaidMedia", "type": {"@type": "inputPaidMediaTypePhoto"}, "media": f,
+                          "width": w, "height": h})
+    content = {"@type": "inputMessagePaidMedia", "star_count": int(p[1]), "paid_media": media,
+               "caption": ftext(o.get("--caption", "")), "show_caption_above_media": bool(o.get("--above")),
+               "payload": o.get("--payload", "")}
+    send_content(chat, content, label="sent paid media", options=send_options(o))
+
+
+def paid_text(content):
+    kinds = [(x.get("@type") or "")[len("paidMedia"):].lower() for x in content.get("media", [])]
+    cap = (content.get("caption") or {}).get("text", "")
+    return "<PaidMedia> %s star(s): %s%s" % (content.get("star_count"), ",".join(kinds) or "-", (" " + cap) if cap else "")
+
+
+# -- special sticker sets, animated and custom emoji
+
+def sticker_line(x):
+    ft = x.get("full_type") or {}
+    return "sticker %s %s set=%s %sx%s %s%s" % (
+        x.get("id"), x.get("emoji", ""), x.get("set_id"), x.get("width"), x.get("height"),
+        (x.get("format") or {}).get("@type", "")[len("stickerFormat"):].lower(),
+        (" custom=%s" % ft["custom_emoji_id"]) if ft.get("custom_emoji_id") else "")
+
+
+def cmd_stickerset(rest):
+    usage = "usage: stickerset SET_ID | stickerset NAME   (a set by id or short name; ids are printed by `animatedemoji` and `topic icons`)"
+    w = rest.strip()
+    if not w:
+        return out(usage)
+    r = request({"@type": "getStickerSet", "set_id": int(w)} if w.lstrip("-").isdigit()
+                else {"@type": "searchStickerSet", "name": w, "ignore_cache": True})
+    if not check(r):
+        return
+    out("set %s  %r  (%s)  type=%s official=%s  %d sticker(s)" % (
+        r.get("id"), r.get("title"), r.get("name"), (r.get("sticker_type") or {}).get("@type", "")[len("stickerType"):].lower(),
+        r.get("is_official"), len(r.get("stickers", []))))
+    for x in r.get("stickers", [])[:int(os.environ.get("TDCLI_STICKER_LINES", "30"))]:
+        out(sticker_line(x))
+
+
+def cmd_animatedemoji(rest):
+    if not rest.strip():
+        return out("usage: animatedemoji EMOJI   (the animated sticker of an emoji, getAnimatedEmoji)")
+    r = request({"@type": "getAnimatedEmoji", "emoji": rest.strip()})
+    if check(r):
+        if r.get("sticker"):
+            out("animated emoji %s: %s  sound=%s regular=%s" % (rest.strip(), sticker_line(r["sticker"]),
+                                                               "yes" if r.get("sound") else "no", r.get("is_regular_emoji")))
+        else:
+            out("animated emoji %s: none  regular=%s" % (rest.strip(), r.get("is_regular_emoji")))
+
+
+def stickers_reply(r, label):
+    if check(r):
+        st = r.get("stickers", [])
+        for x in st[:int(os.environ.get("TDCLI_STICKER_LINES", "30"))]:
+            out(sticker_line(x))
+        out("%d %s" % (len(st), label))
+
+
+def cmd_customemoji(rest):
+    ids = [x for x in rest.replace(",", " ").split() if x.lstrip("-").isdigit()]
+    if not ids:
+        return out("usage: customemoji ID...   (getCustomEmojiStickers)")
+    stickers_reply(request({"@type": "getCustomEmojiStickers", "custom_emoji_ids": [int(x) for x in ids]}), "custom emoji")
+
+
+def cmd_reactionanim(rest):
+    stickers_reply(request({"@type": "getCustomEmojiReactionAnimations"}), "reaction animation(s)")
+
+
+def topic_icons(arg):
+    stickers_reply(request({"@type": "getForumTopicDefaultIcons"}), "topic icon(s)")
+
+
+def cmd_diceinfo(rest):
+    chat, p = chat_args(rest, 2, "diceinfo CHAT MSGID   (the stickers of a dice message and its value)")
+    if chat is None:
+        return
+    m = request({"@type": "getMessage", "chat_id": chat, "message_id": int(p[1])})
+    if not check(m):
+        return
+    c = m.get("content") or {}
+    if c.get("@type") != "messageDice":
+        return out("not a dice message: %s" % c.get("@type"))
+
+    def st(d):
+        k = (d or {}).get("@type", "")
+        if k == "diceStickersRegular":
+            return "regular sticker %s" % (d.get("sticker") or {}).get("id")
+        if k == "diceStickersSlotMachine":
+            return "slot machine background=%s lever=%s reels=%s" % (
+                (d.get("background") or {}).get("id"), (d.get("lever") or {}).get("id"),
+                ",".join(str((d.get(x) or {}).get("id")) for x in ("left_reel", "center_reel", "right_reel")))
+        return "none"
+    out("dice %s value=%s success_frame=%s initial: %s | final: %s" % (
+        c.get("emoji"), c.get("value"), c.get("success_animation_frame_number"), st(c.get("initial_state")),
+        st(c.get("final_state"))))
+
+
+# -- operator routes (grants for guest bots, managers, verifiers, paid unlocks) ----------------------------------------
+
+def cmd_operator(rest):
+    """operator METHOD PATH [JSON]: one call of the node's operator HTTP API ($TDCLI_OPERATOR_URL, $TDCLI_OPERATOR_TOKEN)."""
+    import urllib.request
+    import urllib.error
+    p = rest.split(None, 2)
+    base, token = os.environ.get("TDCLI_OPERATOR_URL"), os.environ.get("TDCLI_OPERATOR_TOKEN")
+    if len(p) < 2 or not base or not token:
+        return out("usage: operator GET|PUT|POST|DELETE /operator/v1/PATH [JSON]   (needs $TDCLI_OPERATOR_URL and "
+                   "$TDCLI_OPERATOR_TOKEN; the node needs HORN_NODE_HTTP_LISTEN and HORN_NODE_OPERATOR_TOKEN)")
+    body = p[2].encode() if len(p) > 2 else None
+    rq = urllib.request.Request(base + p[1], data=body, method=p[0].upper())
+    rq.add_header("Authorization", "Bearer " + token)
+    rq.add_header("X-Operator-Name", "tdcli")
+    if body:
+        rq.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(rq, timeout=20) as r:
+            code, text = r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        code, text = e.code, e.read().decode("utf-8", "replace")
+    except OSError as e:
+        return out("error operator: %s" % e)
+    out("operator %s %s" % (code, text.strip()[:600] or "-"))
+
+
+# -- bot side: guest queries, managed bots, verification, ephemeral and welcome messages ------------------------------
+
+def cmd_answerguest(rest):
+    p = rest.split(None, 1)
+    if len(p) < 2 or not p[0].lstrip("-").isdigit():
+        return out("usage: answerguest QUERYID TEXT   (a bot account; the id is printed by `~ guest-query`)")
+    res = {"@type": "inputInlineQueryResultArticle", "id": "g1", "url": "", "title": "guest", "description": "",
+           "thumbnail_url": "", "thumbnail_width": 0, "thumbnail_height": 0,
+           "input_message_content": {"@type": "inputMessageText", "text": ftext(p[1])}}
+    r = request({"@type": "answerGuestQuery", "guest_query_id": int(p[0]), "result": res})
+    if check(r, "guest query answered: inline message id %s" % (r.get("id") or r.get("inline_message_id"))
+             if isinstance(r, dict) else None):
+        publish("inline", r.get("id") or r.get("inline_message_id"), False)
+
+
+def cmd_managedbot(rest):
+    usage = ("usage: managedbot create MANAGER_BOT_ID NAME USERNAME [--link] | token BOT_ID [--revoke] | "
+             "access BOT_ID [restricted on|off] [add USER_ID...]   (create: a user; token and access: the manager bot)")
+    p = shlex.split(rest) if rest.strip() else []
+    if len(p) < 2:
+        return out(usage)
+    sub = p[0]
+    if sub == "create" and len(p) >= 4:
+        r = request({"@type": "createBot", "manager_bot_user_id": int(p[1]), "name": p[2], "username": p[3],
+                     "via_link": "--link" in p})
+        if check(r):
+            out("managed bot %s @%s created" % (r.get("id"), (r.get("usernames") or {}).get("editable_username")))
+            publish("user", r.get("id"))
+    elif sub == "token" and len(p) in (2, 3) and p[1].isdigit():
+        r = request({"@type": "getManagedBotToken", "bot_user_id": int(p[1]), "revoke": "--revoke" in p})
+        if check(r):
+            out("managed bot token: %s" % (r.get("text") or r))
+            publish("token", r.get("text"))
+    elif sub == "access" and p[1].isdigit():
+        cur_ = request({"@type": "getManagedBotAccessSettings", "bot_user_id": int(p[1])})
+        if not check(cur_):
+            return
+        if len(p) == 2:
+            return out("managed bot access: restricted=%s users=%s" % (bool(cur_.get("is_restricted")),
+                                                                      cur_.get("added_user_ids") or []))
+        restricted, users, i = bool(cur_.get("is_restricted")), list(cur_.get("added_user_ids") or []), 2
+        while i < len(p):
+            if p[i] == "restricted" and i + 1 < len(p) and p[i + 1] in ("on", "off"):
+                restricted, i = p[i + 1] == "on", i + 2
+            elif p[i] == "add":
+                users += [int(x) for x in p[i + 1:]]
+                break
+            else:
+                return out(usage)
+        check(request({"@type": "setManagedBotAccessSettings", "bot_user_id": int(p[1]), "settings": {
+            "@type": "botAccessSettings", "is_restricted": restricted, "added_user_ids": users}}), "access settings set")
+    else:
+        out(usage)
+
+
+def cmd_botverify(rest):
+    usage = "usage: botverify set BOT_ID TARGET [TEXT] | rm BOT_ID TARGET   (an owner of the bot; TARGET a user or chat id)"
+    p = shlex.split(rest) if rest.strip() else []
+    if len(p) < 3 or p[0] not in ("set", "rm") or not p[1].isdigit():
+        return out(usage)
+    s = sender_ref(p[2])
+    if s is None:
+        return
+    if p[0] == "set":
+        check(request({"@type": "setMessageSenderBotVerification", "bot_user_id": int(p[1]), "verified_id": s,
+                       "custom_description": ftext(" ".join(p[3:]))}), "verified")
+    else:
+        check(request({"@type": "removeMessageSenderBotVerification", "bot_user_id": int(p[1]), "verified_id": s}),
+              "verification removed")
+
+
+def cmd_verified(rest):
+    p = rest.split()
+    if len(p) != 1 or not p[0].lstrip("-").isdigit():
+        return out("usage: verified USER_ID   (the bot verification and the bot's verification parameters of a user)")
+    r = request({"@type": "getUserFullInfo", "user_id": int(p[0])})
+    if check(r):
+        v = r.get("bot_verification")
+        out("verification: %s" % (("by bot %s: %s" % (v.get("bot_user_id"), fmt_ft(v.get("custom_description")) or "-"))
+                                  if v else "none"))
+        vp = (r.get("bot_info") or {}).get("verification_parameters")
+        if vp:
+            out("verifier: organization=%r can_set_custom_description=%s" % (vp.get("organization_name"),
+                                                                              vp.get("can_set_custom_description")))
+
+
+def eph_content(text):
+    return {"@type": "inputMessageText", "text": ftext(text)}
+
+
+def cmd_ephemeral(rest):
+    usage = ("usage: ephemeral send CHAT USER TEXT [--callback ID] [--replace] | edit CHAT USER EPHEMERAL_ID TEXT | "
+             "del CHAT USER EPHEMERAL_ID | drop CHAT MSGID   (send, edit and del: a bot account; drop: the receiver)")
+    p = shlex.split(rest) if rest.strip() else []
+    if len(p) < 3:
+        return out(usage)
+    sub = p[0]
+    chat = resolve_chat(p[1])
+    if chat is None:
+        return
+    if sub == "send" and len(p) >= 4:
+        q, o = split_opts(p[2:], {"--callback": 1, "--replace": 0, "--protect": 0})
+        r = request({"@type": "sendEphemeralMessage", "chat_id": chat, "topic_id": None, "receiver_user_id": int(q[0]),
+                     "callback_query_id": int(o.get("--callback", 0)), "replace_callback_query_message": bool(o.get("--replace")),
+                     "reply_to": None, "protect_content": bool(o.get("--protect")), "sending_id": 0, "only_preview": False,
+                     "input_message_content": eph_content(" ".join(q[1:]))})
+        if check(r):
+            out("ephemeral sent: message id %s ephemeral id %s" % (r.get("id"), r.get("ephemeral_message_id")))
+            publish("ephemeral", r.get("ephemeral_message_id"))
+    elif sub == "edit" and len(p) >= 5:
+        check(request({"@type": "editEphemeralMessage", "chat_id": chat, "receiver_user_id": int(p[2]),
+                       "ephemeral_message_id": int(p[3]), "input_message_content": eph_content(" ".join(p[4:]))}),
+              "ephemeral edited")
+    elif sub == "del" and len(p) == 4:
+        check(request({"@type": "deleteEphemeralMessage", "chat_id": chat, "receiver_user_id": int(p[2]),
+                       "ephemeral_message_id": int(p[3])}), "ephemeral deleted")
+    elif sub == "drop" and len(p) == 3:
+        check(request({"@type": "deleteMessageEphemeralContent", "chat_id": chat, "message_id": int(p[2])}),
+              "ephemeral content removed")
+    else:
+        out(usage)
+
+
+def cmd_welcome(rest):
+    usage = "usage: welcome CHAT list | add TEXT | edit ID TEXT | del ID | clear   (welcome messages of a chat)"
+    p = shlex.split(rest) if rest.strip() else []
+    if len(p) < 2:
+        return out(usage)
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    sub = p[1]
+    if sub == "list" and len(p) == 2:
+        a = cur()
+        if not check(request({"@type": "loadChatWelcomeMessages", "chat_id": chat})):
+            return
+        time.sleep(1.0)      # TDLib answers a first load with an update and a later one from what it holds
+        with a.cond:
+            ev = a.cache.get("updateChatWelcomeMessages")
+        if ev and ev.get("chat_id") != chat:
+            ev = None
+        msgs = (ev or {}).get("messages") or []
+        for m in msgs:
+            out("welcome %s: %s" % (m.get("id"), text_of(m.get("content") or {"@type": "none"})))
+        out("%d welcome message(s)" % len(msgs))
+    elif sub == "add" and len(p) >= 3:
+        check(request({"@type": "addChatWelcomeMessage", "chat_id": chat, "input_message_content": eph_content(" ".join(p[2:]))}),
+              "welcome message added")
+    elif sub == "edit" and len(p) >= 4:
+        check(request({"@type": "editChatWelcomeMessage", "chat_id": chat, "welcome_message_id": int(p[2]),
+                       "input_message_content": eph_content(" ".join(p[3:]))}), "welcome message edited")
+    elif sub == "del" and len(p) == 3:
+        check(request({"@type": "deleteChatWelcomeMessage", "chat_id": chat, "welcome_message_id": int(p[2])}),
+              "welcome message deleted")
+    elif sub == "clear" and len(p) == 2:
+        check(request({"@type": "deleteAllChatWelcomeMessages", "chat_id": chat}), "welcome messages cleared")
+    else:
+        out(usage)
+
+
+
+COMMANDS.update({
+    "block": cmd_block2, "unblock": lambda r: cmd_block2(r, False), "linkpreview": cmd_linkpreview, "sendpaid": cmd_sendpaid,
+    "stickerset": cmd_stickerset, "animatedemoji": cmd_animatedemoji, "customemoji": cmd_customemoji,
+    "reactionanim": cmd_reactionanim, "diceinfo": cmd_diceinfo, "operator": cmd_operator, "answerguest": cmd_answerguest,
+    "managedbot": cmd_managedbot, "botverify": cmd_botverify, "verified": cmd_verified, "ephemeral": cmd_ephemeral,
+    "welcome": cmd_welcome,
+})
+extend("topic", {"icons": topic_icons})
+SUBS.update({"managedbot": {"create", "token", "access"}, "botverify": {"set", "rm"},
+             "ephemeral": {"send", "edit", "del", "drop"}, "welcome": {"list", "add", "edit", "del", "clear"},
+             })
+HELP.update({
+    "block": ("block USER_ID | block --chat CHAT", "block a user, or a channel that posts in a group as itself (a sender chat)"),
+    "unblock": ("unblock USER_ID | unblock --chat CHAT", "unblock a user or a sender chat"),
+    "linkpreview": ("linkpreview CHAT MSGID", "the link preview and the link preview options of a text message"),
+    "sendpaid": ("sendpaid CHANNEL STARS PATH... [--caption TEXT] [--above] [--silent] [--protect] [--payload TEXT]",
+                 "send paid media (photos and videos) into a channel; the receiver sees a preview until unlocked"),
+    "stickerset": ("stickerset SET_ID | NAME", "a sticker set by id (getStickerSet) or short name (searchStickerSet)"),
+    "animatedemoji": ("animatedemoji EMOJI", "the animated sticker of an emoji (getAnimatedEmoji)"),
+    "customemoji": ("customemoji ID...", "the stickers of custom emoji ids (getCustomEmojiStickers)"),
+    "reactionanim": ("reactionanim", "the animations of the custom emoji reactions (getCustomEmojiReactionAnimations)"),
+    "diceinfo": ("diceinfo CHAT MSGID", "the stickers and the value of a dice message"),
+    "operator": ("operator GET|PUT|POST|DELETE PATH [JSON]", "one call of the node's operator HTTP API: grants guest, manager "
+                 "and verifier rights to bots, paid unlocks ($TDCLI_OPERATOR_URL, $TDCLI_OPERATOR_TOKEN)"),
+    "answerguest": ("answerguest QUERYID TEXT", "answer a guest query (a bot account; see `~ guest-query`)"),
+    "managedbot": ("managedbot create MANAGER_BOT_ID NAME USERNAME [--link] | token BOT_ID [--revoke] | access BOT_ID "
+                   "[restricted on|off] [add USER_ID...]", "managed bots: a user creates one under a manager bot; the "
+                   "manager bot reads its token and its access settings"),
+    "botverify": ("botverify set BOT_ID TARGET [TEXT] | rm BOT_ID TARGET", "verify a user or chat with an owned verifier bot"),
+    "verified": ("verified USER_ID", "the bot verification of a user (and a bot's verifier data)"),
+    "ephemeral": ("ephemeral send CHAT USER TEXT [--callback ID] [--replace] | edit CHAT USER EID TEXT | del CHAT USER EID | "
+                  "drop CHAT MSGID", "ephemeral messages a bot sends to one user of a chat; `drop` removes one you received"),
+    "welcome": ("welcome CHAT list | add TEXT | edit ID TEXT | del ID | clear", "the welcome messages of a chat"),
+})
+HELP["topic"] = (HELP["topic"][0] + " | icons", HELP["topic"][1])
+HELP["send"] = (HELP["send"][0] + "   [--previewurl URL] [--largepreview|--smallpreview] [--previewabove]",
+                HELP["send"][1] + "; the preview options also work on reply, edit and draft")
+HELP["channel"] = (HELP["channel"][0], HELP["channel"][1] + " | invite CHAT --plain (a new link with no name, limit or expiry) "
+                   "| invite CHAT --name NAME")
+
 # commands handled inline in run_line (they change module state)
 INLINE = ("echo", "sleep", "raw", "watch", "online", "as", "quit", "exit")
 TRANSPARENT = ("expect", "set", "capture", "flush", "vars")     # do not start a new `expect` window
