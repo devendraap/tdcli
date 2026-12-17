@@ -1,0 +1,44 @@
+# phone: +6570008901
+# Row 263: behaviour of rows 228, 233, 235, 237 and 247 seen through TDLib: the position of the newest message, a reply
+# header, send-as self, poll fields for a channel, and the stop of a live location.
+account B +6570008902 --first Bob
+as B me > BID
+me > AID
+send +6570008902 hello
+as B wait hello 10
+echo --- position of messages of a chat with no filter (row 228): the newest, the oldest and one between
+send +6570008902 one > M1
+send +6570008902 two > M2
+send +6570008902 three > M3
+sleep 1
+position +6570008902 $M3 empty
+expect re position of message \d+ among empty: \d+
+position +6570008902 $M1 empty
+expect re position of message \d+ among empty: \d+
+echo --- the replied message of a reply (row 233)
+reply +6570008902 $M1 answer one > R1
+sleep 1
+replied +6570008902 $R1
+expect one
+echo --- send as self (row 235): TDLib itself refuses to change the sender while the list holds nobody (TC-26)
+supergroup new Shape89 talk > SG
+sendas $SG
+expect 0 sender(s)
+sendas $SG $AID
+expect error 400 Can't change message sender in the chat
+send $SG after send-as self
+expect sent: message id
+echo --- poll fields: members only and countries in a channel, refused in a supergroup (row 237)
+channel new Poll89 > CH
+poll $CH Who? A B --members-only --countries SG,IN
+expect re sent|poll
+poll $SG Who? A B --members-only
+expect error
+echo --- the stop of a live location (row 247)
+sendlocation +6570008902 1.3 103.8 --live 300 > LM
+sleep 1
+stoplive +6570008902 $LM
+expect live location stopped
+sendlocation $SG 1.3 103.8 --live 300 > LM2
+stoplive $SG $LM2
+expect live location stopped

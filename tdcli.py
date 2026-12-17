@@ -1750,8 +1750,10 @@ def cmd_emojistatus(rest):
         me = request({"@type": "getMe"})
         if check(me):
             out("emoji status: %s" % emoji_status_text(me.get("emoji_status")))
-    elif p[0] in ("default", "recent"):
-        r = request({"@type": {"default": "getDefaultEmojiStatuses", "recent": "getRecentEmojiStatuses"}[p[0]]})
+    elif p[0] in ("default", "recent", "themed", "chat", "themedchat"):
+        r = request({"@type": {"default": "getDefaultEmojiStatuses", "recent": "getRecentEmojiStatuses",
+                               "themed": "getThemedEmojiStatuses", "chat": "getDefaultChatEmojiStatuses",
+                               "themedchat": "getThemedChatEmojiStatuses"}[p[0]]})
         if check(r):
             ids = r.get("custom_emoji_ids") or [emoji_status_text(x) for x in r.get("emoji_statuses", [])]
             out("%s emoji statuses (%d): %s" % (p[0], len(ids), " ".join(str(i) for i in ids[:20])))
@@ -6877,7 +6879,7 @@ HELP.update({
     "changephone": ("changephone NEWPHONE [--code C] | send NEWPHONE | check CODE | resend",
                     "change the phone number: sends the code and checks it (default code: --code of the login)"),
     "birthdate": ("birthdate [YYYY-MM-DD | MM-DD | -]", "show, set or remove your birthdate"),
-    "emojistatus": ("emojistatus | default | recent", "show the emoji status, or list the default or recent ones "
+    "emojistatus": ("emojistatus | default | recent | themed | chat | themedchat", "show the emoji status, or list the default, recent, themed or chat ones "
                     "(TDLib lets only Premium accounts set one: not built)"),
     "proxy": ("proxy list | add SERVER PORT socks5|http|mtproto [USER PASS | SECRET] [--enable] | remove ID | enable ID | "
               "disable", "proxies are kept by TDLib itself; nothing reaches the server"),

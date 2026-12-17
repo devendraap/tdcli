@@ -26,3 +26,35 @@ Not a Horn fault, checked while testing (no TC row):
 * `topic reorder` with the order the pins already have: `PINNED_TOPIC_NOT_MODIFIED`.
 * `searchChatsOnServer` finds none of the account's own chats or public channels (only `searchPublicChats` does); consistent with how
   TDLib uses `contacts.search`, so no row.
+
+# Horn behaviour found by tdcli (row 263, worker w263a, 2026-12-17)
+
+Seen against a live dev node built from the Horn tree at `c0666fac` (row 261 merged, `sticker_assets` off by default, so the
+scripts set it) with TDLib 1.8.68. Nothing was fixed in Horn. Ids continue after TC-26. Side: `server` (Horn), `client`
+(tdcli). Severity: high (a feature is dead), medium (a feature works wrongly or a client cannot use it), low (cosmetic,
+rare or known).
+
+| Id | Side | Sev | Finding | Reproduce | Real Telegram would |
+|---|---|---|---|---|---|
+| TC-27 | client | medium | `block` and `unblock` sent `toggleMessageSenderIsBlocked`, which TDLib 1.8.68 does not have: `Unknown class "toggleMessageSenderIsBlocked"`. The commands have been dead since the row 207 TDLib. FIXED in this run: `setMessageSenderBlockList` (block list main, or null). | `tests/t79_sender_chat_invite.tdcli` (`block $BID`) | n/a |
+| TC-28 | client | low | The `~ draft chat=... ` update line printed `<none>`: TDLib 1.8.68 keeps the draft in `draft_message.content` (`draftMessageContentText`), the formatter read the old `input_message_text`. FIXED. | `tests/t81_link_preview.tdcli` (`draft ...`, then `wait draft with a link`) | n/a |
+| TC-29 | server | medium | `searchStickerSet NAME` finds none of Horn's own special sets: TDLib sends the short name in lower case (`horntopicicons`, `horndice`, `animatedemojies`) and `messages.getStickerSet` with `inputStickerSetShortName` compares it exactly (`horn-settings/src/stickers.rs`, `find`: `e.short_name == x.short_name`), so only `emojies` (already lower case) answers; the others get `400 STICKERSET_INVALID`. Short names are not case sensitive on Telegram. A set found by id works. | `tests/t80_special_stickers.tdcli` (`stickerset HornTopicIcons`, expects the error) | compare the names without case |
+| TC-30 | server | low | The test-DC alias set `emojies` (id ...954) holds the stickers of `AnimatedEmojies`: every sticker's `set_id` is ...983, not the id of the set that was asked for. | `stickerset emojies` (after `animatedemoji`) | each sticker names its own set |
+| TC-31 | server | low | After B blocks a channel as a sender chat (`block --chat CHANNEL`), a new post of the channel still reaches B live as a copy in the discussion group and stays in B's history (TDLib keeps what the push gave it). Known limit of row 250 (SBC-5: no live push filter, no unread count, no `getReplies`). `blocked` and `~ chat-block-list` are right. | `tests/t79_sender_chat_invite.tdcli` (`send $CH news two` after the block) | not deliver the copy to a blocker |
+| TC-32 | server | medium | A bot cannot learn the id of an ephemeral message: `sendEphemeralMessage` answers a message with `ephemeral_message_id: 0` and the receiver's copy has `ephemeral_message_id: 0` too, while `editEphemeralMessage` and `deleteEphemeralMessage` need it. The node numbers them 1, 2, ... per chat (guessing 1 and 2 worked), so a real bot has no way to edit or delete its own ephemeral message. | `tests/t85_ephemeral_welcome.tdcli` (`ephemeral edit ... 1`) | return the ephemeral id on the sent message |
+| TC-33 | server | medium | TC-25 still reproduces and is now visible with the new update line: after `chatreactions CHAT 👍` (basic group and supergroup) the other member gets only the first `~ chat-reactions chat=... all` when the chat loads and no `updateChatAvailableReactions` for the change. (`chat-protected`, `chat-permissions` and the block list do arrive.) | `updates more` as the member, then `chatreactions G 👍`, then `as B wait chat-reactions` | push the change |
+| TC-34 | server | low | `autodelete CHAT 86400` in a basic group: the member gets the service message `* auto-delete set to 86400 s` but no `updateChatMessageAutoDeleteTime` (low confidence: TDLib may derive the value from the message on its own). | `updates more` as the member, `autodelete $G 86400`, nothing prints as `chat-autodelete` | push the change |
+| TC-35 | server | low | Welcome messages (row 108): after `welcome G clear` TDLib prints the empty list and then, later, an older list (`~ welcome-messages chat=... 2: 2=one | 3=two`) from the quick adds before it, so the last update is stale. Probably the order of the node's pushes (low confidence). | `tests/t85_ephemeral_welcome.tdcli` (`add`, `add`, `clear` without a pause) | deliver the updates in order |
+
+Re-checked, unchanged: TC-22 (`channel canowner` answers `PEER_ID_INVALID`), TC-23 (`uploadfile` never reports
+`is_uploading_completed`), TC-24 (`saved search --tag` finds nothing), TC-26 (`sendas` lists nobody for a supergroup owner:
+TDLib then refuses `sendas CHAT SELF` itself with "Can't change message sender in the chat"), each by its row 207 script
+(`t73`, `t76`, `t71`, `t78`), which still pass with the same expectations.
+
+Checked and fine (no row): the position of the newest message and of an older one (row 228), the reply header and `replied`
+(row 233), the stop of a live location (row 247), poll fields in a channel and their refusal in a supergroup by TDLib (row 237),
+a link preview with a link the sender chose, forced large or small, above the text, removed by an edit (rows 210 and 230),
+paid media for the sender and the preview for a subscriber (row 192), the plain invite link (row 251: a new link each time),
+guest queries, managed bots, verification, request-users and request-chat buttons with prepared buttons, a per-user menu button
+(row 255), the qts updates of a bot's session (reaction, join request, poll answer, member), the dice and the special sticker
+sets with `sticker_assets` on.

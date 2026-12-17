@@ -47,6 +47,13 @@ as bot expect ephemeral edited
 as B wait changed text 10
 as bot ephemeral del $G $BID 1
 as bot expect ephemeral deleted
+as bot ephemeral send $G $BID second one
+as B wait second one 10
+as bot ephemeral edit $G $BID 2 second edited
+as bot expect ephemeral edited
+as B wait second edited 10
+as bot ephemeral del $G $BID 2
+as bot expect ephemeral deleted
 echo --- usage
 ephemeral
 expect usage: ephemeral send CHAT USER TEXT

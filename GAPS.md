@@ -155,3 +155,44 @@ options of old ones) and the rows marked skipped or plumbing with their reason. 
 
 Also found while reading: `typing` sent only `typing`, `draft` took only plain text, `send` had no forum-topic target (README:
 "Sending into a forum topic ... not wrapped"), `topic` had no pin or history, `contact add` took only a phone number.
+
+## Row 263 (2026-12-17): what Horn gained after row 207
+
+Source: queue rows 208 to 262 (closed by 2026-12-17), the method table (`docs/design/39-method-table.json`: since row 207 only
+`messages.getStickerSet`, `messages.getCustomEmojiDocuments` and `messages.getExtendedMedia` moved from Stub to Native, so most of
+the new reach is behaviour of methods that were already served), and the TDLib 1.8.68 `td_api.tl` requests that the bot-side
+features (rows 107 to 114, 208 to 220) use and that row 207 had skipped. 35 TDLib requests were added to tdcli, in 17 new commands,
+about 15 options and subcommands and 25 new update lines. Status as above.
+
+| TDLib request | Area | Method (table) | Command | Status |
+|---|---|---|---|---|
+| setMessageSenderBlockList (a messageSenderChat) | row 250 | contacts.block (channel peer) | `block|unblock --chat CHAT` | built (and `block USER` fixed: `toggleMessageSenderIsBlocked` is not in 1.8.68) |
+| createChatInviteLink (no name, limit or expiry) | row 251 | messages.exportChatInvite | `channel invite CHAT --plain|--name N` | built |
+| getStickerSet, searchStickerSet | rows 252, 261 | messages.getStickerSet | `stickerset SET_ID|NAME` | built (needs `[media] sticker_assets`; by name works only for `emojies`, TC-29) |
+| getAnimatedEmoji | rows 252, 261 | messages.getStickerSet (AnimatedEmoji) | `animatedemoji EMOJI` | built |
+| getCustomEmojiStickers | row 261 | messages.getCustomEmojiDocuments | `customemoji ID...` | built |
+| getCustomEmojiReactionAnimations | row 261 | messages.getStickerSet (generic) | `reactionanim` | built |
+| getForumTopicDefaultIcons | row 261 | messages.getStickerSet (topic icons) | `topic icons` | built (was skipped as a stub) |
+| getThemedEmojiStatuses, getThemedChatEmojiStatuses, getDefaultChatEmojiStatuses | row 261 | account.getDefaultEmojiStatuses, getChannelDefaultEmojiStatuses | `emojistatus themed|chat|themedchat` | built |
+| messageDice (initial_state, final_state) | row 261 | messages.getStickerSet (dice) | `diceinfo CHAT MSGID` | built (display of an existing message) |
+| sendMessage linkPreviewOptions (url, force_small_media, force_large_media, show_above_text) | rows 210, 230 | messages.sendMedia (inputMediaWebPage), editMessage, saveDraft | `send|reply|edit|draft --previewurl --largepreview --smallpreview --previewabove` | built (needs `link_preview`) |
+| getMessage (messageText.link_preview) | rows 192, 210, 230 | messages.getMessages | `linkpreview CHAT MSGID` | built |
+| sendMessage inputMessagePaidMedia | row 192 | messages.sendMedia (inputMediaPaidMedia) | `sendpaid CHANNEL STARS PATH...` | built (needs `paid_media_allowed`); buying: not served |
+| answerGuestQuery, updateNewGuestQuery | rows 111, 114 | messages.setBotGuestChatResult | `answerguest QUERYID TEXT` | built (operator grant: `operator PUT /operator/v1/guests/BOT`) |
+| createBot, getManagedBotToken, getManagedBotAccessSettings, setManagedBotAccessSettings, updateManagedBot | rows 107, 143 | bots.createBot, exportBotToken, editAccessSettings | `managedbot create|token|access` | built (was skipped "not examined"; operator grant `managers/BOT`) |
+| setMessageSenderBotVerification, removeMessageSenderBotVerification, userFullInfo.bot_verification | row 106 | bots.setCustomVerification | `botverify set|rm`, `verified USER` | built (operator grant `verifiers/BOT`) |
+| sendEphemeralMessage, editEphemeralMessage, deleteEphemeralMessage, deleteMessageEphemeralContent | row 108 | ephemeral.sendMessage, editMessage, deleteMessage | `ephemeral send|edit|del|drop` | built (`drop` only by its error answer); ephemeral id 0, TC-32 |
+| loadChatWelcomeMessages, addChatWelcomeMessage, editChatWelcomeMessage, deleteChatWelcomeMessage, deleteAllChatWelcomeMessages | row 108 | ephemeral.getWelcomeMessages and the welcome writes | `welcome CHAT list|add|edit|del|clear` | built |
+| shareUsersWithBot, shareChatWithBot | rows 111, 114 | messages.sendBotRequestedPeer | `shareusers`, `sharechat` | built (was skipped "node never sends"; it does now) |
+| savePreparedKeyboardButton, getPreparedKeyboardButton | row 111 | bots.requestWebViewButton, getRequestedWebViewButton | `preparedbutton save|get` | built |
+| sendMessage replyMarkupShowKeyboard with request buttons | rows 111, 114 | messages.sendMessage | `send --rkb` | built |
+| setMenuButton (user_id), getUserFullInfo.bot_info.menu_button | rows 238, 255 | bots.setBotMenuButton, getBotMenuButton | `setmenu TEXT URL --user USER` | built |
+| updateMessageReaction, updateMessageReactions, updatePollAnswer, updateNewChatJoinRequest, updateChatMember (bot sessions) | rows 208, 220 | the qts log | `~` lines | built (print only; needs `[bots] mtproto_qts_updates`) |
+| updatePoll, updateChatBlockList, updateChatAvailableReactions, updateChatMessageSender, updateChatPermissions, updateChatMessageAutoDeleteTime and 10 more | various | update push | `~` lines, `updates more` | built (print only) |
+| getChatMessagePosition (no filter), getRepliedMessage, setPollAnswer on a poll with new fields, editMessageLiveLocation (stop), setChatMessageSender (self) | rows 228, 233, 235, 237, 247 | messages.getSearchResultsPositions, getMessages, editMessage | `position ... empty`, `replied`, `poll --members-only --countries`, `stoplive`, `sendas` | covered by `t89` (no new command) |
+| blockMessageSenderFromReplies | row 250 | contacts.blockFromReplies | | skipped: Refused |
+| replyToCallbackQueryWithEphemeralMessage and ephemeral media | row 248 | ephemeral.* | | skipped: kept out by the owner |
+| getPaymentForm, sendPaymentForm (buy paid media) | row 192 | payments.* | | skipped: payments out of scope |
+| createNewStickerSet and every sticker pack call | I-5 | messages.* | | skipped: not served |
+| inputMessageReplyToExternalMessage, inputFileRemote, inline media results, animated profile photos, bot hash 0, inputMessageRichMessage, the animation attribute | rows 236 to 244, 249 | | | waits for the Horn rows (run 2 of row 263) |
+| cells, moves, visiting login, QR hop, polls across cells | rows 90 to 198, 219 to 223 | | | no client surface: the same requests work |

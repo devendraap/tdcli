@@ -66,6 +66,11 @@ a user id or `@username`.
               botcanwrite; new subcommands of topic, channel, contact, saved, folder, notify, pinchat, group, privacy, sessions,
               savedgifs, topchats; options `--topic` (send, reply, send*, typing, draft), `typing ACTION`, `download --offset
               --limit --async`
+    Row 263   block|unblock --chat | linkpreview | sendpaid | stickerset | animatedemoji | customemoji | reactionanim | diceinfo |
+              operator | answerguest | managedbot | botverify | verified | ephemeral | welcome | shareusers | sharechat |
+              preparedbutton; options `--previewurl --largepreview --smallpreview --previewabove` (send, reply, edit, draft),
+              `send --rkb`, `setmenu --user`, `channel invite --plain`, `topic icons`, `emojistatus themed|chat|themedchat`,
+              `updates more`
     Scripts   set | vars | capture | flush | wait | waitfor | expect | echo | sleep | timeout | nowait | updates | watch | raw
     Accounts  account | accounts | as
     Bots      inline | sendinline | keyboard | press | pressurl | switchinline | start | commands | menu
@@ -81,7 +86,7 @@ Replies and updates print in arrival order (one printer thread). Incoming messag
 Other updates print as `~ ...` lines: `edited`, `content`, `deleted`, `interaction` (views, forwards, reactions), `read-inbox`,
 `read-outbox` (read receipts), `typing`, `status` (user online or last seen), `chat-title`, `chat-photo`, `pinned`,
 `draft`, `notify`, `marked-unread`, `send-ok`, `send-failed`, `user`, `member`. `updates off` silences them,
-`updates only edited deleted` keeps some (names as in TDLib without `update`, any case); `updates` lists the types.
+`updates only edited deleted` keeps some (names as in TDLib without `update`, any case); `updates more` adds the chat-setting lines that come with every chat; `updates` lists the types.
 `watch on` prints the JSON of the watch types instead of the one-line form; `raw on` prints every update as JSON.
 Service and media messages print as text: `* added: Bob`, `* title changed to 'X'`, `<Video> 5s`, `<Location> 1.0,2.0`.
 
@@ -261,6 +266,38 @@ Answers worth knowing: checklists are sent although TDLib's documentation says P
 TDLib refuses the other tabs for a plain account ("Invalid profile tab"); `lang` sets TDLib's three language-pack options on first
 use; `channel antispam` needs a larger group; `uploadfile` cannot wait for `is_uploading_completed` (TC-23).
 
+## Row 263 commands (features Horn gained after 2026-12-06)
+
+Each group has a script `tests/t79` to `t89` (run against a live node; the `# node:` header of a script names the switches
+the node needs). `help COMMAND` has the usage.
+
+* Sender chats and invite links: `block --chat CHAT` and `unblock --chat CHAT` (a channel that posts in its discussion group as
+  itself; `blocked` lists it as `messageSenderChat`), `channel invite CHAT --plain` (no name, limit or expiry: a NEW link each
+  time, not the primary one; `--name NAME` sets a name). `block USER_ID` now uses `setMessageSenderBlockList` (the old request
+  `toggleMessageSenderIsBlocked` is not in TDLib 1.8.68).
+* Special sticker sets (node switch `[media] sticker_assets`): `stickerset SET_ID|NAME`, `animatedemoji EMOJI`, `customemoji ID...`,
+  `reactionanim`, `topic icons`, `emojistatus default|themed|chat|themedchat`, `diceinfo CHAT MSGID` (the stickers and the value
+  of a dice message).
+* Link previews: `send|reply|edit|draft --previewurl URL --largepreview --smallpreview --previewabove` (with `--nopreview` as
+  before), `linkpreview CHAT MSGID` (the preview and the options a text message holds).
+* Paid media: `sendpaid CHANNEL STARS PATH... [--caption T] [--above]` (the node needs `messaging.paid_media_allowed`); a paid
+  message prints as `<PaidMedia> 7 star(s): photo,photo caption` (`preview,preview` for a subscriber).
+* Bots (a tdcli account logged in with `--bot-token`, or `account NAME --bot-token T`): `answerguest QUERYID TEXT` (a guest
+  query prints as `~ guest-query id=...`; an answer names the caller: `guest bot caller user ...`), `managedbot create|token|access`,
+  `botverify set|rm` and `verified USER_ID`, `ephemeral send|edit|del|drop`, `welcome CHAT list|add|edit|del|clear`,
+  `send --rkb 'Text=users:ID[:MAX],Text=chat:ID[:channel];Plain'` (a reply keyboard with request buttons; no spaces in the
+  texts), `shareusers CHAT:MSGID|prepared:BOT:ID BUTTON USER...`, `sharechat`, `preparedbutton save|get`, `setmenu TEXT URL
+  --user USER_ID`.
+* `operator METHOD PATH [JSON]`: one call of the node's operator HTTP API (`$TDCLI_OPERATOR_URL`, `$TDCLI_OPERATOR_TOKEN`; the
+  node needs `HORN_NODE_HTTP_LISTEN` and `HORN_NODE_OPERATOR_TOKEN`), for the grants a bot test needs (guest bot, manager bot,
+  verifier).
+* Update lines: reactions of a bot's session (`~ reaction ...`, `~ reaction-counts`), `~ poll-answer`, `~ join-request`, `~ poll`,
+  `~ chat-block-list`, `~ guest-query`, `~ managed-bot`, `~ ephemeral`, `~ welcome-messages`. The chat-setting lines that arrive
+  with every chat (`chat-reactions`, `chat-permissions`, `chat-autodelete`, `chat-protected`, `chat-translatable`,
+  `chat-view-as-topics`, `chat-pending-requests`, `chat-sender`, unread counts, `saved-tags`) print after `updates more` (or
+  `updates only TYPE`), not by default. The draft line now shows the draft text (TDLib 1.8.68 keeps it in `content`).
+* `tests/run.sh` header `# serve: PORT` serves `tests/data/web` on 127.0.0.1:PORT while a script runs (web pages for link previews).
+
 ## Script syntax
 
 A script is one command per line; a line starting with `#` is a comment. Run it with `--script FILE` or pipe it to stdin.
@@ -322,7 +359,7 @@ takes the same lock directory as the R4 flows (`/tmp/r4-flow.lock`) and refuses 
 Environment: `NODE_BIN` (default `/tmp/horn-target/node/debug/horn-node`), `HORN_REPO`, `TDCLI_LIB`, `PY`,
 `TDCLI_TEST_TIMEOUT` (seconds per script, default 240), `NO_PTY=1`. Script headers: `# phone:`, `# args:` (`@RUN@` is the
 run directory), `# env:`, `# node:` (environment of the node: it is restarted, on the same database, when a script wants
-another one; the e-mail codes land in `$RUN/operator.log`), `# exit:` (the exit status the script must end with). Use a different phone in each script:
+another one; the e-mail codes land in `$RUN/operator.log`), `# serve: PORT` (serve `tests/data/web` on 127.0.0.1:PORT while the script runs), `# exit:` (the exit status the script must end with). Use a different phone in each script:
 the server limits login codes per phone number.
 
 ## Not built: not supported by Horn
@@ -372,3 +409,18 @@ Phase 5:
 * Choosing a data centre: TDLib has no request for it (only `--test-dc`), and `help.getProxyData` (promoted proxies) is not
   in the method table. Proxies themselves are kept by TDLib and never reach the server.
 * `sessions canaccept` for secret chats: secret chats are out of scope.
+
+Row 263 (2026-12-17):
+
+* Cross-chat replies (`inputMessageReplyToExternalMessage`, row 236), photos and documents by URL (`inputFileRemote`, row 239),
+  inline results other than text (row 241), animated profile and chat photos (row 242), a bot's hash 0 (row 243) and the rich
+  message (`inputMessageRichMessage`, row 244): Horn has not built them yet (queue rows 236 to 244); they are the second run of
+  row 263, and so is the animation attribute (row 249, `sendanimation` of an mp4 without audio).
+* Blocking the sender of a reply from the replies thread (`blockMessageSenderFromReplies`): `contacts.blockFromReplies` is Refused.
+* Replying to a callback query with an ephemeral message (`replyToCallbackQueryWithEphemeralMessage`), ephemeral media and user
+  commands: row 248 keeps them out; `ephemeral send|edit|del` covers the text messages that are served.
+* Buying paid media and every payment (`getPaymentForm`, `sendPaymentForm`), sticker packs of one's own (`createNewStickerSet`),
+  choosing an emoji status, premium and TON gift sticker sets (`STICKERSET_INVALID`), voice and video calls (row 259 is a plan),
+  scheduled messages, translations, statistics and boosts (unchanged from the lists above).
+* Cells, moves, the visiting login, the QR hop and polls across cells need no command: a client sees the same requests
+  (`poll`, `vote`, `auth qr`, `qrconfirm` work as before); only the node setup differs.

@@ -55,7 +55,7 @@ expect link preview: none
 echo --- a draft keeps the link options
 draft +6570008102 --previewurl http://127.0.0.1:8901/page.html --largepreview draft with a link
 expect draft set
-wait draft chat=10000001 draft with a link 5
+wait draft with a link 5
 echo --- a page that does not exist sends the text without a preview
 send +6570008102 --previewurl http://127.0.0.1:8901/missing.html nothing > M6
 sleep 1

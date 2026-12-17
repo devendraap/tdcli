@@ -32,6 +32,12 @@ reactionanim
 expect 4 reaction animation(s)
 emojistatus default
 expect re default emoji statuses \(8\)
+emojistatus chat
+expect re chat emoji statuses \(4\)
+emojistatus themed
+expect re themed emoji statuses \(\d+\)
+emojistatus themedchat
+expect re themedchat emoji statuses \(\d+\)
 echo --- a set by id (TDLib learns the id and the access hash from the answers above)
 animatedemoji 👍
 capture SETID re set=(\d+)
