@@ -1,0 +1,64 @@
+# phone: +6570008701
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453
+# Row 263: reply keyboards with request-users and request-chat buttons (rows 111 and 114): a bot sends them, a user answers with
+# shareUsersWithBot and shareChatWithBot, the bot gets the shared users and chat; prepared keyboard buttons.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Requester
+wait choose a username 15
+send @BotFather tdclir87bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdclir87bot
+capture RID chat
+account bot --bot-token $TOKEN
+expect logged in as bot Tdcli Requester
+account B +6570008702 --first Bob
+as B me > BID
+me > AID
+send +6570008702 hello
+as B wait hello 10
+supergroup new Share87 talk > SG
+start $RID
+as bot wait /start 10
+echo --- the bot sends a reply keyboard with a request-users and a request-chat button
+as bot send $AID --rkb Friends=users:7:2,Chat=chat:8;Plain Choose > KM
+wait Choose 10
+capture KM message
+capture KC chat
+keyboard $KC $KM
+expect re \[0\] row 1 button request-users "Friends" id=7 max=2
+expect re \[1\] row 1 button request-chat "Chat" id=8
+expect re \[2\] row 2 button text "Plain"
+echo --- A answers: the bot gets the users and the chat
+shareusers $KC:$KM 7 $BID
+expect shared 1 user(s)
+as bot wait users shared 10
+as bot expect re users shared: \d+ \(button 7\)
+sharechat $KC:$KM 8 $SG
+expect shared chat
+as bot wait chat shared 10
+as bot expect re chat shared: -100\d+ \(button 8\)
+echo --- only_check tests the choice without sending
+shareusers $KC:$KM 7 $BID --check
+expect checked
+echo --- a wrong button id or too many users is refused
+shareusers $KC:$KM 99 $BID
+expect error
+shareusers $KC:$KM 7 $BID $AID $RID
+expect error
+echo --- prepared keyboard buttons
+as bot preparedbutton save
+as bot expect usage: preparedbutton save
+as bot preparedbutton save $AID 'Prepared pick=users:5:1'
+as bot expect re prepared button: \S+
+as bot capture PID re prepared button: (\S+)
+preparedbutton get $RID $PID
+expect re prepared button request-users "Prepared pick" id=5
+shareusers prepared:$RID:$PID 5 $BID
+expect shared 1 user(s)
+as bot wait users shared 10
+echo --- a plain text button cannot be saved
+as bot preparedbutton save $AID Plain
+as bot expect error

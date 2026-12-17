@@ -69,8 +69,8 @@ Row 207       replied props author linkinfo bydate position positions purge send
               sessions confirm, savedgifs add|rm, topchats remove (see GAPS.md; `help COMMAND`)
 Row 263       block|unblock --chat CHAT (a sender chat) | channel invite CHAT --plain|--name N | linkpreview sendpaid stickerset
               animatedemoji customemoji reactionanim diceinfo topic icons | send|reply|edit|draft --previewurl URL --largepreview
-              --smallpreview --previewabove | operator answerguest managedbot botverify verified ephemeral welcome (bot side and
-              operator grants); more `~` lines: reactions, poll answers, join requests, block lists, chat settings, guest queries
+              --smallpreview --previewabove | operator answerguest managedbot botverify verified ephemeral welcome shareusers sharechat preparedbutton
+              send --rkb (bot side and operator grants); more `~` lines: reactions, poll answers, join requests, block lists, chat settings, guest queries
 Presence      online on|off   (default on while tdcli is open; TDLib refreshes it at the server-set online_update_period_ms)
 Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P] | accounts | as NAME COMMAND...
               (several accounts in one process, each with its own directory under DIR/account-NAME; `as B send ...`)
@@ -2568,7 +2568,7 @@ def send_content(chat, content, reply=None, label="sent", options=None, markup=N
 
 
 SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1, "--kb": 1,
-             "--topic": 1, "--previewurl": 1, "--largepreview": 0, "--smallpreview": 0, "--previewabove": 0}
+             "--topic": 1, "--previewurl": 1, "--largepreview": 0, "--smallpreview": 0, "--previewabove": 0, "--rkb": 1}
 
 
 def preview_options(o):
@@ -2590,7 +2590,7 @@ def text_message(chat, text, o, reply=None, label="sent"):
     if preview_options(o):
         content["link_preview_options"] = preview_options(o)
     send_content(chat, content, reply=reply, label=label, options=send_options(o),
-                 markup=kb_markup(o["--kb"]) if o.get("--kb") else None)
+                 markup=kb_markup(o["--kb"]) if o.get("--kb") else rkb_markup(o["--rkb"]) if o.get("--rkb") else None)
 
 
 def cmd_send(rest):
@@ -3506,9 +3506,12 @@ def button_desc(b):
             return "user", "id=%s" % t.get("user_id")
         return k.lower(), ""
     k = k[len("keyboardButtonType"):]
+    detail = ""
+    if k in ("RequestUsers", "RequestChat", "RequestManagedBot"):
+        detail = "id=%s%s" % (t.get("id"), (" max=%s" % t["max_quantity"]) if t.get("max_quantity") else "")
     return {"Text": "text", "RequestPhoneNumber": "request-phone", "RequestLocation": "request-location",
             "RequestUsers": "request-users", "RequestChat": "request-chat", "RequestPoll": "request-poll",
-            "WebApp": "webapp"}.get(k, k.lower()), ""
+            "WebApp": "webapp", "RequestManagedBot": "request-managed-bot"}.get(k, k.lower()), detail
 
 
 def markup_buttons(markup):
@@ -3821,11 +3824,11 @@ def cmd_setcommands(rest):
 
 
 def cmd_setmenu(rest):
-    p = shlex.split(rest)
+    p, o = split_opts(shlex.split(rest), {"--user": 1})
     if len(p) != 2:
         return out("usage: setmenu TEXT URL   (a bot account; sets its menu button, TDLib needs a text)")
-    check(request({"@type": "setMenuButton", "user_id": 0, "menu_button": {"@type": "botMenuButton", "text": p[0],
-                                                                         "url": p[1]}}), "menu button set")
+    check(request({"@type": "setMenuButton", "user_id": int(o.get("--user", 0)), "menu_button": {
+        "@type": "botMenuButton", "text": p[0], "url": p[1]}}), "menu button set")
 
 
 def cmd_answercb(rest):
@@ -3991,7 +3994,7 @@ HELP = {
     "commands": ("commands BOT", "print the bot's command list (`/cmd - description`)"),
     "menu": ("menu BOT", "print the bot's menu button, command menu and descriptions"),
     "setcommands": ("setcommands COMMAND=DESCRIPTION...", "bot account: set the bot's command list (none clears it)"),
-    "setmenu": ("setmenu TEXT URL", "bot account: set the menu button"),
+    "setmenu": ("setmenu TEXT URL [--user USER_ID]", "bot account: set the menu button"),
     "answercb": ("answercb QUERYID [TEXT] [--alert] [--url URL] [--cache S]", "bot account: answer a callback query "
                  "(`capture Q query` after `~ callback-query id=..`)"),
     "answerinline": ("answerinline QUERYID [--cache S] [--personal] [--next OFF] [--kb SPEC] [--start TEXT PARAM] ID TITLE TEXT...",
@@ -7479,6 +7482,108 @@ HELP["send"] = (HELP["send"][0] + "   [--previewurl URL] [--largepreview|--small
                 HELP["send"][1] + "; the preview options also work on reply, edit and draft")
 HELP["channel"] = (HELP["channel"][0], HELP["channel"][1] + " | invite CHAT --plain (a new link with no name, limit or expiry) "
                    "| invite CHAT --name NAME")
+
+
+# -- reply keyboards with request buttons (a bot) and sharing with a bot (a user); prepared keyboard buttons --------------
+
+def rkb_button(spec):
+    """`TEXT` | `TEXT=users:ID[:MAX]` | `TEXT=chat:ID[:channel|group]` | `TEXT=managedbot:ID[:NAME:USERNAME]` | `TEXT=phone` |
+    `TEXT=location`: one keyboardButton."""
+    text, _, kind = spec.partition("=")
+    p = kind.split(":")
+    if p[0] == "users":
+        typ = {"@type": "keyboardButtonTypeRequestUsers", "id": int(p[1]), "max_quantity": int(p[2]) if len(p) > 2 else 1}
+    elif p[0] == "chat":
+        typ = {"@type": "keyboardButtonTypeRequestChat", "id": int(p[1]),
+               "chat_is_channel": len(p) > 2 and p[2] == "channel"}
+    elif p[0] == "managedbot":
+        typ = {"@type": "keyboardButtonTypeRequestManagedBot", "id": int(p[1]),
+               "suggested_name": p[2] if len(p) > 2 else "", "suggested_username": p[3] if len(p) > 3 else ""}
+    elif p[0] == "phone":
+        typ = {"@type": "keyboardButtonTypeRequestPhoneNumber"}
+    elif p[0] == "location":
+        typ = {"@type": "keyboardButtonTypeRequestLocation"}
+    else:
+        typ = {"@type": "keyboardButtonTypeText"}
+    return {"@type": "keyboardButton", "text": text, "type": typ}
+
+
+def rkb_markup(spec):
+    """`--rkb 'A=users:1,B=chat:2;C'`: buttons by comma, rows by semicolon (see rkb_button)."""
+    return {"@type": "replyMarkupShowKeyboard", "rows": [[rkb_button(b) for b in row.split(",") if b]
+                                                         for row in spec.split(";")],
+            "is_persistent": False, "resize_keyboard": True, "one_time": False, "is_personal": False,
+            "force_reply": False, "input_field_placeholder": ""}
+
+
+def button_source(ref):
+    """`CHAT:MSGID` or `prepared:BOT:PREPARED_ID` -> keyboardButtonSource."""
+    p = ref.split(":")
+    if p[0] == "prepared" and len(p) == 3:
+        return {"@type": "keyboardButtonSourceWebApp", "bot_user_id": int(p[1]), "prepared_button_id": p[2]}
+    chat = resolve_chat(p[0]) if len(p) == 2 else None
+    if chat is None:
+        return None
+    return {"@type": "keyboardButtonSourceMessage", "chat_id": chat, "message_id": int(p[1])}
+
+
+def cmd_shareusers(rest):
+    usage = ("usage: shareusers CHAT:MSGID|prepared:BOT:PREPARED_ID BUTTON_ID USER_ID... [--check]   (answer a request-users "
+             "button; see `keyboard CHAT MSGID`)")
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--check": 0})
+    if len(p) < 3 or not p[1].isdigit():
+        return out(usage)
+    src = button_source(p[0])
+    if src is None:
+        return out(usage)
+    check(request({"@type": "shareUsersWithBot", "source": src, "button_id": int(p[1]),
+                   "shared_user_ids": [int(x) for x in p[2:]], "only_check": bool(o.get("--check"))}),
+          "checked" if o.get("--check") else "shared %d user(s)" % len(p[2:]))
+
+
+def cmd_sharechat(rest):
+    usage = "usage: sharechat CHAT:MSGID|prepared:BOT:PREPARED_ID BUTTON_ID SHARED_CHAT [--check]   (answer a request-chat button)"
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--check": 0})
+    if len(p) != 3 or not p[1].isdigit():
+        return out(usage)
+    src = button_source(p[0])
+    target = resolve_chat(p[2])
+    if src is None or target is None:
+        return
+    check(request({"@type": "shareChatWithBot", "source": src, "button_id": int(p[1]), "shared_chat_id": target,
+                   "only_check": bool(o.get("--check"))}), "checked" if o.get("--check") else "shared chat %s" % target)
+
+
+def cmd_preparedbutton(rest):
+    usage = ("usage: preparedbutton save USER_ID BUTTON_SPEC | get BOT_ID PREPARED_ID   (save: a bot; BUTTON_SPEC as for "
+             "`--rkb`, for example 'Pick=users:7:2'; get: the user)")
+    p = shlex.split(rest) if rest.strip() else []
+    if len(p) == 3 and p[0] == "save" and p[1].isdigit():
+        r = request({"@type": "savePreparedKeyboardButton", "user_id": int(p[1]), "button": rkb_button(p[2])})
+        if check(r):
+            out("prepared button: %s" % (r.get("text") if isinstance(r, dict) else r))
+    elif len(p) == 3 and p[0] == "get" and p[1].isdigit():
+        r = request({"@type": "getPreparedKeyboardButton", "bot_user_id": int(p[1]), "prepared_button_id": p[2]})
+        if check(r):
+            kind, detail = button_desc(r)
+            out('prepared button %s "%s" %s' % (kind, r.get("text", ""), detail))
+    else:
+        out(usage)
+
+
+COMMANDS.update({"shareusers": cmd_shareusers, "sharechat": cmd_sharechat, "preparedbutton": cmd_preparedbutton})
+SUBS["preparedbutton"] = {"save", "get"}
+HELP.update({
+    "shareusers": ("shareusers CHAT:MSGID|prepared:BOT:PREPARED_ID BUTTON_ID USER_ID... [--check]",
+                   "answer a request-users keyboard button of a bot (shareUsersWithBot); --check only tests the choice"),
+    "sharechat": ("sharechat CHAT:MSGID|prepared:BOT:PREPARED_ID BUTTON_ID SHARED_CHAT [--check]",
+                  "answer a request-chat keyboard button of a bot (shareChatWithBot)"),
+    "preparedbutton": ("preparedbutton save USER_ID BUTTON_SPEC | get BOT_ID PREPARED_ID",
+                       "a bot saves a request-users or request-chat button for a user; the user reads it back"),
+})
+HELP["send"] = (HELP["send"][0], HELP["send"][1] + "; --rkb 'A=users:1:2,B=chat:2;C' sends a reply keyboard (a bot): users:ID[:MAX], "
+                "chat:ID[:channel], managedbot:ID, phone, location, or a plain text button")
+
 
 # commands handled inline in run_line (they change module state)
 INLINE = ("echo", "sleep", "raw", "watch", "online", "as", "quit", "exit")

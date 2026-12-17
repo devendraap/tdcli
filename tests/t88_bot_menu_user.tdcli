@@ -1,0 +1,34 @@
+# phone: +6570008801
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453
+# Row 263: a menu button of a bot for one user (rows 238 and 255): the user it was set for sees it, the others see the default.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Menu
+wait choose a username 15
+send @BotFather tdclim88bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdclim88bot
+capture MID chat
+account bot --bot-token $TOKEN
+expect logged in as bot Tdcli Menu
+account B +6570008802 --first Bob
+as B me > BID
+me > AID
+send +6570008802 hello
+as B wait hello 10
+echo --- the default menu button, then one for A only
+as bot setmenu Default https://example.com/default
+as bot expect menu button set
+as bot setmenu OnlyA https://example.com/only-a --user $AID
+as bot expect menu button set
+sleep 1
+menu $MID
+expect OnlyA
+as B open @tdclim88bot
+as B menu $MID
+as B expect Default
+echo --- bad arguments
+as bot setmenu OnlyText
+as bot expect usage: setmenu TEXT URL
