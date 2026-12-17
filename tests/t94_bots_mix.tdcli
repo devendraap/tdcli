@@ -1,0 +1,124 @@
+# phone: +6570009401
+# Row 265 sweep 2: BotFather and bot accounts: the bot menu of BotFather, the settings, a bot in a group, every kind a bot sends,
+# edits and deletes, commands and menus, deep links, inline results, revoke, delete.
+account B +6570009402 --first Bob
+as B me > BID
+me > AID
+send +6570009402 hello bob
+as B wait hello bob 10
+echo --- BotFather menu
+send @BotFather /start
+sleep 1
+send @BotFather /help
+sleep 1
+send @BotFather /mybots
+sleep 1
+send @BotFather /nonsense
+sleep 1
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Mix Bot
+wait choose a username 15
+send @BotFather tdclimix94
+sleep 1
+send @BotFather tdclimix94bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+send @BotFather /mybots
+wait tdclimix94bot 10
+send @BotFather /setdescription
+sleep 1
+send @BotFather @tdclimix94bot
+sleep 1
+send @BotFather A description for the bot 😀
+sleep 1
+send @BotFather /setabouttext
+sleep 1
+send @BotFather @tdclimix94bot
+sleep 1
+send @BotFather About text
+sleep 1
+send @BotFather /setcommands
+sleep 1
+send @BotFather @tdclimix94bot
+sleep 1
+send @BotFather start - begin\nhelp - help me
+sleep 1
+send @BotFather /setprivacy
+sleep 1
+send @BotFather @tdclimix94bot
+sleep 1
+send @BotFather Disable
+sleep 1
+send @BotFather /setjoingroups
+sleep 1
+send @BotFather @tdclimix94bot
+sleep 1
+send @BotFather Enable
+sleep 1
+send @BotFather /cancel
+sleep 1
+botinfo $BOTID
+botcommands $BOTID
+botrights $BOTID
+ownedbots
+echo --- the bot sets its own commands, menu and talks to users
+as bot setcommands start=Begin help=Help me
+as bot setmenu commands
+botcommands $BOTID
+start $BOTID
+as bot wait /start 15
+as bot history $AID 5
+as bot send $AID --md *bold* text from the bot > BM1
+wait bold 10
+as bot sendphoto $AID tests/data/pic1.png photo from the bot
+wait photo from the bot 10
+as bot sendfile $AID tests/data/note.txt a document
+as bot senddice $AID
+as bot sendlocation $AID 1 2
+as bot sendcontact $AID +6570009999 Zed
+as bot poll $AID Is it a bot? yes no
+as bot album $AID tests/data/pic1.png tests/data/pic2.png
+as bot sendvoice $AID tests/data/song.mp3 3
+as bot sendanimation $AID tests/data/clip.mp4
+as bot edit $AID $BM1 edited by the bot
+wait edited by the bot 10
+as bot delete $AID $BM1
+as bot send $AID --kb A=a,B=url:https://example.org;C=switch:q Choose > BM2
+as bot send 99999999 not a user
+as bot send $BID before B started it
+echo --- the bot in a group, privacy mode off
+group new Bots94 $BID > G
+group add $G $BOTID
+as bot wait * 10
+as bot send $G hello group
+as B send $G /start@tdclimix94bot
+as bot history $G 5
+as B send $G plain group text
+as bot history $G 5
+channel promote $G $BOTID delete pin
+group kick $G $BOTID
+echo --- /token makes a new token and the old one stops working; /revoke does the same
+sleep 1
+send @BotFather /token
+sleep 1
+send @BotFather @tdclimix94bot
+wait Token for @tdclimix94bot 10
+capture TOKEN2 re (\d{4,}:[A-Za-z0-9_-]{35})
+account bot2 --bot-token $TOKEN
+account bot3 --bot-token $TOKEN2
+as bot3 me
+send @BotFather /revoke
+sleep 1
+send @BotFather @tdclimix94bot
+sleep 1
+account bot4 --bot-token $TOKEN2
+echo --- delete the bot
+send @BotFather /deletebot
+sleep 1
+send @BotFather @tdclimix94bot
+sleep 1
+send @BotFather Yes, I am totally sure.
+sleep 1

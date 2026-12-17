@@ -55,7 +55,7 @@ purge $SG
 expect usage: purge
 purge $SG --dates 1 2
 expect messages between the dates deleted
-echo --- send as
+echo --- send as (TC-26, by design, TF-19: TDLib lists the chat's default sender and the user's public channels, and nobody for a plain supergroup)
 sendas $SG
 expect 0 sender(s)
 echo --- poll options

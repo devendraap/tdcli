@@ -1,0 +1,178 @@
+# phone: +6570009301
+# Row 265 sweep 2: account, privacy, sessions, second device, passwords, folders, notifications, drafts, contacts, blocking,
+# search, settings and the small read-only calls.
+account B +6570009302 --first Bob
+account D2 +6570009301
+as B me > BID
+me > AID
+send +6570009302 hello bob
+as B wait hello bob 10
+echo --- a second device of the same account
+as D2 me
+as D2 chats
+as D2 wait hello bob 10
+as D2 send $BID from the second device > D2M
+as B wait from the second device 10
+send $BID from the first device > D1M
+as D2 wait from the first device 10
+sessions
+as D2 sessions
+sessions ttl
+sessions canaccept
+echo --- names, bio, username, photo
+setname Alpha Úser
+setname
+setname 😀
+setname AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+setbio Bio text 😀
+setbio
+setbio BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+setusername alpha93user
+setusername x
+setusername 9bad
+setusername alpha93user
+as B setusername alpha93user
+setusername
+checkusername alpha93user
+checkusername free93name
+checkusername a
+setphoto tests/data/pic1.png
+photos
+photos $AID
+delphoto 1
+setphoto tests/data/none.png
+setphoto tests/data/note.txt
+echo --- birthdate, emoji status, color, music, profile
+birthdate 1990-05-17
+birthdate
+birthdate -
+birthdate not-a-date
+emojistatus
+emojistatus default
+emojistatus recent
+color
+maintab
+music
+echo --- privacy
+privacy show
+privacy status contacts
+privacy status all
+privacy phone nobody
+privacy photo contacts allow $BID
+privacy forwards nobody deny $BID
+privacy invites contacts
+privacy calls nobody
+privacy bio contacts
+privacy birthdate nobody
+privacy findbyphone all
+privacy readdate on
+privacy newchats on
+privacy status nonsense
+privacy nonsense all
+privacy
+privacy show
+echo --- contacts, blocking, search
+contacts
+contact add +6570009302 Bobby Builder
+contact add +6570009302
+contact add notaphone Name
+contact addid $BID Robert --share
+contact note $BID a note about Bob
+contact imported
+contact link
+contact share $BID
+block $BID
+blocked
+as B send $AID blocked bob
+send $BID I blocked you
+unblock $BID
+unblock $BID
+blocked
+block 99999999
+contact del $BID
+contact del $BID
+whois Bobby
+whois +6570009302
+searchall hello
+searchall
+findphone +6570009302
+findphone +1
+echo --- folders
+folder new Work $BID
+folder list
+folder suggested
+folder tags on
+folder new
+folder edit 99 Name
+folder del 99
+folder reorder
+folder count 99
+folder list
+echo --- notifications and muting
+notify private
+notify private mute=on
+notify private sound=1 preview=off
+notify group mute=3600
+notify channel reset
+notify chat $BID mute=on
+notify chat $BID reset
+notify exceptions private
+notify reactions messages=all
+notify nonsense
+mute $BID 3600
+mute $BID off
+mute $BID 99999999999
+echo --- drafts
+draft $BID a saved draft 😀
+drafts
+draft $BID
+drafts clear
+drafts
+echo --- passwords: set, show, change, remove (the account has none)
+password show
+password set pw93one hint
+password show
+password change pw93one pw93two
+password change wrong pw93three
+password remove wrongpass
+password remove pw93two
+password show
+password email
+password recover
+password reset
+password cancelreset
+password nonsense
+echo --- misc read-only calls
+option
+option version
+appconfig
+timezones
+lang
+lang list
+phoneinfo +6570009302
+phoneinfo +65
+phoneinfo
+proxy list
+ttl
+ttl 365
+ttl 1
+autosave
+autodownload
+storage fast
+netstats
+topchats
+topchats bots
+recentfound
+archivesettings
+defaultttl
+defaultttl 86400
+defaultttl off
+hidebar
+closefriends
+online off
+online on
+probe
+echo --- terminate and logout of the second device
+sessions
+as D2 logout
+sessions

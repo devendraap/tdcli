@@ -1,0 +1,157 @@
+# phone: +6570009201
+# Row 265 sweep 2: groups, supergroups, channels and forums with three users: mentions, pins, reactions, replies, threads,
+# comments, rights, bans, leaving and rejoining, history after joining, message counts and read state.
+account B +6570009202 --first Bob
+account C +6570009203 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570009202 hello bob
+as B wait hello bob 10
+send +6570009203 hello cy
+as C wait hello cy 10
+echo --- basic group
+group new Mix92 $BID $CID > G
+as B wait * group created 10
+as C wait * group created 10
+as B capture BG chat
+as C capture CG chat
+send $G first message > M1
+as B wait first message 10
+as C wait first message 10
+as B capture BM1 message
+as C reply $CG 1 text reply to an id I guess
+as B send $BG @Cy mention in text > BM2
+as C wait mention in text 10
+as C mentions $CG
+as C readmentions $CG
+as C mentions $CG
+send $G --entity mentionname:0:2:$CID Cy hello by id > M3
+as C wait Cy hello by id 10
+as C mentions $CG
+echo --- pins and unpins by a member without the right, then by the creator
+as B pin $BG $BM1
+pin $G $M1
+as B pinned $BG
+pinned $G
+pin $G $M3 --silent
+unpin $G $M1
+unpinall $G
+pinned $G
+echo --- reactions: several users, many emojis, removal, the reaction list
+react $G $M1 👍
+as B react $BG $BM1 👍
+as C react $CG $BM1 ❤
+as C react $CG $BM1 🔥
+reactions $G $M1
+unreact $G $M1 👍
+reactions $G $M1
+react $G $M1 notanemoji
+react $G 99999 👍
+availablereactions $G
+echo --- members: promote, restrict, ban, unban, kick, leave, add back
+admins $G
+member $G $BID
+as B members $BG
+ban $G $CID
+as C history $CG 3
+unban $G $CID
+group add $G $CID
+kick $G $CID
+group add $G $CID
+group leave $G
+as B group leave $BG
+as B group add $BG $CID
+group add 99999999 $CID
+group add $G 99999999
+group rename $G New Title 🎉
+group rename $G
+echo --- supergroup with a public name, join by the others, history for new members, count, slow mode
+supergroup new Super92 Description here > SG
+send $SG before B joins > S1
+send $SG second before > S2
+channel username $SG super92pub
+as B channel join @super92pub
+as B history @super92pub 10
+as B send @super92pub B talks > BS1
+wait B talks 10
+channel slow $SG 10
+as B send @super92pub slow one
+as B send @super92pub slow two
+channel slow $SG 0
+channel slow $SG abc
+channel slow $SG 7
+as C channel join @super92pub
+as C send @super92pub C talks > CS1
+as C react @super92pub $CS1 👍
+count $SG
+members $SG
+channel members $SG
+channel restrict $SG $CID
+channel restrict $SG $CID send=off
+channel ban $SG $CID
+as C send @super92pub banned talk
+channel unban $SG $CID
+channel promote $SG $BID manage info delete pin
+as B pin @super92pub $BS1
+channel demote $SG $BID
+channel log $SG
+channel info $SG
+channel transfer $SG $BID
+channel delete 999999
+channel nonsense
+echo --- broadcast channel: posts, views, signatures, comments in a discussion group
+channel new News92 News channel > CH
+channel username $CH news92pub
+as B channel join @news92pub
+send $CH post one > P1
+send $CH post two --silent > P2
+as B wait post one 10
+as B history @news92pub 5
+as B send @news92pub subscriber tries to post
+views $CH $P1
+as B views @news92pub 1
+edit $CH $P1 post one edited
+delete $CH $P2
+channel sign $CH on
+send $CH signed post
+as B react @news92pub 1 👍
+supergroup new Disc92 > DG
+channel username $DG disc92pub
+discussion $CH $DG
+as B channel join @disc92pub
+send $CH post with comments > P3
+sleep 2
+thread $CH $P3
+replies $CH $P3
+as B history @disc92pub 5
+as B capture BDM message
+echo --- forum
+supergroup new Forum92 > FG
+channel forum $FG on
+group add $FG $BID
+topic new $FG Alpha > T1
+topic new $FG Beta > T2
+send $FG --topic $T1 message in alpha > FM1
+send $FG --topic $T2 message in beta > FM2
+as B wait message in alpha 10
+topic list $FG
+topic info $FG $T1
+topic history $FG $T1 10
+topic pin $FG $T1
+topic unpin $FG $T1
+topic reorder $FG $T2 $T1
+topic notify $FG $T1 mute=on
+topic hidegeneral $FG on
+topic hidegeneral $FG off
+topic close $FG $T1
+send $FG --topic $T1 message in a closed topic
+topic reopen $FG $T1
+topic edit $FG $T1 Alpha 😀
+topic new $FG
+topic del $FG 99999
+echo --- leave and delete
+group leave $SG
+channel delete $CH
+deletechat $G
+deletechat $DG

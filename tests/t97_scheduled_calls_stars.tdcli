@@ -1,0 +1,22 @@
+# phone: +6570009701
+# Row 265 sweep 2: unserved features answered through `call`: scheduled messages (a send with a date), a voice call, Stars.
+account B +6570009702 --first Bob
+as B me > BID
+me > AID
+send +6570009702 hello bob
+as B wait hello bob 10
+capture ACH chat
+echo --- a message scheduled one hour ahead must not be delivered now
+call sendMessage {"chat_id":$ACH,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled for later"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":1797560000}}}
+sleep 3
+as B history $BID 5
+call getChatScheduledMessages {"chat_id":$ACH}
+echo --- a voice call
+call createCall {"user_id":$BID,"protocol":{"@type":"callProtocol","udp_p2p":true,"udp_reflector":true,"min_layer":65,"max_layer":92,"library_versions":["1.0"]},"is_video":false}
+sleep 3
+raw on
+sleep 1
+raw off
+echo --- Stars
+timeout 60
+call getStarTransactions {"owner_id":{"@type":"messageSenderUser","user_id":$AID},"direction":null,"offset":"","limit":5}

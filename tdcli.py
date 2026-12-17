@@ -5,7 +5,8 @@
            [--script FILE] [--record FILE.jsonl] [--replay FILE.jsonl] [--raw] [--timeout SECONDS] [--nowait]
            [--prompt TEXT] [--api-id N] [--api-hash HEX] [--bot-token TOKEN] [--manual] [--email ADDRESS]
   Environment: TDCLI_LIB (default for --lib), TDCLI_API_ID, TDCLI_API_HASH (defaults for --api-id and --api-hash),
-  TDCLI_OPERATOR_LOG (the node's operator log, where the mailed codes are read).
+  TDCLI_OPERATOR_LOG (the node's operator log, where the mailed codes are read),
+  TDCLI_SECRET_CHATS=1 (TDLib parameter use_secret_chats; off by default: with it off TDLib aborts on createNewSecretChat).
 
 Logs in automatically (code, registration, 2FA password via --password), then runs commands from --script or stdin
 (at a terminal: line editing, history and tab completion). CHAT is a chat id, a +PHONE (imported as a contact first),
@@ -272,7 +273,7 @@ class Account:
                        "database_directory": os.path.join(self.dir, "db"),
                        "files_directory": os.path.join(self.dir, "files"),
                        "database_encryption_key": "", "use_file_database": True, "use_chat_info_database": True,
-                       "use_message_database": True, "use_secret_chats": False, "api_id": args.api_id,
+                       "use_message_database": True, "use_secret_chats": os.environ.get("TDCLI_SECRET_CHATS") == "1", "api_id": args.api_id,
                        "api_hash": args.api_hash, "system_language_code": "en", "device_model": "tdcli",
                        "system_version": "", "application_version": "0.2"})
         elif t == "authorizationStateWaitPhoneNumber":

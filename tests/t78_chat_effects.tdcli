@@ -20,12 +20,19 @@ as B expect re can_be_copied=no
 as B expect re can_be_forwarded=no
 as B forward $BG $BID $BM
 as B expect error 400 Message has protected content
-echo --- chatreactions: the server refuses the others
+echo --- chatreactions: the server refuses the others; a member who has the chat open learns the change (TC-25, TC-33: TDLib reloads
+echo --- the full chat only for an open chat, TF-19)
+as B call openChat {"chat_id":$BG}
+as B availablereactions $BG
+as B expect chat reactions: All
 chatreactions $G 👍 --max 1
 expect available reactions set
-sleep 1
+sleep 3
+as B availablereactions $BG
+as B expect re chat reactions: .*👍
 as B react $BG $BM ❤
-as B expect error 400 REACTION_INVALID
+# the member's TDLib knows the new list and refuses on its own (the server's REACTION_INVALID is seen only when it does not)
+as B expect error 400 The reaction isn't available for the message
 as B react $BG $BM 👍
 as B expect reacted
 echo --- invite link members

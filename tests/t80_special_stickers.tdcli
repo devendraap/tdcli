@@ -47,10 +47,17 @@ topic icons
 capture TSET re set=(\d+)
 stickerset $TSET
 expect re \(HornTopicIcons\)  type=customemoji official=True  12 sticker\(s\)
-echo --- a set by short name: TDLib sends the name in lower case and Horn compares it exactly (TC-28)
+echo --- a set by short name: TDLib sends the name in lower case and Horn compares it without case (TC-29, fixed by row 264 part 2, TCF2-1)
 stickerset HornTopicIcons
-expect error 400 STICKERSET_INVALID
+expect re \(HornTopicIcons\)  type=customemoji official=True  12 sticker\(s\)
+stickerset horndice
+expect re \(HornDice\)
+stickerset animatedemojies
+expect re \(AnimatedEmojies\)  type=regular official=True  10 sticker\(s\)
+echo --- the test data center alias set names itself in every sticker (TC-30, TCF2-2)
 stickerset emojies
 expect re \(emojies\)
+capture ALSET re ^set (\d+)  .*\(emojies\)
+expect re sticker \d+ \S+ set=$ALSET 
 stickerset NoSuchPack
 expect error 400 STICKERSET_INVALID

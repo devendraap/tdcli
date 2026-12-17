@@ -31,28 +31,38 @@ as B wait group created 10
 as C wait group created 10
 channel promote $G $EID manage info delete
 expect promoted
+raw on
 as bot ephemeral send $G $BID only for Bob
-as bot expect re ephemeral sent: message id \d+ ephemeral id \d+
+# TCF2-4, by design of TDLib: the immediate answer is TDLib's own pending message (ephemeral id 0); the id the server gave arrives in
+# updateMessageSendSucceeded, and only a bot sees it (the receiver, a user, sees 0)
+as bot expect re ephemeral sent: message id \d+ ephemeral id 0
 as B wait only for Bob 15
 as B capture EM message
+sleep 1
+as bot capture EP1 re updateMessageSendSucceeded.*"ephemeral_message_id": (\d+)
+raw off
 sleep 1
 echo --- A and C never see it
 history $G 5
 expect not only for Bob
 as C history $G 5
 as C expect not only for Bob
-echo --- edit and delete need the ephemeral id; the node numbers them from 1 but the sent message says 0 (TC-29)
-as bot ephemeral edit $G $BID 1 changed text
+echo --- edit and delete use the id of updateMessageSendSucceeded
+as bot ephemeral edit $G $BID $EP1 changed text
 as bot expect ephemeral edited
 as B wait changed text 10
-as bot ephemeral del $G $BID 1
+as bot ephemeral del $G $BID $EP1
 as bot expect ephemeral deleted
+raw on
 as bot ephemeral send $G $BID second one
 as B wait second one 10
-as bot ephemeral edit $G $BID 2 second edited
+sleep 1
+as bot capture EP2 re updateMessageSendSucceeded.*"ephemeral_message_id": (\d+)
+raw off
+as bot ephemeral edit $G $BID $EP2 second edited
 as bot expect ephemeral edited
 as B wait second edited 10
-as bot ephemeral del $G $BID 2
+as bot ephemeral del $G $BID $EP2
 as bot expect ephemeral deleted
 echo --- usage
 ephemeral
@@ -74,6 +84,9 @@ welcome $G del $WID
 expect welcome message deleted
 welcome $G add one
 welcome $G add two
+# TCF2-5, a TDLib client race: TDLib empties its list at once and then applies the answer of the reload it started after the
+# second add, so a clear right after an add can end with the older list; a pause before the clear avoids it
+sleep 2
 welcome $G clear
 expect welcome messages cleared
 welcome $G list

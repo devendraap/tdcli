@@ -7,7 +7,8 @@ me > AID
 send +6570007602 hello
 as B wait hello 10
 as B capture BCH chat
-echo --- upload without sending
+echo --- upload without sending (TC-23, by design of TDLib, TF-19: remote.is_uploading_completed stays false for any server; the upload is
+echo --- done when uploaded_size equals the size)
 uploadfile tests/data/note.txt
 expect re upload: file \d+ size=\d+
 expect re uploaded=20 upload_done
@@ -77,9 +78,9 @@ saved tags
 expect tag 👍 label='Tea' count=1
 saved search note
 expect re 2 match\(es\)
-# TC-24: searching Saved Messages by tag finds nothing, although `saved tags` counts one message
+# TC-24 fixed (row 264): searching Saved Messages by tag finds the one message `saved tags` counts
 saved search --tag 👍 --limit 5
-expect 0 match(es)
+expect 1 match(es)
 saved topics
 expect re topic\(s\)
 saved bydate $ME +10

@@ -56,7 +56,8 @@ channel links $SG
 channel deleterevoked $SG
 expect revoked links deleted
 channel canowner
-expect error 400 PEER_ID_INVALID
+# TC-22 fixed (row 264): the empty channel.editCreator probe answers PASSWORD_MISSING, which TDLib reads as `password needed`
+expect can transfer ownership: passwordneeded
 channel ownerafter $SG
 expect re owner after leaving: \d+
 echo --- gigagroup

@@ -1,0 +1,75 @@
+# phone: +6570009501
+# Row 265 sweep 2: rare and unserved paths through `call`: scheduled messages, stories, secret chats, translation, calls, boosts,
+# business, gifts, payments, wallet, and bad raw JSON. The server may refuse each, but must answer, not hang or crash.
+account B +6570009502 --first Bob
+as B me > BID
+me > AID
+send +6570009502 hello bob
+as B wait hello bob 10
+capture ACH chat
+as B capture BCH chat
+echo --- scheduled messages
+call sendMessage {"chat_id":$ACH,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled text"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":2000000000}}}
+call getChatScheduledMessages {"chat_id":$ACH}
+call sendMessage {"chat_id":$ACH,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"until online"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendWhenOnline"}}}
+echo --- stories
+call getChatActiveStories {"chat_id":$ACH}
+call getStoryAlbums {"story_poster_chat_id":$BCH}
+call canPostStory {"chat_id":$ACH}
+call getChatsToPostStories {}
+call getArchivedStories {"story_poster_chat_id":$ACH,"from_story_id":0,"limit":10}
+echo --- secret chats and calls
+call createCall {"user_id":$BID,"protocol":{"@type":"callProtocol","udp_p2p":true,"udp_reflector":true,"min_layer":65,"max_layer":92,"library_versions":["1.0"]},"is_video":false}
+echo --- translation, transcription, boosts, statistics, business, gifts, stars, wallet
+call translateText {"text":{"@type":"formattedText","text":"hello"},"to_language_code":"de"}
+call getChatBoostStatus {"chat_id":$ACH}
+call getMessageStatistics {"chat_id":$ACH,"message_id":1,"is_dark":false}
+call getBusinessConnectedBot {}
+call getAvailableGifts {}
+call getStarTransactions {"owner_id":{"@type":"messageSenderUser","user_id":$AID},"direction":null,"offset":"","limit":5}
+call getStarRevenueStatistics {"owner_id":{"@type":"messageSenderUser","user_id":$AID},"is_dark":false}
+call getPaymentForm {}
+call getSavedOrderInfo {}
+call getPassportElements {}
+call getLoginUrlInfo {}
+echo --- chat things not served or odd
+call getChatLists {}
+call getChatFolderInviteLinks {"chat_folder_id":1}
+call getRecommendedChats {}
+call getChatPostedToChatPageStories {}
+call getAttachmentMenuBot {"bot_user_id":$BID}
+call getWebAppUrl {"bot_user_id":$BID,"url":"https://example.org","parameters":{"@type":"webAppOpenParameters","theme":null,"application_name":"x","mode":{"@type":"webAppOpenModeFullSize"}}}
+call getVideoChatAvailableParticipants {"chat_id":$ACH}
+call createVideoChat {"chat_id":$ACH,"title":"t","start_date":0,"is_rtmp_stream":false}
+call getGroupCallStreamSegment {}
+call getBlockedMessageSenders {"block_list":{"@type":"blockListMain"},"offset":0,"limit":10}
+call getUserProfileAudios {"user_id":$AID,"offset":0,"limit":3}
+call searchMessages {"chat_list":null,"query":"hello","offset":"","limit":5,"filter":null,"min_date":0,"max_date":0}
+call getMessageImportConfirmationText {"chat_id":$ACH}
+call getChatRevenueStatistics {"chat_id":$ACH,"is_dark":false}
+call getChatStatistics {"chat_id":$ACH,"is_dark":false}
+call getPollVoters {"chat_id":$ACH,"message_id":1,"option_id":0,"offset":0,"limit":5}
+call getMessageEmbeddingCode {"chat_id":$ACH,"message_id":1,"for_album":false}
+call getMessageReadDate {"chat_id":$ACH,"message_id":1}
+call getMessageViewers {"chat_id":$ACH,"message_id":1}
+call getEmojiReaction {"emoji":"👍"}
+call getTopicLink {}
+echo --- bad raw JSON and unknown types
+call nonsenseRequest {}
+call sendMessage {"chat_id":"abc"}
+call sendMessage {}
+call getChat {"chat_id":0}
+call getChat {"chat_id":-1}
+call getChat {"chat_id":9223372036854775807}
+call getUser {"user_id":0}
+call getUser {"user_id":99999999999}
+call getMessage {"chat_id":$ACH,"message_id":-5}
+call getMessage {"chat_id":$ACH,"message_id":9223372036854775807}
+call getChatHistory {"chat_id":$ACH,"from_message_id":0,"offset":-100,"limit":100}
+call getChatHistory {"chat_id":$ACH,"from_message_id":0,"offset":0,"limit":0}
+call searchChatMessages {"chat_id":$ACH,"query":"%","limit":5,"from_message_id":0,"offset":0}
+call searchChatMessages {"chat_id":$ACH,"query":"hello","limit":100,"from_message_id":0,"offset":0}
+call getInlineQueryResults {"bot_user_id":$BID,"chat_id":$ACH,"query":"x","offset":""}
+call getCallbackQueryAnswer {"chat_id":$ACH,"message_id":1,"payload":{"@type":"callbackQueryPayloadData","data":"eA=="}}
+{"@type":"getMe"}
+{not json
