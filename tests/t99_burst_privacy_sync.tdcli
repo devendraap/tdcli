@@ -44,7 +44,6 @@ send $BID synced text > SY1
 as A2 wait synced text 10
 edit $BID $SY1 synced text edited
 as A2 wait synced text edited 10
-as A2 wait synced text edited 10
 react $BID $SY1 👍
 pin $BID $SY1
 as A2 pinned $A2CH

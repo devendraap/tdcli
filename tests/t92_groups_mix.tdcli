@@ -29,7 +29,6 @@ as C mentions $CG
 send $G --entity mentionname:0:2:$CID Cy hello by id > M3
 as C wait Cy hello by id 10
 as C expect Cy hello by id
-as C wait Cy hello by id 10
 as C mentions $CG
 echo --- pins and unpins by a member without the right, then by the creator
 as B pin $BG $BM1

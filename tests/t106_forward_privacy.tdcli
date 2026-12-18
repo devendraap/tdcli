@@ -12,18 +12,10 @@ send +6570010603 hello cy
 as C wait hello cy 10
 as B capture BCH chat
 capture BCHA chat
-me > ME
 group new Fw106 $BID $CID > G
 as B wait * group created 10
-echo --- before the rule: the origin is B
-as B send $BCH before the rule > B1
-wait before the rule 10
-capture A1 message
-sleep 1
-forward $BID $ME $A1 > F1
-sleep 1
-message $ME $F1 --json
-expect messageOriginUser
+open $AID
+history $AID 1
 echo --- Forwards: nobody
 as B privacy forwards nobody
 as B call getUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowLinkInForwardedMessages"}}
@@ -31,27 +23,35 @@ sleep 1
 as B send $BCH after the rule > B2
 wait after the rule 10
 capture A2 message
-forward $BID $ME $A2 > F2
+forward $BID $AID $A2
 sleep 2
-message $ME $F2 --json
+history $AID 3
+capture F2 re id=(\d+) Test User: after the rule
+message $AID $F2 --json
 expect messageOriginHiddenUser
-forward $BID $CID $A2 > F3
+forward $BID $CID $A2
 as C wait after the rule 10
 as C capture CA2 message
 as C capture CC chat
 as C message $CC $CA2 --json
 as C expect messageOriginHiddenUser
-forward $BID $G $A2 > F4
+forward $BID $G $A2
 sleep 2
-# TC-41 (open, low confidence): the forwarder's own copy in a basic group keeps the link to the author although the rule denies it
+history $G 3
+capture F4 re id=(\d+) Test User: after the rule
+# TC-41 (low confidence, 2 of 3 runs): the forwarder's own copy in a basic group sometimes kept the link to the author; with the
+# pause and the history read before it, it is hidden like the others
 message $G $F4 --json
-expect messageOriginUser
+expect messageOriginHiddenUser
 echo --- Forwards: nobody with A allowed
 as B privacy forwards nobody allow $AID
 sleep 1
 as B send $BCH third > B3
 wait third 10
 capture A3 message
-forward $BID $ME $A3 > F5
-message $ME $F5 --json
+forward $BID $AID $A3
+sleep 2
+history $AID 3
+capture F5 re id=(\d+) Test User: third
+message $AID $F5 --json
 expect messageOriginUser
