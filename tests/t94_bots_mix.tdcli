@@ -81,6 +81,8 @@ as bot sendlocation $AID 1 2
 as bot sendcontact $AID +6570009999 Zed
 as bot poll $AID Is it a bot? yes no
 as bot album $AID tests/data/pic1.png tests/data/pic2.png
+# TC-36 (open, server): messages.uploadMedia answers BOT_METHOD_INVALID to a bot session, so a bot cannot send an album
+as bot expect re FAILED album message .*(Group send failed|BOT_METHOD_INVALID)
 as bot sendvoice $AID tests/data/song.mp3 3
 as bot sendanimation $AID tests/data/clip.mp4
 as bot edit $AID $BM1 edited by the bot
@@ -89,6 +91,7 @@ as bot delete $AID $BM1
 as bot send $AID --kb A=a,B=url:https://example.org;C=switch:q Choose > BM2
 as bot send 99999999 not a user
 as bot send $BID before B started it
+as bot expect error 400 Not enough rights to send text messages to the chat
 echo --- the bot in a group, privacy mode off
 group new Bots94 $BID > G
 group add $G $BOTID
@@ -114,9 +117,9 @@ send @BotFather /revoke
 sleep 1
 send @BotFather @tdclimix94bot
 sleep 1
-account bot4 --bot-token $TOKEN2
 echo --- delete the bot
 send @BotFather /deletebot
+wait Unrecognized command 10
 sleep 1
 send @BotFather @tdclimix94bot
 sleep 1

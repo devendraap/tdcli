@@ -1,0 +1,91 @@
+# phone: +6570010401
+# Row 265 sweep 2: channel comments in the discussion group, threads, forwards with and without attribution, the forward privacy header,
+# mentions by username, unread mention and reaction counters and their reads, viewers and read dates in a small group.
+account B +6570010402 --first Bob
+account C +6570010403 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570010402 hello bob
+as B wait hello bob 10
+send +6570010403 hello cy
+as C wait hello cy 10
+echo --- channel with a discussion group
+channel new News104 > CH
+channel username $CH news104pub
+supergroup new Disc104 > DG
+channel username $DG disc104pub
+discussion $CH $DG
+as B channel join @news104pub
+as B channel join @disc104pub
+as C channel join @disc104pub
+send $CH the post > P1
+sleep 2
+as B history @disc104pub 5
+as B capture BDM message
+as B capture BDG chat
+as B reply $BDG $BDM a comment from Bob > BC1
+as C wait a comment from Bob 10
+as C capture CDG chat
+as C capture CDM message
+as C reply $CDG $CDM comment from Cy
+sleep 1
+thread $CH $P1
+replies $CH $P1
+expect 2 repl(ies)
+as B thread @news104pub 1048576
+as B expect error 400 Message has no thread
+link $CH $P1
+link $CH $P1 --thread
+echo --- forwards: attribution, copy, privacy
+as B privacy forwards nobody
+as B send $BDG message with hidden forward origin > BF1
+as C wait hidden forward origin 10
+as C capture CF1 message
+as C forward $CDG $CDG $CF1
+as C history $CDG 3
+as C message $CDG $CF1
+as B privacy forwards all
+forward $CH $DG $P1
+forward $CH $DG $P1 --copy
+history $DG 5
+author $DG 1
+echo --- mentions by username and the unread counters
+supergroup new Ment104 > MG
+channel username $MG ment104pub
+group add $MG $BID
+as C channel join @ment104pub
+as B channel username $MG ment104b
+channel username $MG ment104pub
+send $MG --entity mentionname:0:3:$BID Bob look here > MM1
+send $MG --entity mention:0:5 @cy104 look
+sleep 1
+as B mentions @ment104pub
+as B mentions @ment104pub --all
+as B readmentions @ment104pub
+as B mentions @ment104pub
+as B capture BMG chat
+echo --- reactions unread counters
+send $MG react to me > RM1
+as B wait react to me 10
+as B capture BRM message
+as B react $BMG $BRM 👍
+as C react @ment104pub $RM1 ❤
+sleep 1
+reactions $MG $RM1
+readreactions $MG
+mentions $MG
+echo --- viewers and read dates in a small group
+group new Small104 $BID > SM
+as B wait * group created 10
+as B capture BSM chat
+send $SM who read this > V1
+as B wait who read this 10
+as B read $BSM
+sleep 1
+viewers $SM $V1
+readdate $SM $V1
+views $SM $V1
+echo --- unread counters of chats
+as C send $CDG unread test
+chats

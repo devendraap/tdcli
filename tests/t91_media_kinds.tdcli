@@ -14,21 +14,24 @@ as B wait silent mp4 animation 10
 as B capture BAN1 message
 as B capture BANF1 file
 as B message $BCH $BAN1
-expect <Animation>
+as B expect <Animation>
 sendanimation $BID tests/data/anim.gif gif animation > AN2
 as B wait gif animation 10
 as B capture BAN2 message
 as B message $BCH $BAN2
+as B expect <Animation>
 sendanimation $BID tests/data/audio.mp4 mp4 with sound as animation > AN3
-as B wait mp4 with sound 10
+as B wait <Video> 2s mp4 with sound 10
 sendvideo $BID tests/data/silent.mp4 silent mp4 as video > AN4
-as B wait silent mp4 as video 10
+as B wait <Video> 2s silent mp4 as video 10
 as B savedgifs
 as B savedgifs add $BANF1
-as B expect re saved|added
+as B expect saved GIF added
 as B savedgifs
+as B expect 1 saved gif(s)
 as B savedgifs rm $BANF1
 as B savedgifs
+as B expect 0 saved gif(s)
 echo --- the same animation again, as a document and as a video
 sendfile $BID tests/data/anim.gif gif as document
 sendvideo $BID tests/data/clip.mp4 mp4 as video
@@ -48,6 +51,7 @@ as B wait <VideoNote> 10
 sendaudio $BID tests/data/song.mp3 --title "A title" --performer "A performer" > AU1
 as B wait A performer 10
 sendsticker $BID tests/data/sticker.webp --emoji 😀 > ST1
+expect <Sticker>
 as B wait <Sticker> 10
 as B capture BST1 message
 as B stickers recent
@@ -72,6 +76,7 @@ editmedia $BID $P1 video tests/data/clip.mp4 swapped to video
 editmedia $BID $DC1 document tests/data/song.mp3 a song as document
 editmedia $BID $DC1 document tests/data/none.bin
 editmedia $BID 999999 photo tests/data/pic1.png
+expect error 400 Message not found
 echo --- forward and copy each kind to myself and back
 me > ME
 forward $BID $ME $AN1 $P1 $VO1 $VN1 $AU1 $ST1 $DC1
@@ -81,6 +86,7 @@ history $ME 20
 echo --- locations, venues, contacts, dice
 sendlocation $BID 1.5 2.5 > LO1
 sendlocation $BID 91 181
+expect error 400 Invalid location specified
 sendlocation $BID -90 -180
 sendlocation $BID abc def
 sendlocation $BID 3.25 4.75 --live 60 --heading 45 --proximity 50 > LL1
@@ -101,6 +107,7 @@ senddice $BID 🎳
 senddice $BID 🎰
 senddice $BID 🥎
 senddice $BID notadice
+expect re FAILED sent dice.*EMOTICON_INVALID
 sleep 3
 as B history $BCH 8
 as B diceinfo $BCH 1
@@ -117,6 +124,7 @@ as B history $BCH 12
 echo --- timed media
 sendphoto $BID tests/data/pic1.png --ttl once view once
 sendphoto $BID tests/data/pic1.png --ttl 99999
+expect error 400 Invalid message content self-destruct time specified
 sendvideonote $BID tests/data/clip.mp4 --ttl 3
 echo --- wrong files and arguments
 sendphoto $BID

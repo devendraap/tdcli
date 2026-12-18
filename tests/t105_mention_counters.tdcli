@@ -1,0 +1,50 @@
+# phone: +6570010501
+# Row 265 sweep 2: unread mention and unread reaction counters in a supergroup and in a basic group, for a member who was added.
+account B +6570010502 --first Bob
+as B me > BID
+me > AID
+send +6570010502 hello bob
+as B wait hello bob 10
+as B setusername bob105name
+echo --- supergroup, B added by A
+supergroup new Ment105 > SG
+group add $SG $BID
+sleep 1
+send $SG --entity mentionname:0:3:$BID Bob look here > M1
+send $SG @bob105name by username (entity)  --entity mention:0:12 > M2
+as B wait look here 10
+as B capture BSG chat
+sleep 2
+as B info $BSG
+as B mentions $BSG
+as B chats
+as B readmentions $BSG
+as B info $BSG
+echo --- unread reactions
+as B send $BSG my message > BM
+as B wait my message 5
+react $SG $BM 👍
+sleep 2
+as B info $BSG
+as B reactions $BSG $BM
+as B readreactions $BSG
+as B info $BSG
+echo --- basic group
+group new Basic105 $BID > G
+as B wait * group created 10
+as B capture BG chat
+send $G --entity mentionname:0:3:$BID Bob look here > BM1
+sleep 2
+as B info $BG
+as B mentions $BG
+as B expect 1 unread mention(s)
+as B readmentions $BG
+as B info $BG
+echo --- forward privacy: B hides the origin of his messages
+as B privacy forwards nobody
+as B send $BG I hide my origin > BX
+wait I hide my origin 10
+capture AX message
+forward $G $G $AX > FWD
+message $G $FWD --json
+as B privacy forwards all

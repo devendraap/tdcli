@@ -1,0 +1,162 @@
+# phone: +6570009801
+# Row 265 sweep 2: polls (public, quiz, multiple answers, closing, retract, added options), searches with every filter, counts and
+# calendars, chat management (archive, pin, unread marks, folders, history deletion), invite links with approval, saved messages.
+account B +6570009802 --first Bob
+account C +6570009803 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570009802 hello bob
+as B wait hello bob 10
+send +6570009803 hello cy
+as C wait hello cy 10
+group new Poll98 $BID $CID > G
+as B wait * group created 10
+as C wait * group created 10
+as B capture BG chat
+as C capture CG chat
+echo --- polls
+poll $G "Plain poll?" Yes No Maybe > PL1
+as B wait Plain poll 10
+as B capture BPL1 message
+as B vote $BG $BPL1 0
+as C vote $CG $BPL1 1
+as C vote $CG $BPL1 0 1
+pollinfo $G $PL1
+voters $G $PL1 0
+poll $G "Public poll?" A B C --public --multi --revote > PL2
+as B wait Public poll 10
+as B capture BPL2 message
+as B vote $BG $BPL2 0 2
+as B retract $BG $BPL2
+as C vote $CG $BPL2 1
+voters $G $PL2 1
+pollinfo $G $PL2
+poll $G "Quiz one" A B C --quiz 1 --explanation "Because B" > PL3
+as B wait Quiz one 10
+as B capture BPL3 message
+as B vote $BG $BPL3 1
+as C vote $CG $BPL3 0
+pollinfo $G $PL3
+poll $G "Closing soon" A B --close +4 > PL4
+as B vote $BG $BPL3 0
+sleep 6
+pollinfo $G $PL4
+poll $G Short
+poll $G "One option only" Yes
+expect usage: poll CHAT QUESTION OPTION
+poll $G Many A B C D E F G H I J K > PL5
+poll $G "Bad quiz index" A B --quiz 5
+stoppoll $G $PL1
+as B vote $BG $BPL1 2
+stoppoll $G $PL1
+stoppoll $G 99999
+expect error 400 Message not found
+vote $G 99999 0
+pollopt list $G $PL2
+pollopt add $G $PL2 "Extra option"
+pollopt del $G $PL2 1
+checklist new $G "Tasks" one two three
+checklist show $G 999999
+echo --- searches with filters
+send $G search term alpha > S1
+send $G search term beta --silent > S2
+sendphoto $G tests/data/pic1.png photo search alpha > S3
+sendfile $G tests/data/note.txt doc search > S4
+sendvideo $G tests/data/silent.mp4 video search > S5
+sendvoice $G tests/data/song.mp3 3 > S6
+sendlocation $G 1 2 > S7
+send $G a link https://example.org/path and #hashtag and @mention and /command and a@b.com > S8
+sleep 1
+search $G search term
+search $G search term --limit 1
+search $G search term --from $AID
+search $G --filter photo
+search $G --filter video
+search $G --filter document
+search $G --filter voice
+search $G --filter url
+search $G --filter pinned
+search $G --filter photovideo
+search $G --filter audio
+search $G --filter animation
+search $G --filter poll
+search $G --filter nonsense
+search $G --filter empty
+search $G hashtag --filter url
+search $G Search Term
+search $G zzzzzzz
+expect 0 match(es)
+search $G %
+search $G --offset 3 --limit 2
+search $G --from-id 99999999999
+searchall search
+searchall search --type group
+searchall search --type private
+searchall search --date 0 99999999999
+searchall search --filter photo
+count $G photo
+expect count: 1
+count $G document
+count $G url
+count $G poll
+count $G nonsense
+calendar $G photo
+calendar $G photo 1
+position $G $S3 photo
+positions $G photo 5
+echo --- chat management
+archive $G
+chats
+unarchive $G
+pinchat $G
+pinchat $G archive
+unpinchat $G
+markunread $G
+markunread $G off
+markread $G
+mute $G 100
+mute $G off
+folder new Mine --add $G --groups
+folder list
+folder edit 99 --name Zzz
+folder del 99
+folder suggested
+deletehistory $G
+clearhistory $G
+echo --- invite links with approval and join requests
+supergroup new Join98 > SG
+channel username $SG join98pub
+channel invite $SG approval
+channel links $SG
+channel invite $SG --plain
+channel invite $SG --name Named
+channel invite $SG 5
+channel links $SG
+channel requests $SG
+as B channel join @join98pub
+as B expect joined
+as C channel checklink https://t.me/+nonsense
+as C channel joinlink https://t.me/+nonsense
+channel joinrequest $SG on
+as C channel join @join98pub
+channel requests $SG
+joinrequests $SG
+joinrequests $SG approve $CID
+expect approved
+as C send @join98pub after approval
+channel hidemembers $SG on
+channel find @join98pub
+channel find nothingnothing98
+echo --- saved messages
+me > ME
+send $ME saved one > SV1
+send $ME saved two --md *bold* > SV2
+forward $G $ME $S3
+saved topics
+saved history $ME 5
+saved pin $ME
+saved del $ME
+search $ME saved
+searchall saved
+deletehistory $ME

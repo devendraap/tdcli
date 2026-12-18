@@ -1,0 +1,59 @@
+# phone: +6570010101
+# Row 265 sweep 2: poll results seen by the creator after other members vote (anonymous and public), the voters list, a poll that closes
+# by date, and what a member gets when voting after the close.
+account B +6570010102 --first Bob
+account C +6570010103 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570010102 hello bob
+as B wait hello bob 10
+send +6570010103 hello cy
+as C wait hello cy 10
+group new Poll101 $BID $CID > G
+as B wait * group created 10
+as C wait * group created 10
+as B capture BG chat
+as C capture CG chat
+echo --- anonymous poll, two members vote, the creator reads the counts
+poll $G "Which?" Yes No Maybe > P1
+as B wait Which 10
+as B capture BP1 message
+as C wait Which 10
+as C capture CP1 message
+as B vote $BG $BP1 0
+as C vote $CG $CP1 1
+sleep 2
+pollinfo $G $P1
+expect 2 voter(s)
+expect re \[0\] Yes: 1
+as B pollinfo $BG $BP1
+echo --- public poll: the creator lists the voters of each option
+poll $G "Public?" A B C --public --multi --revote > P2
+as B wait Public 10
+as B capture BP2 message
+as C wait Public 10
+as C capture CP2 message
+as B vote $BG $BP2 0 2
+as C vote $CG $CP2 1
+sleep 2
+pollinfo $G $P2
+voters $G $P2 0
+expect 1 voter(s) of option 0
+voters $G $P2 1
+voters $G $P2 2
+as B pollinfo $BG $BP2
+as C pollinfo $CG $CP2
+as C retract $CG $CP2
+sleep 1
+voters $G $P2 1
+echo --- a poll that closes by date
+poll $G "Closes?" A B --close +3 > P3
+as B wait Closes 10
+as B capture BP3 message
+sleep 7
+pollinfo $G $P3
+as B pollinfo $BG $BP3
+as B vote $BG $BP3 0
+as B expect error
+call getMessage {"chat_id":$G,"message_id":$P3}

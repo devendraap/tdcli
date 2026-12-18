@@ -1,0 +1,40 @@
+# phone: +6570010701
+# Row 265 sweep 2: unread mentions in a supergroup (CP-3, CP-4): a member who joined by username and one who was added are named by
+# user id and by @username; the dialog counter and getUnreadMentions must show them.
+account B +6570010702 --first Bob
+account C +6570010703 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570010702 hello bob
+as B wait hello bob 10
+send +6570010703 hello cy
+as C wait hello cy 10
+as B setusername bob107name
+as C setusername cy107name
+supergroup new Ment107 > SG
+channel username $SG ment107pub
+group add $SG $BID
+as C channel join @ment107pub
+sleep 1
+echo --- A names B by id, C by username, both by id, then B reads
+send $SG --entity mentionname:0:3:$BID Bob look here > M1
+send $SG --entity mention:0:11 @cy107name look here > M2
+send $SG --entity mentionname:0:3:$BID --entity mentionname:4:2:$CID Bob Cy both named > M3
+sleep 2
+as B capture BSG chat
+as B call getChat {"chat_id":$BSG}
+as B mentions $BSG
+# TC-40 (open, server): see t109; a live member sees fewer unread mentions than the server holds
+as B count $BSG unreadmention
+as C capture CSG chat
+as C call getChat {"chat_id":$CSG}
+as C mentions $CSG
+as C count $CSG unreadmention
+echo --- the same in the supergroup after B opens it (viewMessages)
+as B call openChat {"chat_id":$BSG}
+as B mentions $BSG
+as B readmentions $BSG
+as B mentions $BSG
+as C readmentions $CSG
+as C mentions $CSG

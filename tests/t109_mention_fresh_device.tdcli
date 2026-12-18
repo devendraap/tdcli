@@ -1,0 +1,28 @@
+# phone: +6570010901
+# Row 265 sweep 2: does the server hold an unread mention for a supergroup message that names one user? A second, fresh device of B
+# reads the dialog counter and getUnreadMentions from the server only (no push involved).
+account B +6570010902 --first Bob
+as B me > BID
+me > AID
+send +6570010902 hello bob
+as B wait hello bob 10
+as B setusername bob109name
+supergroup new Mv109 > SG
+group add $SG $BID
+sleep 1
+send $SG --entity mentionname:0:3:$BID Bob one name by id > M1
+send $SG hey @bob109name one name by username > M2
+sleep 2
+echo --- the live device of B
+as B capture BSG chat
+as B call getChat {"chat_id":$BSG}
+as B mentions $BSG
+# TC-40 (open, server): the live device is not told of the unread mentions of a supergroup message (counter 0)
+as B expect 0 unread mention(s)
+echo --- a fresh device of B
+account B2 +6570010902
+as B2 chats
+as B2 call getChat {"chat_id":$BSG}
+as B2 mentions $BSG
+as B2 expect 2 unread mention(s)
+as B2 count $BSG unreadmention

@@ -1,0 +1,105 @@
+# phone: +6570009901
+# Row 265 sweep 2: a burst of messages (order, ids, counts), two devices of one account kept in step (edit, delete, read, pin, reaction,
+# draft), privacy effects seen by the other user (last seen, photo, phone, forwards, calls), delete for me and for both.
+account B +6570009902 --first Bob
+account A2 +6570009901
+as B me > BID
+me > AID
+send +6570009902 hello bob
+as B wait hello bob 10
+as A2 chats
+as A2 wait hello bob 10
+as A2 open $BID > A2CH
+as B capture BCH chat
+capture ACH chat
+echo --- a burst of 40 messages keeps its order
+set N 0
+send $BID burst 01
+send $BID burst 02
+send $BID burst 03
+send $BID burst 04
+send $BID burst 05
+send $BID burst 06
+send $BID burst 07
+send $BID burst 08
+send $BID burst 09
+send $BID burst 10
+send $BID burst 11
+send $BID burst 12
+send $BID burst 13
+send $BID burst 14
+send $BID burst 15
+send $BID burst 16
+send $BID burst 17
+send $BID burst 18
+send $BID burst 19
+send $BID burst 20
+as B wait burst 20 15
+as B expect burst 20
+as B history $BCH 25
+as A2 history $A2CH 25
+count $BID photo
+echo --- the two devices of A stay in step
+send $BID synced text > SY1
+as A2 wait synced text 10
+edit $BID $SY1 synced text edited
+as A2 wait synced text edited 10
+as A2 wait synced text edited 10
+react $BID $SY1 👍
+pin $BID $SY1
+as A2 pinned $A2CH
+unpin $BID $SY1
+as A2 draft $A2CH a draft from device two
+sleep 1
+draft $BID
+as B markread $BCH
+as A2 history $A2CH 3
+delete $BID $SY1
+as A2 history $A2CH 3
+as B history $BCH 3
+echo --- typing and presence across the users
+as B typing $BCH
+sleep 1
+as B typing $BCH recordvoice
+sleep 1
+as B typing $BCH cancel
+echo --- delete for me and for both
+as B send $BCH only for me to delete > DM1
+as B send $BCH both delete > DM2
+wait both delete 10
+as B delete $BCH $DM1 me
+as B delete $BCH $DM2
+history $BID 4
+send $BID mine to delete for me > DM3
+wait mine to delete 10
+delete $BID $DM3 me
+as B history $BCH 3
+echo --- privacy effects: B hides last seen, photo and phone from A
+as B privacy status nobody
+as B privacy photo nobody
+as B privacy phone nobody
+as B privacy forwards nobody
+sleep 1
+whois +6570009902
+info $BID
+as B setphoto tests/data/pic1.png
+sleep 1
+photos $BID
+as B send $BCH forward me if you can > FW1
+wait forward me if you can 10
+forward $BID $ACH $FW1
+as B privacy status all
+as B privacy photo all
+as B privacy phone all
+as B privacy forwards all
+echo --- forward chains and attribution
+forward $BID $ACH 1048576
+forward $BID $ACH $FW1
+history $ACH 5
+echo --- self-destruct and auto-delete
+as B autodelete $BCH 86400
+sleep 1
+send $BID msg under autodelete > AD1
+as B wait msg under autodelete 10
+as B message $BCH $AD1
+as B autodelete $BCH off

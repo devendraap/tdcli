@@ -1,0 +1,101 @@
+# phone: +6570010001
+# Row 265 sweep 2: what a TDLib bot session does in a supergroup where it is an administrator (the Bot API server of Telegram works
+# this way): members, bans, pins, forwards, reactions, invite links, titles, deletes, polls, albums. A BOT_METHOD_INVALID answer
+# for a method that Telegram lets bots call is a finding.
+account B +6570010002 --first Bob
+account C +6570010003 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570010002 hello bob
+as B wait hello bob 10
+send +6570010003 hello cy
+as C wait hello cy 10
+echo --- the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Admin Bot
+wait choose a username 15
+send @BotFather tdcliad100bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+send @BotFather /setprivacy
+sleep 1
+send @BotFather @tdcliad100bot
+sleep 1
+send @BotFather Disable
+sleep 1
+account bot --bot-token $TOKEN
+as bot me > BOTID
+open @tdcliad100bot
+supergroup new Admin100 Bot admin tests > SG
+group add $SG $BID
+group add $SG $CID
+group add $SG $BOTID
+channel promote $SG $BOTID manage info delete restrict pin invite promote
+sleep 2
+send $SG first message > M1
+send $SG second message > M2
+as B wait second message 10
+as bot wait second message 10
+as bot capture BOTSG chat
+as bot capture BM2 message
+echo --- reading as a bot
+as bot info $BOTSG
+as bot members $BOTSG
+as bot admins $BOTSG
+as bot member $BOTSG $BID
+# TC-37 (open, server; owner decision as FT-21, SR8-9): a TDLib bot session meets BOT_METHOD_INVALID on channels.getParticipant,
+# getParticipants, getFullChannel, getChannels, forwardMessages, editTitle, editPhoto, editChatAbout, exportChatInvite,
+# channels.deleteMessages (Telegram lets bots call them)
+as bot expect error 400 BOT_METHOD_INVALID
+as bot channel members $BOTSG
+as bot channel log $BOTSG
+as bot channel info $BOTSG
+echo --- writing as a bot: pins, reactions, forwards, titles
+as bot pin $BOTSG $BM2
+as bot pinned $BOTSG
+as bot unpin $BOTSG $BM2
+as bot react $BOTSG $BM2 👍
+as bot forward $BOTSG $BOTSG $BM2
+as bot forward $BOTSG $BOTSG $BM2 --copy
+as bot group rename $BOTSG Renamed by bot
+as bot describe $BOTSG A description from the bot
+as bot chatphoto $BOTSG tests/data/pic1.png
+as bot delchatphoto $BOTSG
+as bot expect error 400 BOT_METHOD_INVALID
+as bot channel invite $BOTSG
+as bot channel links $BOTSG
+as bot permissions $BOTSG pin=off
+as bot channel slow $BOTSG 10
+as bot channel slow $BOTSG 0
+echo --- moderation by the bot
+as bot channel restrict $BOTSG $CID send=off
+as bot channel unban $BOTSG $CID
+as bot ban $BOTSG $CID
+as bot unban $BOTSG $CID
+as bot channel promote $BOTSG $BID info
+as bot channel demote $BOTSG $BID
+as bot delete $BOTSG $BM2
+echo --- polls and albums as a bot
+as bot poll $BOTSG A bot poll? Yes No > BP1
+as bot stoppoll $BOTSG $BP1
+as bot album $BOTSG tests/data/pic1.png tests/data/pic2.png
+as bot sendphoto $BOTSG tests/data/pic1.png a photo
+as bot sendvideo $BOTSG tests/data/silent.mp4 a video
+as bot sendanimation $BOTSG tests/data/silent.mp4 an animation
+as bot senddice $BOTSG
+as bot sendsticker $BOTSG tests/data/sticker.webp --emoji 😀
+echo --- bot commands and menus in the group
+as bot setcommands start=Begin
+as bot botcommands get
+as bot botcommands set --scope group start=Begin help=Help
+as bot botcommands get --scope group
+as bot botcommands reset --scope group
+as bot botinfo name
+as bot botinfo about Tdcli admin bot about text
+as bot botinfo description A description of the bot
+as bot botinfo about
+as bot botinfo description
+echo --- leaving
+as bot group leave $BOTSG

@@ -1,0 +1,61 @@
+# phone: +6570010301
+# node: HORN_NODE_TTL_DAY_SECS=6 HORN_NODE_RETENTION_TICK_SECS=1
+# Row 265 sweep 2: an auto-delete period of one "day" (6 s on this node) removes messages on both sides; a group and a supergroup too;
+# a self-destruct photo disappears after it is opened; the period change reaches the other member.
+account B +6570010302 --first Bob
+account C +6570010303 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570010302 hello bob
+as B wait hello bob 10
+send +6570010303 hello cy
+as C wait hello cy 10
+as B capture BCH chat
+capture ACH chat
+echo --- private chat: one day of auto-delete
+autodelete $BID 86400
+as B wait * auto-delete set to 86400 s 10
+send $BID this will expire > E1
+as B wait this will expire 10
+as B history $BCH 3
+sleep 10
+history $BID 3
+expect 2 message(s)
+as B history $BCH 3
+echo --- a basic group
+group new Auto103 $BID $CID > G
+as B wait * group created 10
+as C wait * group created 10
+as C capture CG chat
+autodelete $G 86400
+as C wait * auto-delete set to 86400 s 10
+send $G group message that expires > GM
+as C wait group message that expires 10
+sleep 10
+history $G 3
+as C history $CG 3
+echo --- a supergroup
+supergroup new Auto103s > SG
+group add $SG $CID
+channel username $SG auto103pub
+as C channel join @auto103pub
+autodelete $SG 86400
+sleep 1
+send $SG supergroup message that expires > SM
+as C wait supergroup message that expires 10
+sleep 10
+history $SG 3
+as C history @auto103pub 3
+echo --- self-destruct photo
+sendphoto $BID tests/data/pic1.png --ttl 3 gone soon
+as B wait (view-once or timed) 10
+as B capture PM message
+as B opencontent $BCH $PM
+sleep 8
+as B history $BCH 3
+history $BID 3
+echo --- period off
+autodelete $BID off
+autodelete $G off
+autodelete $SG off

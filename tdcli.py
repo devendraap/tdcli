@@ -1035,6 +1035,7 @@ def cmd_mute(rest):
     if chat is None:
         return
     secs = 0 if len(p) > 1 and p[1] == "off" else int(p[1]) if len(p) > 1 else 86400
+    secs = min(secs, 2147483647)   # mute_for is an int32 (TDLib's JSON parser refuses more; TDLib treats a year or more as for ever)
     ns = {"@type": "chatNotificationSettings", "use_default_mute_for": False, "mute_for": secs,
           "use_default_sound": True, "use_default_show_preview": True, "use_default_mute_stories": True,
           "use_default_story_sound": True, "use_default_show_story_poster": True,

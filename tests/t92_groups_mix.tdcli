@@ -28,6 +28,8 @@ as C readmentions $CG
 as C mentions $CG
 send $G --entity mentionname:0:2:$CID Cy hello by id > M3
 as C wait Cy hello by id 10
+as C expect Cy hello by id
+as C wait Cy hello by id 10
 as C mentions $CG
 echo --- pins and unpins by a member without the right, then by the creator
 as B pin $BG $BM1
@@ -44,6 +46,7 @@ as B react $BG $BM1 👍
 as C react $CG $BM1 ❤
 as C react $CG $BM1 🔥
 reactions $G $M1
+expect 3 reaction(s)
 unreact $G $M1 👍
 reactions $G $M1
 react $G $M1 notanemoji
@@ -54,6 +57,7 @@ admins $G
 member $G $BID
 as B members $BG
 ban $G $CID
+expect banned
 as C history $CG 3
 unban $G $CID
 group add $G $CID
@@ -109,6 +113,7 @@ send $CH post two --silent > P2
 as B wait post one 10
 as B history @news92pub 5
 as B send @news92pub subscriber tries to post
+as B expect error 400 Need administrator rights in the channel chat
 views $CH $P1
 as B views @news92pub 1
 edit $CH $P1 post one edited
@@ -149,9 +154,12 @@ send $FG --topic $T1 message in a closed topic
 topic reopen $FG $T1
 topic edit $FG $T1 Alpha 😀
 topic new $FG
+expect usage: topic new CHAT NAME
 topic del $FG 99999
+expect error 400 TOPIC_ID_INVALID
 echo --- leave and delete
 group leave $SG
+expect error 400 Can't remove chat owner
 channel delete $CH
 deletechat $G
 deletechat $DG

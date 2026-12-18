@@ -30,8 +30,10 @@ setbio BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 setusername alpha93user
 setusername x
 setusername 9bad
+expect error 400 Username is invalid
 setusername alpha93user
 as B setusername alpha93user
+as B expect error 400 USERNAME_OCCUPIED
 setusername
 checkusername alpha93user
 checkusername free93name
@@ -42,6 +44,7 @@ photos $AID
 delphoto 1
 setphoto tests/data/none.png
 setphoto tests/data/note.txt
+expect error 400 PHOTO_CONTENT_TYPE_INVALID
 echo --- birthdate, emoji status, color, music, profile
 birthdate 1990-05-17
 birthdate
@@ -84,6 +87,7 @@ contact share $BID
 block $BID
 blocked
 as B send $AID blocked bob
+as B expect USER_IS_BLOCKED
 send $BID I blocked you
 unblock $BID
 unblock $BID
@@ -97,11 +101,13 @@ searchall hello
 searchall
 findphone +6570009302
 findphone +1
+expect error 400 PHONE_NUMBER_INVALID
 echo --- folders
 folder new Work $BID
 folder list
 folder suggested
 folder tags on
+expect error 400 Method not available
 folder new
 folder edit 99 Name
 folder del 99
@@ -122,6 +128,7 @@ notify nonsense
 mute $BID 3600
 mute $BID off
 mute $BID 99999999999
+expect muted for 2147483647 s
 echo --- drafts
 draft $BID a saved draft 😀
 drafts
@@ -134,7 +141,9 @@ password set pw93one hint
 password show
 password change pw93one pw93two
 password change wrong pw93three
+expect error 400 PASSWORD_HASH_INVALID
 password remove wrongpass
+expect error 400 PASSWORD_HASH_INVALID
 password remove pw93two
 password show
 password email
@@ -156,6 +165,7 @@ proxy list
 ttl
 ttl 365
 ttl 1
+expect error 400 TTL_DAYS_INVALID
 autosave
 autodownload
 storage fast

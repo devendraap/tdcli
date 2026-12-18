@@ -1,0 +1,31 @@
+# phone: +6570010201
+# Row 265 sweep 2: a poll with a close time. TDLib marks it closed on its own only when the server's poll carries both close_period and
+# close_date; the server must also refuse votes after the close and tell the others.
+account B +6570010202 --first Bob
+as B me > BID
+me > AID
+send +6570010202 hello bob
+as B wait hello bob 10
+group new Close102 $BID > G
+as B wait * group created 10
+as B capture BG chat
+poll $G "By period?" A B --period 8 > P1
+as B wait By period 10
+as B capture BP1 message
+poll $G "By date?" A B --close +8 > P2
+as B wait By date 10
+as B capture BP2 message
+pollinfo $G $P1
+as B pollinfo $BG $BP1
+sleep 12
+echo --- after the close
+pollinfo $G $P1
+pollinfo $G $P2
+as B pollinfo $BG $BP1
+as B pollinfo $BG $BP2
+as B vote $BG $BP1 0
+# TC-38 (open, server): the poll object carries only close_period or only close_date, so TDLib drops both (open_period 0,
+# close_date 0, still `open` after the close); the server itself refuses the vote
+as B expect error 400 MESSAGE_POLL_CLOSED
+as B vote $BG $BP2 0
+call getMessage {"chat_id":$G,"message_id":$P1}

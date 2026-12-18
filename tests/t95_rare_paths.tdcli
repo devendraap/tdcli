@@ -22,6 +22,7 @@ echo --- secret chats and calls
 call createCall {"user_id":$BID,"protocol":{"@type":"callProtocol","udp_p2p":true,"udp_reflector":true,"min_layer":65,"max_layer":92,"library_versions":["1.0"]},"is_video":false}
 echo --- translation, transcription, boosts, statistics, business, gifts, stars, wallet
 call translateText {"text":{"@type":"formattedText","text":"hello"},"to_language_code":"de"}
+expect METHOD_INVALID
 call getChatBoostStatus {"chat_id":$ACH}
 call getMessageStatistics {"chat_id":$ACH,"message_id":1,"is_dark":false}
 call getBusinessConnectedBot {}
@@ -56,17 +57,21 @@ call getEmojiReaction {"emoji":"👍"}
 call getTopicLink {}
 echo --- bad raw JSON and unknown types
 call nonsenseRequest {}
+expect re Unknown class .*nonsenseRequest
 call sendMessage {"chat_id":"abc"}
 call sendMessage {}
 call getChat {"chat_id":0}
+expect Invalid chat identifier specified
 call getChat {"chat_id":-1}
 call getChat {"chat_id":9223372036854775807}
 call getUser {"user_id":0}
+expect Invalid user identifier
 call getUser {"user_id":99999999999}
 call getMessage {"chat_id":$ACH,"message_id":-5}
 call getMessage {"chat_id":$ACH,"message_id":9223372036854775807}
 call getChatHistory {"chat_id":$ACH,"from_message_id":0,"offset":-100,"limit":100}
 call getChatHistory {"chat_id":$ACH,"from_message_id":0,"offset":0,"limit":0}
+expect Parameter limit must be positive
 call searchChatMessages {"chat_id":$ACH,"query":"%","limit":5,"from_message_id":0,"offset":0}
 call searchChatMessages {"chat_id":$ACH,"query":"hello","limit":100,"from_message_id":0,"offset":0}
 call getInlineQueryResults {"bot_user_id":$BID,"chat_id":$ACH,"query":"x","offset":""}

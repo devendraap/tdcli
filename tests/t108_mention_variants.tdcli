@@ -1,0 +1,79 @@
+# phone: +6570010801
+# Row 265 sweep 2: which supergroup messages count as an unread mention (CP-3): a mention by user id, a plain @username, a mention entity,
+# two names in one message, a message sent right after the member was added. One supergroup per variant; B reads its counter at once.
+account B +6570010802 --first Bob
+account C +6570010803 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570010802 hello bob
+as B wait hello bob 10
+send +6570010803 hello cy
+as C wait hello cy 10
+as B setusername bob108name
+as C setusername cy108name
+echo --- V1 one mentionname for B
+supergroup new Mv1108 > SG1
+group add $SG1 $BID
+group add $SG1 $CID
+sleep 1
+send $SG1 --entity mentionname:0:3:$BID Bob v1 text
+sleep 2
+as B capture BSG1 chat
+as C capture CSG1 chat
+as B call getChat {"chat_id":$BSG1}
+as B mentions $BSG1
+as C call getChat {"chat_id":$CSG1}
+as C mentions $CSG1
+echo --- V2 plain @username text
+supergroup new Mv2108 > SG2
+group add $SG2 $BID
+group add $SG2 $CID
+sleep 1
+send $SG2 hey @bob108name v2 text
+sleep 2
+as B capture BSG2 chat
+as C capture CSG2 chat
+as B call getChat {"chat_id":$BSG2}
+as B mentions $BSG2
+as C call getChat {"chat_id":$CSG2}
+as C mentions $CSG2
+echo --- V3 mention entity
+supergroup new Mv3108 > SG3
+group add $SG3 $BID
+group add $SG3 $CID
+sleep 1
+send $SG3 --entity mention:4:11 hey @bob108name v3 text
+sleep 2
+as B capture BSG3 chat
+as C capture CSG3 chat
+as B call getChat {"chat_id":$BSG3}
+as B mentions $BSG3
+as C call getChat {"chat_id":$CSG3}
+as C mentions $CSG3
+echo --- V4 two mentionname entities
+supergroup new Mv4108 > SG4
+group add $SG4 $BID
+group add $SG4 $CID
+sleep 1
+send $SG4 --entity mentionname:0:3:$BID --entity mentionname:4:2:$CID Bob Cy v4 text
+sleep 2
+as B capture BSG4 chat
+as C capture CSG4 chat
+as B call getChat {"chat_id":$BSG4}
+as B mentions $BSG4
+as C call getChat {"chat_id":$CSG4}
+as C mentions $CSG4
+echo --- V5 two plain usernames
+supergroup new Mv5108 > SG5
+group add $SG5 $BID
+group add $SG5 $CID
+sleep 1
+send $SG5 hi @bob108name and @cy108name v5 text
+sleep 2
+as B capture BSG5 chat
+as C capture CSG5 chat
+as B call getChat {"chat_id":$BSG5}
+as B mentions $BSG5
+as C call getChat {"chat_id":$CSG5}
+as C mentions $CSG5
