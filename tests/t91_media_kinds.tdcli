@@ -36,8 +36,11 @@ echo --- the same animation again, as a document and as a video
 sendfile $BID tests/data/anim.gif gif as document
 sendvideo $BID tests/data/clip.mp4 mp4 as video
 sendfile $BID tests/data/clip.mp4 mp4 as document
+# TC-42 FIXED (row 265 fix round 2 part A): a GIF is a photo; sticker.webp is a real 1x1 lossless WebP now (it was 33 bytes)
 sendphoto $BID tests/data/dot.gif a 1x1 gif as photo
+expect -t 8 <Photo> a 1x1 gif as photo
 sendphoto $BID tests/data/sticker.webp webp as photo
+expect -t 8 <Photo> webp as photo
 echo --- photo, video, document, voice, video note, audio, sticker (after the row 249 and 261 changes)
 sendphoto $BID tests/data/pic1.png a photo --spoiler > P1
 as B wait a photo 10

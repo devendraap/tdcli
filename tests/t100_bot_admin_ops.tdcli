@@ -45,13 +45,16 @@ as bot info $BOTSG
 as bot members $BOTSG
 as bot admins $BOTSG
 as bot member $BOTSG $BID
-# TC-37 (open, server; owner decision as FT-21, SR8-9): a TDLib bot session meets BOT_METHOD_INVALID on channels.getParticipant,
-# getParticipants, getFullChannel, getChannels, forwardMessages, editTitle, editPhoto, editChatAbout, exportChatInvite,
-# channels.deleteMessages (Telegram lets bots call them)
-as bot expect error 400 BOT_METHOD_INVALID
+# TC-37 FIXED (row 265 fix round 2 part C and 3 part D, owner 2026-12-18): a bot session may call channels.getParticipant(s),
+# getFullChannel, getChannels, forwardMessages, editTitle, editPhoto, editChatAbout, exportChatInvite, deleteMessages, editAdmin,
+# editBanned and getAdminLog (role any; the admin right is still checked)
 as bot channel members $BOTSG
-as bot channel log $BOTSG
+as bot expect 4 of 4
 as bot channel info $BOTSG
+as bot expect supergroupFullInfo
+as bot channel log $BOTSG
+# TDLib itself refuses getChatEventLog for a bot
+as bot expect error 400 The method is not available to bots
 echo --- writing as a bot: pins, reactions, forwards, titles
 as bot pin $BOTSG $BM2
 as bot pinned $BOTSG
@@ -63,19 +66,30 @@ as bot group rename $BOTSG Renamed by bot
 as bot describe $BOTSG A description from the bot
 as bot chatphoto $BOTSG tests/data/pic1.png
 as bot delchatphoto $BOTSG
-as bot expect error 400 BOT_METHOD_INVALID
 as bot channel invite $BOTSG
+as bot expect re invite link: \S+
 as bot channel links $BOTSG
+as bot expect error 400 The method is not available to bots
 as bot permissions $BOTSG pin=off
 as bot channel slow $BOTSG 10
+as bot expect error 400 The method is not available to bots
 as bot channel slow $BOTSG 0
+as bot expect error 400 The method is not available to bots
 echo --- moderation by the bot
 as bot channel restrict $BOTSG $CID send=off
+as bot expect restricted
 as bot channel unban $BOTSG $CID
 as bot ban $BOTSG $CID
+as bot expect banned
 as bot unban $BOTSG $CID
+as bot expect unbanned
 as bot channel promote $BOTSG $BID info
+as bot expect promoted
 as bot channel demote $BOTSG $BID
+as bot expect demoted
+# demoting an administrator the bot did not promote (the creator A) is an error
+as bot channel demote $BOTSG $AID
+as bot expect error
 as bot delete $BOTSG $BM2
 echo --- polls and albums as a bot
 as bot poll $BOTSG A bot poll? Yes No > BP1

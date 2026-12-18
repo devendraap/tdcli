@@ -23,8 +23,9 @@ sleep 1
 as B send $BCH after the rule > B2
 wait after the rule 10
 capture A2 message
+flush
 forward $BID $AID $A2
-sleep 2
+waitfor updateMessageSendSucceeded 15
 history $AID 3
 capture F2 re id=(\d+) Test User: after the rule
 message $AID $F2 --json
@@ -35,12 +36,13 @@ as C capture CA2 message
 as C capture CC chat
 as C message $CC $CA2 --json
 as C expect messageOriginHiddenUser
+flush
 forward $BID $G $A2
-sleep 2
+waitfor updateMessageSendSucceeded 15
 history $G 3
 capture F4 re id=(\d+) Test User: after the rule
-# TC-41 (low confidence, 2 of 3 runs): the forwarder's own copy in a basic group sometimes kept the link to the author; with the
-# pause and the history read before it, it is hidden like the others
+# TC-41 BY DESIGN (TDLib, TCF3B-3): read at once, the forwarder's own copy is TDLib's pending local message (local id, pending
+# sending state, origin from the client's own knowledge); once updateMessageSendSucceeded has arrived it is the server's copy, hidden
 message $G $F4 --json
 expect messageOriginHiddenUser
 echo --- Forwards: nobody with A allowed
@@ -49,8 +51,9 @@ sleep 1
 as B send $BCH third > B3
 wait third 10
 capture A3 message
+flush
 forward $BID $AID $A3
-sleep 2
+waitfor updateMessageSendSucceeded 15
 history $AID 3
 capture F5 re id=(\d+) Test User: third
 message $AID $F5 --json

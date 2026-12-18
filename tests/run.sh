@@ -8,7 +8,7 @@
 #   same database, when a script wants another one than the one running; the mailed e-mail codes are in $RUN/operator.log,
 #   which scripts read with `mailcode ADDRESS` through TDCLI_OPERATOR_LOG), "# exit: N" the exit status the script must end with (default 0; a failed
 #   expect or wait gives 1, so a script that tests a failure says "# exit: 1").
-# Environment: HORN_REPO (default /Users/dparhate/Desktop/horn), NODE_BIN (default /tmp/horn-target/node/debug/horn-node),
+# Environment: TDCLI_CALLS_DIR (copy the node's call logs there at the end), HORN_REPO (default /Users/dparhate/Desktop/horn), NODE_BIN (default /tmp/horn-target/node/debug/horn-node),
 # TDCLI_LIB (libtdjson), TDCLI_NODE_WAIT (node start-up polls of 0.25 s, default 240), PY (python3), FORCE_PTY=1 (run the pty test also when scripts are named), NO_PTY=1. The patched TDLib dials 127.0.0.1:8443 only, so the node listens there and one
 # run at a time holds /tmp/r4-flow.lock (the lock the R4 flows use).
 set -u
@@ -33,6 +33,7 @@ SRV=""
 cleanup() {
   [ -n "$SRV" ] && kill "$SRV" 2>/dev/null && wait "$SRV" 2>/dev/null
   [ -n "${DB:-}" ] && HORN_NODE_TIDB_URL=mysql://root@127.0.0.1:4001/$DB "$BIN" --drop-database >/dev/null 2>&1 && echo "dropped $DB"
+  if [ -n "${TDCLI_CALLS_DIR:-}" ]; then mkdir -p "$TDCLI_CALLS_DIR"; for f in "$RUN"/calls.*.jsonl; do [ -f "$f" ] && cp "$f" "$TDCLI_CALLS_DIR/$(basename "$RUN").$(basename "$f")"; done; fi   # keep the call logs (coverage: docs/review/tdcli-coverage.md)
   rm -rf "$MEDIA" "$LOCK"
 }
 trap cleanup EXIT
@@ -46,11 +47,13 @@ export HORN_NODE_FIXED_CODE=12345 HORN_NODE_LISTEN=127.0.0.1:$PORT HORN_NODE_NEW
 export HORN_NODE_SIGNUP_PER_IP=1000
 export HORN_NODE_OPERATOR_LOG=$RUN/operator.log TDCLI_OPERATOR_LOG=$RUN/operator.log   # the stub e-mail channel writes codes here
 NODE_ENV=""
+NODE_N=0
 start_node() {   # $1: extra node environment (NAME=VALUE ...) of the scripts about to run
   [ -n "$SRV" ] && { kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; SRV=""; }
   NODE_ENV=$1
   # shellcheck disable=SC2086
-  env HORN_NODE_CALL_LOG=$RUN/calls.jsonl $NODE_ENV "$BIN" > "$RUN/node.out" 2>> "$RUN/node.err" &
+  NODE_N=$((NODE_N + 1))   # one call log per node start: $RUN/calls.N.jsonl (method, tier, service of every MTProto call)
+  env HORN_NODE_CALL_LOG=$RUN/calls.$NODE_N.jsonl $NODE_ENV "$BIN" > "$RUN/node.out" 2>> "$RUN/node.err" &
   SRV=$!
   for i in $(seq 1 ${TDCLI_NODE_WAIT:-240}); do   # 0.25 s each: 60 s, more on a loaded machine
     grep -q '"kind":"listening"' "$RUN/node.out" 2>/dev/null && break

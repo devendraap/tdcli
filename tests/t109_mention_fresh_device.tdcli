@@ -17,8 +17,8 @@ echo --- the live device of B
 as B capture BSG chat
 as B call getChat {"chat_id":$BSG}
 as B mentions $BSG
-# TC-40 (open, server): the live device is not told of the unread mentions of a supergroup message (counter 0)
-as B expect 0 unread mention(s)
+# TC-40 FIXED (row 265 fix round 2 part B): the named member's live push carries the mention flags, so the live device reads 2
+as B expect 2 unread mention(s)
 echo --- a fresh device of B
 account B2 +6570010902
 as B2 chats

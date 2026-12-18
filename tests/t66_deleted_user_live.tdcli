@@ -9,6 +9,8 @@ send $BID hello bob
 as B wait hello bob 10
 call getUser {"user_id": $BID}
 expect userTypeRegular
+# TC-39 FIXED (row 265 fix round 2 part B): the edge answers a call in flight before it tells the revocation, so the answer is
+# never a 401 (it was 1 run in 6)
 flush
 as B deleteaccount --password none leaving
 as B expect account deleted

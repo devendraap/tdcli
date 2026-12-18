@@ -28,11 +28,11 @@ as B wait chat-block-list 10
 as B blocked
 as B expect messageSenderChat
 as B expect 1 blocked
-# row 250 (SBC-5): the live push of a new post is not filtered, so B still gets the copy of "news two" while online (TC-27)
+# TC-31 FIXED (row 265 part E): the copy of a blocked sender chat is hidden from the blocker, live and in the history
 send $CH news two
 sleep 2
 as B history $SG 10
-as B expect news two
+as B expect not news two
 echo --- unblock brings the copy back
 as B unblock --chat $CH
 as B expect unblocked

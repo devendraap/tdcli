@@ -23,9 +23,11 @@ pollinfo $G $P1
 pollinfo $G $P2
 as B pollinfo $BG $BP1
 as B pollinfo $BG $BP2
+as B expect poll 'By date?' closed
 as B vote $BG $BP1 0
-# TC-38 (open, server): the poll object carries only close_period or only close_date, so TDLib drops both (open_period 0,
-# close_date 0, still `open` after the close); the server itself refuses the vote
-as B expect error 400 MESSAGE_POLL_CLOSED
+# TC-38 FIXED (row 265 fix round 2): the poll carries close_period and close_date together; TDLib closes the poll locally, so
+# the vote is refused by TDLib itself (MESSAGE_POLL_CLOSED never leaves the client)
+as B expect error 400 Can't answer closed poll
 as B vote $BG $BP2 0
+as B expect error 400 Can't answer closed poll
 call getMessage {"chat_id":$G,"message_id":$P1}

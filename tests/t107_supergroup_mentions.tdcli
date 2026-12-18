@@ -25,7 +25,7 @@ sleep 2
 as B capture BSG chat
 as B call getChat {"chat_id":$BSG}
 as B mentions $BSG
-# TC-40 (open, server): see t109; a live member sees fewer unread mentions than the server holds
+# TC-40 FIXED (see t109): a live member sees the unread mentions the server holds
 as B count $BSG unreadmention
 as C capture CSG chat
 as C call getChat {"chat_id":$CSG}

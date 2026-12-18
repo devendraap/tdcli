@@ -81,8 +81,8 @@ as bot sendlocation $AID 1 2
 as bot sendcontact $AID +6570009999 Zed
 as bot poll $AID Is it a bot? yes no
 as bot album $AID tests/data/pic1.png tests/data/pic2.png
-# TC-36 (open, server): messages.uploadMedia answers BOT_METHOD_INVALID to a bot session, so a bot cannot send an album
-as bot expect re FAILED album message .*(Group send failed|BOT_METHOD_INVALID)
+# TC-36 FIXED (row 265 part C, owner 2026-12-18): messages.uploadMedia is role any, so a bot session sends an album
+as bot expect album sent: ids
 as bot sendvoice $AID tests/data/song.mp3 3
 as bot sendanimation $AID tests/data/clip.mp4
 as bot edit $AID $BM1 edited by the bot
