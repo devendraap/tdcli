@@ -237,7 +237,7 @@ CHAT is a chat id, `+PHONE`, a user id or `@username`; `help COMMAND` shows the 
 ## Gap commands (row 207)
 
 `GAPS.md` lists every TDLib 1.8.68 request the Horn server can serve and how it is covered; `FINDINGS.md` has the server findings
-(TC-22 to TC-26). New in this round (each has a script `tests/t70` to `t78`; `help COMMAND` has the usage):
+(TC-22 to TC-26; all five are decided now, see `FINDINGS.md`). New in this round (each has a script `tests/t70` to `t78`; `help COMMAND` has the usage):
 
 * Forum topics: `send|reply|send*|poll --topic ID`, `topic info|history|link|pin|unpin|reorder|notify|hidegeneral|readmentions|
   readreactions|unpinall`, `typing CHAT ACTION [--topic ID]` (typing recordvideo uploadvideo recordvoice uploadvoice uploadphoto
@@ -340,6 +340,27 @@ Example (two accounts):
     edit $BID $M1 hello again
     as B waitfor updateMessageContent 10
     as B expect -t 5 re ~ content .*hello again
+
+## Row 265 sweep 2 (2026-12-18)
+
+A full sweep of the suite and of every command (226 commands, 79 scripts) against a fresh node; `FINDINGS.md` has the table
+(TC-36 to TC-48). Scripts `tests/t90` to `t109` are new: text edges (t90), media kinds with the animation attribute (t91), groups,
+supergroups, channels and forums (t92), account, second device and privacy (t93), BotFather and bots (t94), rare paths through
+`call` (t95), secret chats (t96), scheduled messages, calls and Stars (t97), polls, searches and chat management (t98), a burst
+and two devices (t99), a bot as administrator (t100), poll results (t101) and close (t102), auto-delete expiry (t103), comments,
+mentions and forwards (t104 to t106), mention counters (t105, t107 to t109). The scripts that show an open server finding assert
+today's behaviour and say so in a comment (`# TC-NN (open, server)`); when the fix lands the assertion changes.
+
+* `TDCLI_SECRET_CHATS=1` starts TDLib with `use_secret_chats` (default off; with it off `call createNewSecretChat` aborts TDLib).
+* `mute CHAT SECONDS` cuts the time at 2147483647 (an int32).
+* Test data: `tests/data/silent.mp4` and `audio.mp4` (real MP4 files of the Horn flow 196: without and with an AAC track) and
+  `dot.gif` (a valid 1x1 GIF). The old `clip.mp4` has no `hdlr` box, so Horn cannot tell that it has no sound and keeps it a video.
+* By design, so not defects (evidence in `FINDINGS.md`): a reply to an id TDLib does not hold is dropped by TDLib (TC-46); TDLib
+  reads `remote.is_uploading_completed` as false for any preliminary upload (TC-23); another member sees a changed list of
+  available reactions only while the chat is open (TC-25); `getChatAvailableMessageSenders` is empty for a plain supergroup
+  (TC-26); a bot learns the id of an ephemeral message from `updateMessageSendSucceeded` (`raw on`, TC-32); a welcome list can be
+  overwritten by an older answer when `clear` follows `add` at once (TC-35); BotFather serves the commands of I-3 P-1 only (TC-44);
+  unserved features answer `METHOD_INVALID`, `SCHEDULE_DATE_INVALID`, or, for Stars, nothing (TC-45).
 
 ## Record and replay
 

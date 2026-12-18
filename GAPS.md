@@ -196,3 +196,11 @@ about 15 options and subcommands and 25 new update lines. Status as above.
 | createNewStickerSet and every sticker pack call | I-5 | messages.* | | skipped: not served |
 | inputMessageReplyToExternalMessage, inputFileRemote, inline media results, animated profile photos, bot hash 0, inputMessageRichMessage, the animation attribute | rows 236 to 244, 249 | | | waits for the Horn rows (run 2 of row 263) |
 | cells, moves, visiting login, QR hop, polls across cells | rows 90 to 198, 219 to 223 | | | no client surface: the same requests work |
+
+## Row 265 sweep 2 (2026-12-18): no new gaps in the command set
+
+The sweep drove all 226 commands (`COMMANDS` of `tdcli.py`; the ten that no script used before, `delphoto editlive expect logout
+mute photos probe setbio setname unpin wait whois`, are used by t90 to t99 now) and added no TDLib request. Requests sent through
+`call` in `tests/t95_rare_paths.tdcli` and `t97` (scheduled messages, stories, calls, translation, boosts, statistics, gifts,
+Stars, payments, business, folders of other users) are listed with the node's answer in `FINDINGS.md` (TC-45); they stay out of
+the command set because Horn does not serve them. Counts: 79 scripts, 226 commands, 48 findings (TC-1 to TC-48).
