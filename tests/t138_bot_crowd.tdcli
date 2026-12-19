@@ -1,0 +1,296 @@
+# phone: +6570013801
+# Row 265 sweep 4: a bot with many users. 15 accounts start the bot, each presses the button of the bot's own message to it
+# (callback queries answered one by one), the bot sends the same message to all of them, edits each, and the commands menu
+# is changed for all while they are in the chat.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Crowd Bot
+wait choose a username 15
+send @BotFather tdclicrowd138bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+me > AID
+account W01 +65700138201 --first W01
+account W02 +65700138202 --first W02
+account W03 +65700138203 --first W03
+account W04 +65700138204 --first W04
+account W05 +65700138205 --first W05
+account W06 +65700138206 --first W06
+account W07 +65700138207 --first W07
+account W08 +65700138208 --first W08
+account W09 +65700138209 --first W09
+account W10 +65700138210 --first W10
+account W11 +65700138211 --first W11
+account W12 +65700138212 --first W12
+account W13 +65700138213 --first W13
+account W14 +65700138214 --first W14
+account W15 +65700138215 --first W15
+open +65700138201
+as W01 me > W01ID
+as W01 open @tdclicrowd138bot
+as W01 start $BOTID
+as bot wait /start 20
+open +65700138202
+as W02 me > W02ID
+as W02 open @tdclicrowd138bot
+as W02 start $BOTID
+as bot wait /start 20
+open +65700138203
+as W03 me > W03ID
+as W03 open @tdclicrowd138bot
+as W03 start $BOTID
+as bot wait /start 20
+open +65700138204
+as W04 me > W04ID
+as W04 open @tdclicrowd138bot
+as W04 start $BOTID
+as bot wait /start 20
+open +65700138205
+as W05 me > W05ID
+as W05 open @tdclicrowd138bot
+as W05 start $BOTID
+as bot wait /start 20
+open +65700138206
+as W06 me > W06ID
+as W06 open @tdclicrowd138bot
+as W06 start $BOTID
+as bot wait /start 20
+open +65700138207
+as W07 me > W07ID
+as W07 open @tdclicrowd138bot
+as W07 start $BOTID
+as bot wait /start 20
+open +65700138208
+as W08 me > W08ID
+as W08 open @tdclicrowd138bot
+as W08 start $BOTID
+as bot wait /start 20
+open +65700138209
+as W09 me > W09ID
+as W09 open @tdclicrowd138bot
+as W09 start $BOTID
+as bot wait /start 20
+open +65700138210
+as W10 me > W10ID
+as W10 open @tdclicrowd138bot
+as W10 start $BOTID
+as bot wait /start 20
+open +65700138211
+as W11 me > W11ID
+as W11 open @tdclicrowd138bot
+as W11 start $BOTID
+as bot wait /start 20
+open +65700138212
+as W12 me > W12ID
+as W12 open @tdclicrowd138bot
+as W12 start $BOTID
+as bot wait /start 20
+open +65700138213
+as W13 me > W13ID
+as W13 open @tdclicrowd138bot
+as W13 start $BOTID
+as bot wait /start 20
+open +65700138214
+as W14 me > W14ID
+as W14 open @tdclicrowd138bot
+as W14 start $BOTID
+as bot wait /start 20
+open +65700138215
+as W15 me > W15ID
+as W15 open @tdclicrowd138bot
+as W15 start $BOTID
+as bot wait /start 20
+as bot setcommands help=Help about=About
+sleep 2
+as W01 commands $BOTID
+as W01 expect 2 command(s)
+as W02 commands $BOTID
+as W02 expect 2 command(s)
+as W03 commands $BOTID
+as W03 expect 2 command(s)
+as W04 commands $BOTID
+as W04 expect 2 command(s)
+as W05 commands $BOTID
+as W05 expect 2 command(s)
+as W06 commands $BOTID
+as W06 expect 2 command(s)
+as W07 commands $BOTID
+as W07 expect 2 command(s)
+as W08 commands $BOTID
+as W08 expect 2 command(s)
+as W09 commands $BOTID
+as W09 expect 2 command(s)
+as W10 commands $BOTID
+as W10 expect 2 command(s)
+as W11 commands $BOTID
+as W11 expect 2 command(s)
+as W12 commands $BOTID
+as W12 expect 2 command(s)
+as W13 commands $BOTID
+as W13 expect 2 command(s)
+as W14 commands $BOTID
+as W14 expect 2 command(s)
+as W15 commands $BOTID
+as W15 expect 2 command(s)
+echo --- the bot sends a keyboard message to each user
+as bot send $W01ID --kb Press=press,Alert=alert Hello W01 > W01BM
+as bot send $W02ID --kb Press=press,Alert=alert Hello W02 > W02BM
+as bot send $W03ID --kb Press=press,Alert=alert Hello W03 > W03BM
+as bot send $W04ID --kb Press=press,Alert=alert Hello W04 > W04BM
+as bot send $W05ID --kb Press=press,Alert=alert Hello W05 > W05BM
+as bot send $W06ID --kb Press=press,Alert=alert Hello W06 > W06BM
+as bot send $W07ID --kb Press=press,Alert=alert Hello W07 > W07BM
+as bot send $W08ID --kb Press=press,Alert=alert Hello W08 > W08BM
+as bot send $W09ID --kb Press=press,Alert=alert Hello W09 > W09BM
+as bot send $W10ID --kb Press=press,Alert=alert Hello W10 > W10BM
+as bot send $W11ID --kb Press=press,Alert=alert Hello W11 > W11BM
+as bot send $W12ID --kb Press=press,Alert=alert Hello W12 > W12BM
+as bot send $W13ID --kb Press=press,Alert=alert Hello W13 > W13BM
+as bot send $W14ID --kb Press=press,Alert=alert Hello W14 > W14BM
+as bot send $W15ID --kb Press=press,Alert=alert Hello W15 > W15BM
+as W01 wait Hello W01 15
+as W01 capture W01AM message
+as W02 wait Hello W02 15
+as W02 capture W02AM message
+as W03 wait Hello W03 15
+as W03 capture W03AM message
+as W04 wait Hello W04 15
+as W04 capture W04AM message
+as W05 wait Hello W05 15
+as W05 capture W05AM message
+as W06 wait Hello W06 15
+as W06 capture W06AM message
+as W07 wait Hello W07 15
+as W07 capture W07AM message
+as W08 wait Hello W08 15
+as W08 capture W08AM message
+as W09 wait Hello W09 15
+as W09 capture W09AM message
+as W10 wait Hello W10 15
+as W10 capture W10AM message
+as W11 wait Hello W11 15
+as W11 capture W11AM message
+as W12 wait Hello W12 15
+as W12 capture W12AM message
+as W13 wait Hello W13 15
+as W13 capture W13AM message
+as W14 wait Hello W14 15
+as W14 capture W14AM message
+as W15 wait Hello W15 15
+as W15 capture W15AM message
+echo --- every user presses at once, the bot answers each query
+as W01 press $BOTID $W01AM 0 &
+as W02 press $BOTID $W02AM 0 &
+as W03 press $BOTID $W03AM 0 &
+as W04 press $BOTID $W04AM 0 &
+as W05 press $BOTID $W05AM 0 &
+as W06 press $BOTID $W06AM 0 &
+as W07 press $BOTID $W07AM 0 &
+as W08 press $BOTID $W08AM 0 &
+as W09 press $BOTID $W09AM 0 &
+as W10 press $BOTID $W10AM 0 &
+as W11 press $BOTID $W11AM 0 &
+as W12 press $BOTID $W12AM 0 &
+as W13 press $BOTID $W13AM 0 &
+as W14 press $BOTID $W14AM 0 &
+as W15 press $BOTID $W15AM 0 &
+sleep 3
+as bot capture Q re callback-query id=(\d+) from=$W01ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W02ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W03ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W04ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W05ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W06ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W07ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W08ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W09ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W10ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W11ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W12ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W13ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W14ID
+as bot answercb $Q Pressed
+as bot capture Q re callback-query id=(\d+) from=$W15ID
+as bot answercb $Q Pressed
+as W01 wait answer: toast "Pressed" 30
+as W02 wait answer: toast "Pressed" 30
+as W03 wait answer: toast "Pressed" 30
+as W04 wait answer: toast "Pressed" 30
+as W05 wait answer: toast "Pressed" 30
+as W06 wait answer: toast "Pressed" 30
+as W07 wait answer: toast "Pressed" 30
+as W08 wait answer: toast "Pressed" 30
+as W09 wait answer: toast "Pressed" 30
+as W10 wait answer: toast "Pressed" 30
+as W11 wait answer: toast "Pressed" 30
+as W12 wait answer: toast "Pressed" 30
+as W13 wait answer: toast "Pressed" 30
+as W14 wait answer: toast "Pressed" 30
+as W15 wait answer: toast "Pressed" 30
+echo --- the bot edits all 15 messages
+as bot edit $W01ID $W01BM --kb Again=again Edited for W01
+as bot edit $W02ID $W02BM --kb Again=again Edited for W02
+as bot edit $W03ID $W03BM --kb Again=again Edited for W03
+as bot edit $W04ID $W04BM --kb Again=again Edited for W04
+as bot edit $W05ID $W05BM --kb Again=again Edited for W05
+as bot edit $W06ID $W06BM --kb Again=again Edited for W06
+as bot edit $W07ID $W07BM --kb Again=again Edited for W07
+as bot edit $W08ID $W08BM --kb Again=again Edited for W08
+as bot edit $W09ID $W09BM --kb Again=again Edited for W09
+as bot edit $W10ID $W10BM --kb Again=again Edited for W10
+as bot edit $W11ID $W11BM --kb Again=again Edited for W11
+as bot edit $W12ID $W12BM --kb Again=again Edited for W12
+as bot edit $W13ID $W13BM --kb Again=again Edited for W13
+as bot edit $W14ID $W14BM --kb Again=again Edited for W14
+as bot edit $W15ID $W15BM --kb Again=again Edited for W15
+as W01 wait Edited for W01 20
+as W02 wait Edited for W02 20
+as W03 wait Edited for W03 20
+as W04 wait Edited for W04 20
+as W05 wait Edited for W05 20
+as W06 wait Edited for W06 20
+as W07 wait Edited for W07 20
+as W08 wait Edited for W08 20
+as W09 wait Edited for W09 20
+as W10 wait Edited for W10 20
+as W11 wait Edited for W11 20
+as W12 wait Edited for W12 20
+as W13 wait Edited for W13 20
+as W14 wait Edited for W14 20
+as W15 wait Edited for W15 20
+echo --- the menu changes for everybody
+as bot setcommands help=Help about=About more=More extra=Extra
+sleep 2
+as W01 commands $BOTID
+as W01 expect 4 command(s)
+as W02 commands $BOTID
+as W02 expect 4 command(s)
+as W03 commands $BOTID
+as W03 expect 4 command(s)
+as W04 commands $BOTID
+as W04 expect 4 command(s)
+as W05 commands $BOTID
+as W05 expect 4 command(s)
+echo --- a user blocks the bot: the bot can no longer write to that user, the others still get the message
+as W01 block $BOTID
+sleep 1
+as bot send $W01ID after block
+as bot expect 400 USER_IS_BLOCKED
+as bot send $W02ID after block for others
+as W02 wait after block for others 15

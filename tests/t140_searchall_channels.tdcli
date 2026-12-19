@@ -1,0 +1,36 @@
+# phone: +6570014001
+# Row 265 sweep 4: the global search (searchMessages without a chat) over a private chat, a basic group, a supergroup and a channel.
+# TC-58 (open, server): the first page is right, but the next page, asked with the last result's chat as offset_peer (a supergroup or channel),
+# is answered 400 CHANNEL_INVALID by messages.searchGlobal, so the whole `searchall` fails as soon as it pages; --type group and --type channel
+# fail the same way. A private chat and a basic group alone page fine (--type private).
+account B +6570014002 --first Bob
+as B me > BID
+open +6570014002
+supergroup new SgX rarex > SG
+group add $SG $BID
+channel new ChanX > CH
+channel username $CH chanxpub140
+group new GX $BID > G
+send $SG rareword one
+send $CH rareword two
+send $G rareword three
+send +6570014002 rareword four
+sleep 2
+searchall rareword
+expect error 400 CHANNEL_INVALID
+searchall rareword --type private
+expect re 1 match\(es\)
+searchall rareword --type group
+expect error 400 CHANNEL_INVALID
+searchall rareword --type channel
+expect error 400 CHANNEL_INVALID
+echo --- a page of one result at a time
+searchall rareword --limit 1
+expect re 1 match\(es\)
+echo --- a plain search in each chat is right
+search $SG rareword
+expect re 1 match\(es\)
+search $CH rareword
+expect re 1 match\(es\)
+as B searchall rareword
+as B expect error 400 CHANNEL_INVALID

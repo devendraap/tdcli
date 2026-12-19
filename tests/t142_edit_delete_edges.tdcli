@@ -1,0 +1,81 @@
+# phone: +6570014201
+# node: HORN_NODE_TTL_DAY_SECS=6
+# Row 265 sweep 4: edits of old messages, deletes with and without revoke across two devices of the receiver, scheduled sends (refused),
+# and auto-delete periods (the node counts a "day" as 6 s here). B has two devices (B and B2).
+account B +6570014202 --first Bob
+account B2 +6570014202
+as B me > BID
+open +6570014202
+me > AID
+send +6570014202 hello bob
+as B wait hello bob 10
+as B2 chats
+sleep 2
+echo --- edit an old message; the same text again (the server answers MESSAGE_NOT_MODIFIED, TDLib turns it into success); no text (usage)
+send $BID old one > OLD
+nowait on
+send $BID filler 01
+send $BID filler 02
+send $BID filler 03
+nowait off
+sleep 2
+edit $BID $OLD old one edited long after
+as B wait old one edited long after 10
+as B2 history $AID 20
+as B2 expect old one edited long after
+edit $BID $OLD old one edited long after
+expect edited: message id
+calls error:MESSAGE_NOT_MODIFIED
+expect re 1 call
+edit $BID $OLD
+expect usage: edit
+echo --- delete without revoke: only A's copy goes
+send $BID gone for A only > G1
+as B wait gone for A only 10
+delete $BID $G1 me
+history $BID 5
+expect not gone for A only
+as B history $AID 5
+as B expect gone for A only
+as B2 history $AID 5
+as B2 expect gone for A only
+echo --- delete with revoke: gone from both devices of B
+send $BID gone for everybody > G2
+as B wait gone for everybody 10
+delete $BID $G2
+sleep 2
+as B history $AID 5
+as B expect not gone for everybody
+as B2 history $AID 5
+as B2 expect not gone for everybody
+echo --- B deletes his own message with revoke: gone for A
+as B send $AID bob wrote this > BM
+wait bob wrote this 10
+as B delete $AID $BM
+sleep 2
+history $BID 5
+expect not bob wrote this
+echo --- a scheduled send is refused (Horn has no scheduled messages)
+call sendMessage {"chat_id":$BID,"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":4102444800}},"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled"}}}
+expect error
+call getChatScheduledMessages {"chat_id":$BID}
+echo --- auto-delete periods: a private chat takes 86400 (6 s) and off; other values are refused
+autodelete $BID 86400
+sleep 1
+send $BID dies soon > DS
+as B wait dies soon 10
+sleep 9
+history $BID 5
+expect not dies soon
+as B history $AID 5
+as B expect not dies soon
+autodelete $BID 12345
+expect error
+autodelete $BID off
+supergroup new Ttl142 x > SG
+group add $SG $BID
+autodelete $SG 604800
+sleep 1
+autodelete $SG 777
+expect error
+autodelete $SG off

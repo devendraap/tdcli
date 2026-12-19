@@ -1,0 +1,36 @@
+# phone: +6570014801
+# Row 265 sweep 4: privacy rules about the members of a chat ("allow/deny chat members"), isolated from t137 (that one waits 61 s a round).
+# TC-62 (open, server): the rule is stored and read back (AllowChatMembers[-N]) but the viewer is not recognised as a member of the chat:
+# a stranger C1 in a basic group with A and C2 in a supergroup with A do NOT see A's bio under `contacts + allow chats`, while a user named
+# in `allow ID` (E) does. Each viewer reads the full user for the first time after the rule is set, so TDLib's 60 s cache does not matter.
+account C1 +6570014802 --first Ann
+account C2 +6570014803 --first Ben
+account C3 +6570014804 --first Cat
+account E +6570014805 --first Eve
+as C1 me > C1ID
+as C2 me > C2ID
+as C3 me > C3ID
+as E me > EID
+me > AID
+setbio bio of A 148
+as C1 contact add +6570014801 Alice
+as C2 contact add +6570014801 Alice
+as C3 contact add +6570014801 Alice
+as E contact add +6570014801 Alice
+as C1 group new Fan148 $AID > FB
+wait * group created 10
+as C2 supergroup new Fan148s x > FS
+as C2 group add $FS $AID
+as E group new Fan148e $AID > FE
+wait * group created 10
+echo --- A: nobody, but the members of the basic group and the supergroup, and E by name
+privacy bio nobody allow $FB $FS $EID
+as C1 call getUserFullInfo {"user_id":$AID}
+as C1 expect not bio of A 148
+as C2 call getUserFullInfo {"user_id":$AID}
+as C2 expect not bio of A 148
+as C3 call getUserFullInfo {"user_id":$AID}
+as C3 expect not bio of A 148
+as E call getUserFullInfo {"user_id":$AID}
+as E expect bio of A 148
+privacy bio all

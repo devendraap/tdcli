@@ -1,0 +1,120 @@
+# phone: +6570013301
+# second: p133_partner.tdcli +6570013302
+# Row 265 sweep 4: real concurrency. This process is user A (device 1) and user C; a second tdcli process (p133_partner) is user B and
+# the SECOND DEVICE of A, started together by tests/run.sh. `barrier` lines release the two processes at the same instant:
+#   R1 both devices of A edit the same message, R2 both devices of A react with different emoji, R3 A edits while B (admin) deletes the
+#   same message, R4 A and B pin different messages, R5 20 messages from each of A1, A2 and B at once (same final order on every client),
+#   R6 A and B claim the same public username for two channels, R7 A and B vote in one poll, R8 both devices of A read and mute.
+account C +6570013303 --first Cy
+as C me > CID
+me > AID
+supergroup new Race133 concurrent > SG
+share SG $SG
+share AID $AID
+await BID > BID
+open +6570013302
+open +6570013303
+group add $SG $BID
+group add $SG $CID
+channel promote $SG $BID info delete pin
+sleep 1
+send $SG m1 the first > M1
+send $SG m2 the second > M2
+send $SG m3 the third > M3
+as C wait m3 the third 10
+share M1 $M1
+share M2 $M2
+share M3 $M3
+echo --- R1 both devices of A edit M1 at the same instant
+barrier r1 2
+edit $SG $M1 from device one
+barrier r1done 2
+sleep 3
+message $SG $M1
+capture T1 re from device (one|two)
+share T1 $T1
+await T1P > T1P
+message $SG $M1
+expect re from device $T1P
+as C message $SG $M1
+as C expect re from device $T1P
+echo --- R2 both devices of A react with different emoji on M2
+barrier r2 2
+react $SG $M2 👍
+barrier r2done 2
+sleep 3
+reactions $SG $M2
+echo --- R3 A edits M3 while B deletes it
+barrier r3 2
+edit $SG $M3 m3 edited by A
+barrier r3done 2
+sleep 3
+history $SG 10
+as C history $SG 10
+echo --- R4 A and B pin different messages at once
+barrier r4 2
+pin $SG $M1
+barrier r4done 2
+sleep 3
+pinned $SG
+echo --- R5 20 messages from each of A1, A2 and B at once, no waiting
+nowait on
+barrier r5 2
+send $SG race5 a01
+send $SG race5 a02
+send $SG race5 a03
+send $SG race5 a04
+send $SG race5 a05
+send $SG race5 a06
+send $SG race5 a07
+send $SG race5 a08
+send $SG race5 a09
+send $SG race5 a10
+send $SG race5 a11
+send $SG race5 a12
+send $SG race5 a13
+send $SG race5 a14
+send $SG race5 a15
+send $SG race5 a16
+send $SG race5 a17
+send $SG race5 a18
+send $SG race5 a19
+send $SG race5 a20
+barrier r5done 2
+sleep 8
+nowait off
+search $SG race5 --all
+as C search $SG race5 --all
+as C expect re 60 match\(es\)
+expect re 60 match\(es\)
+echo --- R6 the same public username for two channels at once
+channel new ChanA133 > CHA
+barrier r6 2
+channel username $CHA race133name
+barrier r6done 2
+sleep 2
+echo --- R7 one poll, both vote at once
+poll $SG "Race?" yes no maybe --public > POLL
+share POLL $POLL
+sleep 3
+barrier r7 2
+vote $SG $POLL 0
+barrier r7done 2
+sleep 3
+pollinfo $SG $POLL
+sleep 12
+as C pollinfo $SG $POLL
+# TC-60 (open, server): the two votes made at the same instant by the two processes are not both kept in a supergroup (see t145)
+as C expect re [12] voter\(s\)
+pollinfo $SG $POLL
+voters $SG $POLL 0
+voters $SG $POLL 1
+echo --- R8 both devices of A mark read and mute at once
+barrier r8 2
+mute $SG 3600
+barrier r8done 2
+sleep 2
+info $SG
+echo --- the end state is the same on every client
+history $SG 5
+as C history $SG 5

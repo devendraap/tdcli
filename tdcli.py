@@ -79,12 +79,13 @@ Scripts       set NAME VALUE | vars | capture NAME [message|chat|user|file] | CO
               wait TEXT [SECONDS] | waitfor TYPE [SECONDS] | expect [-t SECONDS] [not|re] TEXT
               $NAME and ${NAME} expand in every later line ($$ is a dollar sign); a trailing ` &` runs a command in the
               background (`press ... &`, then answer as the bot)
-Testing       probe [write] | mkfile PATH MB | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
+Testing       probe [write] | mkfile PATH MB | cmpfiles A B | barrier N COUNT | share N V | await N | calls METHOD | ctl restart|kill9 [SECONDS] [--async] | ctl wait | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
               nowait on|off | sleep SECONDS | echo TEXT | help [COMMAND|all] | quit
               (`expect` checks the last command's output of the account; a failed expect makes the exit status 1)
 """
 import argparse
 import ctypes
+import glob
 import json
 import os
 import queue
@@ -6572,6 +6573,7 @@ def cmd_download2(rest):
             out("download started: file %s (downloading=%s)" % (r.get("id"), "yes" if lo.get("is_downloading_active") else "no"))
         else:
             out("downloaded: %s (%s bytes)" % (lo.get("path"), lo.get("downloaded_size")))
+            publish("path", lo.get("path"))
 
 
 def savedgifs_add(arg):
@@ -7581,8 +7583,8 @@ def cmd_preparedbutton(rest):
 def cmd_mkfile(rest):
     """mkfile PATH MEGABYTES: write a file of pseudo-random bytes (a test helper: uploads of more than 10 MB use big file parts)."""
     p = shlex.split(rest)
-    if len(p) != 2 or not p[1].isdigit() or not 0 < int(p[1]) <= 200:
-        return out("usage: mkfile PATH MEGABYTES   (1 to 200)")
+    if len(p) != 2 or not p[1].isdigit() or not 0 < int(p[1]) <= 2048:
+        return out("usage: mkfile PATH MEGABYTES   (1 to 2048)")
     with open(p[0], "wb") as fh:
         for _ in range(int(p[1])):
             fh.write(os.urandom(1024 * 1024))
@@ -7590,6 +7592,187 @@ def cmd_mkfile(rest):
 
 
 COMMANDS["mkfile"] = cmd_mkfile
+
+
+def call_log_files():
+    d = os.environ.get("TDCLI_RUN_DIR")
+    return sorted(glob.glob(os.path.join(d, "calls.*.jsonl"))) if d else []
+
+
+def cmd_calls(rest):
+    """calls METHOD|error:PREFIX: how many MTProto calls of METHOD (or answered with an error that starts with PREFIX) (the method-table name, e.g. updates.getDifference) the node logged in this run
+    (tests/run.sh sets TDCLI_RUN_DIR; the node writes calls.N.jsonl, one per start). Captures the count (`calls X > N0`)."""
+    p = rest.split()
+    since = None
+    if len(p) == 3 and p[1] == "--since" and p[2].lstrip("-").isdigit():
+        since = int(p[2])
+        p = p[:1]
+    if len(p) != 1:
+        return out("usage: calls METHOD [--since COUNT]   (needs tests/run.sh: the node's call log)")
+    files = call_log_files()
+    if not files:
+        return out("calls: no node call log (run through tests/run.sh)")
+    n = 0
+    for f in files:
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                key = p[0].split(":", 1)[1] if p[0].startswith("error:") else p[0]
+                if '"%s' % key in line or key in line:
+                    try:
+                        j = json.loads(line)
+                    except ValueError:
+                        continue
+                    if p[0].startswith("error:"):
+                        if str(j.get("error") or "").startswith(key):   # the error name, e.g. error:FLOOD_WAIT
+                            n += 1
+                    elif p[0] in (j.get("method"), j.get("name")):
+                        n += 1
+    if since is None:
+        out("%s: %d call(s)" % (p[0], n))
+        publish("count", n)
+    else:
+        out("%s: %d call(s), %+d since %d" % (p[0], n, n - since, since))
+        publish("count", n - since)
+
+
+_ctl_n = [0]
+_ctl_pending = []
+
+
+def ctl_wait(secs=240):
+    d = os.environ.get("TDCLI_RUN_DIR")
+    t0 = time.time()
+    while _ctl_pending:
+        if os.path.exists(os.path.join(d, "ctl", "done." + _ctl_pending[0])):
+            _ctl_pending.pop(0)
+            continue
+        if time.time() - t0 > secs:
+            return False
+        time.sleep(0.2)
+    return True
+
+
+def cmd_ctl(rest):
+    """ctl restart|kill9 [SECONDS_DOWN] [--async] | ctl wait: ask tests/run.sh to stop the node (SIGTERM, or SIGKILL for kill9), leave
+    it down for SECONDS_DOWN (default 0), start it again on the same database and return when it listens; with --async return at
+    once (the script can act while the node is down) and `ctl wait` returns when the node listens again. Other accounts keep running."""
+    p = rest.split()
+    d = os.environ.get("TDCLI_RUN_DIR")
+    asy = "--async" in p
+    p = [x for x in p if x != "--async"]
+    if p == ["wait"] and d:
+        t0 = time.time()
+        return out("ctl: node is up (waited %.1f s)" % (time.time() - t0) if ctl_wait() else "ctl: the node did not come back in 240 s")
+    if not d or not p or p[0] not in ("restart", "kill9") or len(p) > 2 or (len(p) == 2 and not p[1].isdigit()):
+        return out("usage: ctl restart|kill9 [SECONDS_DOWN] [--async] | ctl wait   (needs tests/run.sh)")
+    _ctl_n[0] += 1
+    rid = "%d.%d" % (os.getpid(), _ctl_n[0])
+    ctl = os.path.join(d, "ctl")
+    tmp = os.path.join(ctl, "tmp." + rid)
+    with open(tmp, "w") as fh:
+        fh.write("%s %s\n" % (p[0], p[1] if len(p) == 2 else "0"))
+    os.rename(tmp, os.path.join(ctl, "req." + rid))
+    _ctl_pending.append(rid)
+    if asy:
+        return out("ctl: node %s requested" % p[0])
+    t0 = time.time()
+    out("ctl: node %s, back after %.1f s" % (p[0], time.time() - t0) if ctl_wait() else "ctl: the node did not come back in 240 s")
+
+
+COMMANDS.update({"calls": cmd_calls, "ctl": cmd_ctl})
+
+def cmd_cmpfiles(rest):
+    """cmpfiles PATH PATH: say whether two files have the same bytes (sha256 of both, read in 1 MB blocks)."""
+    import hashlib
+    p = shlex.split(rest)
+    if len(p) != 2:
+        return out("usage: cmpfiles PATH PATH")
+    hs = []
+    for f in p:
+        if not os.path.isfile(f):
+            return out("no such file: %s" % f)
+        h = hashlib.sha256()
+        with open(f, "rb") as fh:
+            for blk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(blk)
+        hs.append((h.hexdigest(), os.path.getsize(f)))
+    out("files equal (%d bytes)" % hs[0][1] if hs[0] == hs[1] else "files differ (%d and %d bytes)" % (hs[0][1], hs[1][1]))
+
+
+COMMANDS["cmpfiles"] = cmd_cmpfiles
+
+
+def run_sub(name):
+    d = os.environ.get("TDCLI_RUN_DIR")
+    if not d:
+        return None
+    path = os.path.join(d, name)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+_barrier_n = [0]
+
+
+def cmd_barrier(rest):
+    """barrier NAME COUNT [SECONDS]: wait until COUNT processes of one run (this script and its `# second:` partner) reached
+    the barrier NAME, so their next commands start together (tests/run.sh)."""
+    p = rest.split()
+    d = run_sub("barrier")
+    if len(p) < 2 or not p[1].isdigit() or not d:
+        return out("usage: barrier NAME COUNT [SECONDS]   (needs tests/run.sh)")
+    with open(os.path.join(d, "%s.%d" % (p[0], os.getpid())), "w"):
+        pass
+    t0 = time.time()
+    while len(glob.glob(os.path.join(d, p[0] + ".*"))) < int(p[1]):
+        if time.time() - t0 > (int(p[2]) if len(p) > 2 else 120):
+            return out("barrier %s: only %d of %s arrived" % (p[0], len(glob.glob(os.path.join(d, p[0] + ".*"))), p[1]))
+        time.sleep(0.02)
+    out("barrier %s reached" % p[0])
+
+
+def cmd_share(rest):
+    """share NAME VALUE: hand a value (a chat id, a message id) to the other process of the run; `await NAME > VAR` reads it."""
+    p = rest.split(None, 1)
+    d = run_sub("share")
+    if len(p) != 2 or not d:
+        return out("usage: share NAME VALUE   (needs tests/run.sh)")
+    tmp = os.path.join(d, ".%s.%d" % (p[0], os.getpid()))
+    with open(tmp, "w") as fh:
+        fh.write(p[1])
+    os.rename(tmp, os.path.join(d, p[0]))
+    out("shared %s" % p[0])
+
+
+def cmd_await(rest):
+    """await NAME [SECONDS]: wait for a value shared by the other process, print it and capture it (`await NAME > VAR`)."""
+    p = rest.split()
+    d = run_sub("share")
+    if not p or not d:
+        return out("usage: await NAME [SECONDS]   (needs tests/run.sh)")
+    f = os.path.join(d, p[0])
+    t0 = time.time()
+    while not os.path.exists(f):
+        if time.time() - t0 > (int(p[1]) if len(p) > 1 else 120):
+            return out("await %s: nothing shared" % p[0])
+        time.sleep(0.05)
+    v = open(f).read().strip()
+    out("%s = %s" % (p[0], v))
+    publish("value", v)
+
+
+COMMANDS.update({"barrier": cmd_barrier, "share": cmd_share, "await": cmd_await})
+HELP.update({
+    "barrier": ("barrier NAME COUNT [SECONDS]", "wait until COUNT processes of the run reached NAME (two scripts started together by tests/run.sh)"),
+    "share": ("share NAME VALUE", "hand a value to the other process of the run (read with await)"),
+    "await": ("await NAME [SECONDS]", "wait for a shared value, print and capture it (await NAME > VAR)"),
+})
+HELP["cmpfiles"] = ("cmpfiles PATH PATH", "compare two files by sha256 (a test helper for uploads and downloads)")
+
+HELP.update({
+    "calls": ("calls METHOD [--since COUNT]", "count the node's logged MTProto calls of a method (tests/run.sh only); capture with > VAR"),
+    "ctl": ("ctl restart|kill9 [SECONDS_DOWN] [--async] | ctl wait", "restart the node on the same database in the middle of a script (tests/run.sh only)"),
+})
 COMMANDS.update({"shareusers": cmd_shareusers, "sharechat": cmd_sharechat, "preparedbutton": cmd_preparedbutton})
 SUBS["preparedbutton"] = {"save", "get"}
 HELP.update({

@@ -1,0 +1,77 @@
+# phone: +6570014701
+# second: p147_partner.tdcli +6570014702
+# Row 265 sweep 4: more races of two users at the same instant (two processes). R1 the same message gets a reaction from both: the count
+# must be 2 (six rounds); R2 both join a supergroup through an invite link of limit 1: exactly one joins, the other gets an error; R3 both
+# set the same emoji reaction and then both remove it; R4 both send to each other in the private chat at once: both see all messages.
+account C +6570014703 --first Cy
+as C me > CID
+open +6570014703
+await BID > BID
+open +6570014702
+supergroup new Race147 reactions > SG
+group add $SG $BID
+group add $SG $CID
+sleep 2
+share SG $SG
+share AID 0
+send $SG react here 1 > M1
+share M1 $M1
+sleep 2
+barrier r1 2
+react $SG $M1 👍
+sleep 5
+reactions $SG $M1
+expect re 2 reaction\(s\)
+send $SG react here 2 > M2
+share M2 $M2
+sleep 2
+barrier r2 2
+react $SG $M2 👍
+sleep 5
+reactions $SG $M2
+expect re 2 reaction\(s\)
+send $SG react here 3 > M3
+share M3 $M3
+sleep 2
+barrier r3 2
+react $SG $M3 👍
+sleep 5
+reactions $SG $M3
+expect re 2 reaction\(s\)
+send $SG react here 4 > M4
+share M4 $M4
+sleep 2
+barrier r4 2
+react $SG $M4 👍
+sleep 5
+reactions $SG $M4
+expect re 2 reaction\(s\)
+send $SG react here 5 > M5
+share M5 $M5
+sleep 2
+barrier r5 2
+react $SG $M5 👍
+sleep 5
+reactions $SG $M5
+expect re 2 reaction\(s\)
+send $SG react here 6 > M6
+share M6 $M6
+sleep 2
+barrier r6 2
+react $SG $M6 👍
+sleep 5
+reactions $SG $M6
+expect re 2 reaction\(s\)
+echo --- R2 an invite link of limit 1 and two joiners at once
+supergroup new Link147 limit > SL
+channel invite $SL 0 1
+capture LK re invite link: (\S+)
+share LK $LK
+share SL $SL
+sleep 2
+barrier j1 2
+as C channel joinlink $LK
+sleep 3
+channel links $SL
+expect re joined=1
+channel members $SL

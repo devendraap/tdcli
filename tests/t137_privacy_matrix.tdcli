@@ -1,0 +1,119 @@
+# phone: +6570013701
+# timeout: 600
+# Row 265 sweep 4: privacy rule combinations. A has a bio and a profile photo; four viewers: B (A's contact), C (stranger), D (A's contact
+# that A denies), E (stranger that A allows). Rules for photo and bio are set to: all; nobody + allow E; contacts + deny D; all + deny C;
+# contacts + allow the members of a group C is in (a chat id). TDLib keeps a full user 60 s, so each round waits 61 s and reads twice
+# (the first read answers from the cache and starts the refresh).
+account B +6570013702 --first Bob
+account C +6570013703 --first Cy
+account D +6570013704 --first Dan
+account E +6570013705 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+# A imports only B and D as contacts (`open +PHONE` imports one); C and E stay strangers
+open +6570013702
+open +6570013704
+setbio bio of A 137
+setphoto tests/data/pic1.png
+contact add +6570013702 Bob
+contact add +6570013704 Dan
+as B contact add +6570013701 Alice
+as C contact add +6570013701 Alice
+as D contact add +6570013701 Alice
+as E contact add +6570013701 Alice
+as C group new Fan137 $AID > FAN
+wait * group created 10
+# A must know E (TDLib drops an unknown user from a rule); a group with E makes him known and he stays a non-contact
+as E group new Fan137e $AID > FANE
+wait * group created 10
+echo --- round 1: photo and bio all
+privacy photo all
+privacy bio all
+sleep 61
+as B call getUserFullInfo {"user_id":$AID}
+as C call getUserFullInfo {"user_id":$AID}
+as D call getUserFullInfo {"user_id":$AID}
+as E call getUserFullInfo {"user_id":$AID}
+sleep 2
+as B call getUserFullInfo {"user_id":$AID}
+as B expect bio of A 137
+as C call getUserFullInfo {"user_id":$AID}
+as C expect bio of A 137
+as D call getUserFullInfo {"user_id":$AID}
+as D expect bio of A 137
+as E call getUserFullInfo {"user_id":$AID}
+as E expect bio of A 137
+echo --- round 2: photo and bio nobody allow $EID
+privacy photo nobody allow $EID
+privacy bio nobody allow $EID
+sleep 61
+as B call getUserFullInfo {"user_id":$AID}
+as C call getUserFullInfo {"user_id":$AID}
+as D call getUserFullInfo {"user_id":$AID}
+as E call getUserFullInfo {"user_id":$AID}
+sleep 2
+as B call getUserFullInfo {"user_id":$AID}
+as B expect not bio of A 137
+as C call getUserFullInfo {"user_id":$AID}
+as C expect not bio of A 137
+as D call getUserFullInfo {"user_id":$AID}
+as D expect not bio of A 137
+as E call getUserFullInfo {"user_id":$AID}
+as E expect bio of A 137
+echo --- round 3: photo and bio contacts deny $DID
+privacy photo contacts deny $DID
+privacy bio contacts deny $DID
+sleep 61
+as B call getUserFullInfo {"user_id":$AID}
+as C call getUserFullInfo {"user_id":$AID}
+as D call getUserFullInfo {"user_id":$AID}
+as E call getUserFullInfo {"user_id":$AID}
+sleep 2
+as B call getUserFullInfo {"user_id":$AID}
+as B expect bio of A 137
+as C call getUserFullInfo {"user_id":$AID}
+as C expect not bio of A 137
+as D call getUserFullInfo {"user_id":$AID}
+as D expect not bio of A 137
+as E call getUserFullInfo {"user_id":$AID}
+as E expect not bio of A 137
+echo --- round 4: photo and bio all deny $CID
+privacy photo all deny $CID
+privacy bio all deny $CID
+sleep 61
+as B call getUserFullInfo {"user_id":$AID}
+as C call getUserFullInfo {"user_id":$AID}
+as D call getUserFullInfo {"user_id":$AID}
+as E call getUserFullInfo {"user_id":$AID}
+sleep 2
+as B call getUserFullInfo {"user_id":$AID}
+as B expect bio of A 137
+as C call getUserFullInfo {"user_id":$AID}
+as C expect not bio of A 137
+as D call getUserFullInfo {"user_id":$AID}
+as D expect bio of A 137
+as E call getUserFullInfo {"user_id":$AID}
+as E expect bio of A 137
+# TC-62 (open, server): the chat-members exception is stored but never matches: C is a member of FAN and should see; today C does not (see t148)
+echo --- round 5: photo and bio contacts allow $FAN
+privacy photo contacts allow $FAN
+privacy bio contacts allow $FAN
+sleep 61
+as B call getUserFullInfo {"user_id":$AID}
+as C call getUserFullInfo {"user_id":$AID}
+as D call getUserFullInfo {"user_id":$AID}
+as E call getUserFullInfo {"user_id":$AID}
+sleep 2
+as B call getUserFullInfo {"user_id":$AID}
+as B expect bio of A 137
+as C call getUserFullInfo {"user_id":$AID}
+as C expect not bio of A 137
+as D call getUserFullInfo {"user_id":$AID}
+as D expect bio of A 137
+as E call getUserFullInfo {"user_id":$AID}
+as E expect not bio of A 137
+privacy photo all
+privacy bio all

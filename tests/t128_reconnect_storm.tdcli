@@ -1,0 +1,226 @@
+# phone: +6570012801
+# Row 265 sweep 4 (observation c of fix round 4): a reconnect storm. 15 clients (this one and 14 accounts) drop and return at once.
+# The TC-49 fix sends one updatesTooLong to a session when it attaches again; each client must answer it with exactly one
+# updates.getDifference (empty here), the node must stay up, and every client must get the next live message in order.
+# The node call log is counted with `calls` (tests/run.sh).
+account U01 +65700128101 --first U01
+account U02 +65700128102 --first U02
+account U03 +65700128103 --first U03
+account U04 +65700128104 --first U04
+account U05 +65700128105 --first U05
+account U06 +65700128106 --first U06
+account U07 +65700128107 --first U07
+account U08 +65700128108 --first U08
+account U09 +65700128109 --first U09
+account U10 +65700128110 --first U10
+account U11 +65700128111 --first U11
+account U12 +65700128112 --first U12
+account U13 +65700128113 --first U13
+account U14 +65700128114 --first U14
+supergroup new Storm128 all members > SG
+open +65700128101
+as U01 me > U01ID
+group add $SG $U01ID
+open +65700128102
+as U02 me > U02ID
+group add $SG $U02ID
+open +65700128103
+as U03 me > U03ID
+group add $SG $U03ID
+open +65700128104
+as U04 me > U04ID
+group add $SG $U04ID
+open +65700128105
+as U05 me > U05ID
+group add $SG $U05ID
+open +65700128106
+as U06 me > U06ID
+group add $SG $U06ID
+open +65700128107
+as U07 me > U07ID
+group add $SG $U07ID
+open +65700128108
+as U08 me > U08ID
+group add $SG $U08ID
+open +65700128109
+as U09 me > U09ID
+group add $SG $U09ID
+open +65700128110
+as U10 me > U10ID
+group add $SG $U10ID
+open +65700128111
+as U11 me > U11ID
+group add $SG $U11ID
+open +65700128112
+as U12 me > U12ID
+group add $SG $U12ID
+open +65700128113
+as U13 me > U13ID
+group add $SG $U13ID
+open +65700128114
+as U14 me > U14ID
+group add $SG $U14ID
+sleep 3
+send $SG before the storm > M0
+as U01 wait before the storm 20
+as U02 wait before the storm 20
+as U03 wait before the storm 20
+as U04 wait before the storm 20
+as U05 wait before the storm 20
+as U06 wait before the storm 20
+as U07 wait before the storm 20
+as U08 wait before the storm 20
+as U09 wait before the storm 20
+as U10 wait before the storm 20
+as U11 wait before the storm 20
+as U12 wait before the storm 20
+as U13 wait before the storm 20
+as U14 wait before the storm 20
+sleep 3
+calls updates.getDifference > D0
+calls updates.getChannelDifference > CD0
+echo --- all 15 clients lose the connection and return together
+as U01 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U02 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U03 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U04 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U05 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U06 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U07 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U08 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U09 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U10 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U11 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U12 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U13 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U14 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 3
+as U01 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U02 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U03 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U04 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U05 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U06 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U07 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U08 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U09 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U10 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U11 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U12 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U13 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U14 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U01 waitfor updateConnectionState 30
+as U02 waitfor updateConnectionState 30
+as U03 waitfor updateConnectionState 30
+as U04 waitfor updateConnectionState 30
+as U05 waitfor updateConnectionState 30
+as U06 waitfor updateConnectionState 30
+as U07 waitfor updateConnectionState 30
+as U08 waitfor updateConnectionState 30
+as U09 waitfor updateConnectionState 30
+as U10 waitfor updateConnectionState 30
+as U11 waitfor updateConnectionState 30
+as U12 waitfor updateConnectionState 30
+as U13 waitfor updateConnectionState 30
+as U14 waitfor updateConnectionState 30
+sleep 8
+calls updates.getDifference --since $D0
+expect re \+15 since
+calls updates.getChannelDifference --since $CD0
+echo --- the node is fine: one live message reaches every client
+send $SG after the storm > M1
+as U01 wait after the storm 20
+as U02 wait after the storm 20
+as U03 wait after the storm 20
+as U04 wait after the storm 20
+as U05 wait after the storm 20
+as U06 wait after the storm 20
+as U07 wait after the storm 20
+as U08 wait after the storm 20
+as U09 wait after the storm 20
+as U10 wait after the storm 20
+as U11 wait after the storm 20
+as U12 wait after the storm 20
+as U13 wait after the storm 20
+as U14 wait after the storm 20
+calls updates.getDifference > D1
+echo --- a second storm with a message made during the gap: every client has it at once
+sleep 2
+as U01 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U02 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U03 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U04 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U05 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U06 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U07 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U08 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U09 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U10 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U11 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U12 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U13 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as U14 call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 2
+send $SG during the gap > M2
+sleep 1
+as U01 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U02 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U03 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U04 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U05 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U06 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U07 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U08 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U09 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U10 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U11 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U12 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U13 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U14 call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as U01 waitfor updateConnectionState 30
+as U02 waitfor updateConnectionState 30
+as U03 waitfor updateConnectionState 30
+as U04 waitfor updateConnectionState 30
+as U05 waitfor updateConnectionState 30
+as U06 waitfor updateConnectionState 30
+as U07 waitfor updateConnectionState 30
+as U08 waitfor updateConnectionState 30
+as U09 waitfor updateConnectionState 30
+as U10 waitfor updateConnectionState 30
+as U11 waitfor updateConnectionState 30
+as U12 waitfor updateConnectionState 30
+as U13 waitfor updateConnectionState 30
+as U14 waitfor updateConnectionState 30
+sleep 8
+as U01 history $SG 5
+as U01 expect during the gap
+as U02 history $SG 5
+as U02 expect during the gap
+as U03 history $SG 5
+as U03 expect during the gap
+as U04 history $SG 5
+as U04 expect during the gap
+as U05 history $SG 5
+as U05 expect during the gap
+as U06 history $SG 5
+as U06 expect during the gap
+as U07 history $SG 5
+as U07 expect during the gap
+as U08 history $SG 5
+as U08 expect during the gap
+as U09 history $SG 5
+as U09 expect during the gap
+as U10 history $SG 5
+as U10 expect during the gap
+as U11 history $SG 5
+as U11 expect during the gap
+as U12 history $SG 5
+as U12 expect during the gap
+as U13 history $SG 5
+as U13 expect during the gap
+as U14 history $SG 5
+as U14 expect during the gap
+calls updates.getDifference --since $D1
+expect re \+14 since

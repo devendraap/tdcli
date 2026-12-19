@@ -1,0 +1,50 @@
+# phone: +6570014601
+# second: p146_partner.tdcli +6570014602
+# TC-60: shows that a vote 0.3 s later or more is kept; only the simultaneous ones are lost (t145).
+# Row 265 sweep 4: the window of the lost vote (TC-60): B votes at the barrier, A votes 0.3 s, 1 s, 2.5 s, 5 s later, supergroup poll each time.
+await BID > BID
+open +6570014602
+supergroup new Race146 poll > SG
+group add $SG $BID
+sleep 2
+share SG $SG
+poll $SG "Race 1?" yes no maybe --public > PL1
+share PL1 $PL1
+sleep 2
+barrier v1 2
+sleep 0.3
+vote $SG $PL1 0
+sleep 6
+voters $SG $PL1 0
+voters $SG $PL1 1
+pollinfo $SG $PL1
+poll $SG "Race 2?" yes no maybe --public > PL2
+share PL2 $PL2
+sleep 2
+barrier v2 2
+sleep 1
+vote $SG $PL2 0
+sleep 6
+voters $SG $PL2 0
+voters $SG $PL2 1
+pollinfo $SG $PL2
+poll $SG "Race 3?" yes no maybe --public > PL3
+share PL3 $PL3
+sleep 2
+barrier v3 2
+sleep 2.5
+vote $SG $PL3 0
+sleep 6
+voters $SG $PL3 0
+voters $SG $PL3 1
+pollinfo $SG $PL3
+poll $SG "Race 4?" yes no maybe --public > PL4
+share PL4 $PL4
+sleep 2
+barrier v4 2
+sleep 5
+vote $SG $PL4 0
+sleep 6
+voters $SG $PL4 0
+voters $SG $PL4 1
+pollinfo $SG $PL4

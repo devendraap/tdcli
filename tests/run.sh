@@ -8,6 +8,7 @@
 #   same database, when a script wants another one than the one running; the mailed e-mail codes are in $RUN/operator.log,
 #   which scripts read with `mailcode ADDRESS` through TDCLI_OPERATOR_LOG), "# exit: N" the exit status the script must end with (default 0; a failed
 #   expect or wait gives 1, so a script that tests a failure says "# exit: 1").
+# A script can restart the node on the same database in the middle of the run: `ctl restart|kill9 [SECONDS_DOWN]` (see tdcli.py).
 # Environment: TDCLI_CALLS_DIR (copy the node's call logs there at the end), HORN_REPO (default /Users/dparhate/Desktop/horn), NODE_BIN (default /tmp/horn-target/node/debug/horn-node),
 # TDCLI_LIB (libtdjson), TDCLI_NODE_WAIT (node start-up polls of 0.25 s, default 240), PY (python3), FORCE_PTY=1 (run the pty test also when scripts are named), NO_PTY=1. The patched TDLib dials 127.0.0.1:8443 only, so the node listens there and one
 # run at a time holds /tmp/r4-flow.lock (the lock the R4 flows use).
@@ -85,11 +86,43 @@ for S in "${SCRIPTS[@]}"; do
   rm -rf "$RUN/$N"   # a fresh TDLib profile for every script
   t0=$(date +%s)
   # shellcheck disable=SC2086
-  env $XENV "$PY" -I "$HERE/../tdcli.py" --dir "$RUN/$N" --phone "${PHONE:-+6570000001}" --script "$S" $XARGS > "$RUN/$N.out" 2>&1 &
+  rm -rf "$RUN/ctl" "$RUN/barrier" "$RUN/share"; mkdir -p "$RUN/ctl" "$RUN/barrier" "$RUN/share"
+  # "# second: FILE PHONE": a second tdcli process runs FILE (tests/p*.tdcli) beside the script, so two clients act really at the
+  # same time (`barrier`, `share`, `await` of tdcli.py); its result counts: exit 0 and no failed expect or wait
+  SECOND=$(sed -n 's/^# second: *//p' "$S" | head -1); SEC=""
+  if [ -n "$SECOND" ]; then
+    read -r SFILE SPHONE <<< "$SECOND"
+    rm -rf "$RUN/$N.second"
+    env TDCLI_RUN_DIR="$RUN" "$PY" -I "$HERE/../tdcli.py" --dir "$RUN/$N.second" --phone "$SPHONE" --script "$HERE/$SFILE" > "$RUN/$N.second.out" 2>&1 &
+    SEC=$!
+  fi
+  env TDCLI_RUN_DIR="$RUN" $XENV "$PY" -I "$HERE/../tdcli.py" --dir "$RUN/$N" --phone "${PHONE:-+6570000001}" --script "$S" $XARGS > "$RUN/$N.out" 2>&1 &
   CLI=$!
-  ( sleep "${TDCLI_TEST_TIMEOUT:-240}"; kill "$CLI" 2>/dev/null ) &
+  TMO=$(sed -n 's/^# timeout: *//p' "$S" | head -1)   # seconds this script may run (default 240)
+  ( sleep "${TMO:-${TDCLI_TEST_TIMEOUT:-240}}"; kill "$CLI" 2>/dev/null ) &
   WD=$!
+  # the script can ask for a node restart on the same database (`ctl restart|kill9 [SECONDS_DOWN]`): the request file is
+  # $RUN/ctl/req.ID with "MODE DELAY"; the node is stopped (SIGTERM or SIGKILL), left down DELAY seconds, started again, then
+  # $RUN/ctl/done.ID is written
+  while kill -0 "$CLI" 2>/dev/null; do
+    for req in "$RUN"/ctl/req.*; do
+      [ -f "$req" ] || continue
+      rid=$(basename "$req"); rid=${rid#req.}; read -r mode delay < "$req"; rm -f "$req"
+      sig=TERM; [ "$mode" = kill9 ] && sig=KILL
+      echo "  node $mode (down ${delay:-0} s)"
+      kill -$sig "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; SRV=""
+      sleep "${delay:-0}"
+      start_node "$NODE_ENV"
+      : > "$RUN/ctl/done.$rid"
+    done
+    sleep 0.2
+  done
   wait $CLI; rc=$?
+  if [ -n "$SEC" ]; then
+    wait $SEC; src=$?
+    grep -E "^(EXPECT FAILED|WAIT FAILED|ERROR)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.second.out" | sed "s/^/  second: /"
+    if [ "$src" -ne 0 ] || grep -q "^Traceback" "$RUN/$N.second.out"; then echo "$N: the second process FAILED (exit $src)"; rc=1; fi
+  fi
   kill $WD 2>/dev/null; wait $WD 2>/dev/null
   [ -n "$WEB" ] && { kill "$WEB" 2>/dev/null; wait "$WEB" 2>/dev/null; }
   t1=$(date +%s)

@@ -1,0 +1,62 @@
+# phone: +6570014301
+# node: HORN_NODE_FILEREF_TTL_SECS=5 HORN_NODE_MESSAGING_PAID_MEDIA_ALLOWED=1
+# Row 265 sweep 4 (coverage): file references that expire after 5 s. TDLib answers FILE_REFERENCE_EXPIRED by reloading the source of the file
+# (a message, a supergroup message, a profile audio, a saved GIF) and tries the download again; each download must still succeed, and the
+# reload calls are users.getSavedMusicByID, messages.getMessages, channels.getMessages, messages.getSavedGifs. Also: a client that views a
+# paid-media preview asks messages.getExtendedMedia by itself (TDLib polls a message with a preview while it is viewed).
+account B +6570014302 --first Bob
+as B me > BID
+open +6570014302
+me > AID
+send +6570014302 hello bob
+as B wait hello bob 10
+supergroup new Fref143 refs > SG
+group add $SG $BID
+sleep 1
+echo --- a document in a private chat and in a supergroup
+sendfile $BID tests/data/note.txt private doc
+as B wait private doc 10
+as B capture BF1 file
+sendfile $SG tests/data/note.txt group doc
+as B wait group doc 10
+as B capture BF2 file
+echo --- a profile audio and a saved GIF of A
+music add tests/data/song.mp3 --title Song143 --performer Me
+sendanimation +6570014302 tests/data/anim.gif a gif
+as B wait a gif 10
+as B capture BGIF file
+music list
+capture SONG file
+as B savedgifs add $BGIF
+as B music list $AID
+as B capture BSONG file
+sleep 8
+echo --- the references are stale now: every download reloads its source and succeeds
+as B download $BF1
+as B expect downloaded:
+as B download $BF2
+as B expect downloaded:
+as B download $BSONG
+as B expect downloaded:
+as B savedgifs
+as B download $BGIF
+as B expect downloaded:
+calls users.getSavedMusicByID > SM
+calls messages.getSavedGifs > GG
+echo --- a paid-media preview viewed by B is polled
+channel new Paid143 > CH
+channel username $CH paid143pub
+as B channel join @paid143pub
+sendpaid $CH 7 tests/data/pic1.png tests/data/pic2.png --caption "paid"
+as B wait PaidMedia 15
+as B capture PM message
+as B call openChat {"chat_id":$CH}
+as B call viewMessages {"chat_id":$CH,"message_ids":[$PM],"force_read":true}
+sleep 17
+calls messages.getExtendedMedia
+echo --- the device token is unregistered by an empty token
+call registerDevice {"device_token":{"@type":"deviceTokenFirebaseCloudMessaging","token":"tdcli143token","encrypt":false},"other_user_ids":[]}
+sleep 2
+call registerDevice {"device_token":{"@type":"deviceTokenFirebaseCloudMessaging","token":"","encrypt":false},"other_user_ids":[]}
+sleep 2
+calls account.unregisterDevice

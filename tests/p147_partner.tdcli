@@ -1,0 +1,53 @@
+# The second process of t147: user B.
+me > BID
+share BID $BID
+await SG > SG
+sleep 3
+await M1 > M1
+sleep 2
+barrier r1 2
+react $SG $M1 👍
+sleep 5
+reactions $SG $M1
+expect re 2 reaction\(s\)
+await M2 > M2
+sleep 2
+barrier r2 2
+react $SG $M2 👍
+sleep 5
+reactions $SG $M2
+expect re 2 reaction\(s\)
+await M3 > M3
+sleep 2
+barrier r3 2
+react $SG $M3 👍
+sleep 5
+reactions $SG $M3
+expect re 2 reaction\(s\)
+await M4 > M4
+sleep 2
+barrier r4 2
+react $SG $M4 👍
+sleep 5
+reactions $SG $M4
+expect re 2 reaction\(s\)
+await M5 > M5
+sleep 2
+barrier r5 2
+react $SG $M5 👍
+sleep 5
+reactions $SG $M5
+expect re 2 reaction\(s\)
+await M6 > M6
+sleep 2
+barrier r6 2
+react $SG $M6 👍
+sleep 5
+reactions $SG $M6
+expect re 2 reaction\(s\)
+echo --- R2
+await LK > LK
+await SL > SL
+barrier j1 2
+channel joinlink $LK
+sleep 3

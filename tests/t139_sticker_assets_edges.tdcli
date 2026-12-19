@@ -1,0 +1,38 @@
+# phone: +6570013901
+# node: HORN_NODE_MEDIA_STICKER_ASSETS=1
+# Row 265 sweep 4 (rows 249, 252, 261): the generated special stickers and animations used the way a client uses them: a forum topic created
+# with a topic icon from the set, a custom emoji in a message, the TGS file of a dice sticker downloaded, an animation saved as a GIF and sent
+# again from the saved list, an emoji status taken from the default list.
+account B +6570013902 --first Bob
+as B me > BID
+me > AID
+send +6570013902 hello
+as B wait hello 10
+supergroup new Forum139 icons > SG
+group add $SG $BID
+channel forum $SG on
+echo --- a topic with an icon from the set
+topic icons
+capture ICON re sticker \d+ \S* set=\d+ \S+ \S+ custom=(\d+)
+call createForumTopic {"chat_id":$SG,"name":"With icon","icon":{"@type":"forumTopicIcon","color":7322096,"custom_emoji_id":"$ICON"}}
+expect re "icon"
+expect re "custom_emoji_id": "$ICON"
+as B topic list $SG
+as B expect 'With icon'
+echo --- a dice throw: the sticker of each frame is named in the answer
+senddice +6570013902
+capture D1 message
+capture DC chat
+sleep 3
+diceinfo $DC $D1
+expect re initial: regular sticker \d+ \| final: regular sticker \d+
+echo --- animations: saved, sent again from the saved list
+sendanimation +6570013902 tests/data/silent.mp4 a silent mp4
+as B wait a silent mp4 10
+as B capture BANF file
+as B savedgifs add $BANF
+as B savedgifs
+as B expect 1 saved gif(s)
+echo --- a second user takes the default emoji statuses
+as B emojistatus default
+as B expect re default emoji statuses \(8\)

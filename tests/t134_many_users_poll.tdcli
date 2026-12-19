@@ -1,0 +1,289 @@
+# phone: +6570013401
+# Row 265 sweep 4: many users on one poll and one channel. 16 accounts (this one and 16 more) join a supergroup and a public channel.
+# A poll with 10 answers gets two votes from each of the 20 (4 per answer), a quiz with a wrong and a right answer, a vote
+# retracted, the poll stopped (further votes refused), a channel post reaches every member, all 20 post into the supergroup at once.
+account V01 +65700134201 --first V01
+account V02 +65700134202 --first V02
+account V03 +65700134203 --first V03
+account V04 +65700134204 --first V04
+account V05 +65700134205 --first V05
+account V06 +65700134206 --first V06
+account V07 +65700134207 --first V07
+account V08 +65700134208 --first V08
+account V09 +65700134209 --first V09
+account V10 +65700134210 --first V10
+account V11 +65700134211 --first V11
+account V12 +65700134212 --first V12
+account V13 +65700134213 --first V13
+account V14 +65700134214 --first V14
+account V15 +65700134215 --first V15
+account V16 +65700134216 --first V16
+me > AID
+supergroup new Poll134 votes > SG
+channel new Chan134 > CH
+channel username $CH chan134pub
+open +65700134201
+as V01 me > V01ID
+group add $SG $V01ID
+as V01 channel join @chan134pub
+open +65700134202
+as V02 me > V02ID
+group add $SG $V02ID
+as V02 channel join @chan134pub
+open +65700134203
+as V03 me > V03ID
+group add $SG $V03ID
+as V03 channel join @chan134pub
+open +65700134204
+as V04 me > V04ID
+group add $SG $V04ID
+as V04 channel join @chan134pub
+open +65700134205
+as V05 me > V05ID
+group add $SG $V05ID
+as V05 channel join @chan134pub
+open +65700134206
+as V06 me > V06ID
+group add $SG $V06ID
+as V06 channel join @chan134pub
+open +65700134207
+as V07 me > V07ID
+group add $SG $V07ID
+as V07 channel join @chan134pub
+open +65700134208
+as V08 me > V08ID
+group add $SG $V08ID
+as V08 channel join @chan134pub
+open +65700134209
+as V09 me > V09ID
+group add $SG $V09ID
+as V09 channel join @chan134pub
+open +65700134210
+as V10 me > V10ID
+group add $SG $V10ID
+as V10 channel join @chan134pub
+open +65700134211
+as V11 me > V11ID
+group add $SG $V11ID
+as V11 channel join @chan134pub
+open +65700134212
+as V12 me > V12ID
+group add $SG $V12ID
+as V12 channel join @chan134pub
+open +65700134213
+as V13 me > V13ID
+group add $SG $V13ID
+as V13 channel join @chan134pub
+open +65700134214
+as V14 me > V14ID
+group add $SG $V14ID
+as V14 channel join @chan134pub
+open +65700134215
+as V15 me > V15ID
+group add $SG $V15ID
+as V15 channel join @chan134pub
+open +65700134216
+as V16 me > V16ID
+group add $SG $V16ID
+as V16 channel join @chan134pub
+sleep 2
+echo --- a poll with 10 answers, public, multiple choice
+poll $SG "Pick" o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 --public --multi --revote > PL
+as V01 wait <poll> Pick 15
+as V01 capture V01PM message
+as V02 wait <poll> Pick 15
+as V02 capture V02PM message
+as V03 wait <poll> Pick 15
+as V03 capture V03PM message
+as V04 wait <poll> Pick 15
+as V04 capture V04PM message
+as V05 wait <poll> Pick 15
+as V05 capture V05PM message
+as V06 wait <poll> Pick 15
+as V06 capture V06PM message
+as V07 wait <poll> Pick 15
+as V07 capture V07PM message
+as V08 wait <poll> Pick 15
+as V08 capture V08PM message
+as V09 wait <poll> Pick 15
+as V09 capture V09PM message
+as V10 wait <poll> Pick 15
+as V10 capture V10PM message
+as V11 wait <poll> Pick 15
+as V11 capture V11PM message
+as V12 wait <poll> Pick 15
+as V12 capture V12PM message
+as V13 wait <poll> Pick 15
+as V13 capture V13PM message
+as V14 wait <poll> Pick 15
+as V14 capture V14PM message
+as V15 wait <poll> Pick 15
+as V15 capture V15PM message
+as V16 wait <poll> Pick 15
+as V16 capture V16PM message
+as V01 vote $SG $V01PM 0 3
+as V02 vote $SG $V02PM 1 4
+as V03 vote $SG $V03PM 2 5
+as V04 vote $SG $V04PM 3 6
+as V05 vote $SG $V05PM 4 7
+as V06 vote $SG $V06PM 5 8
+as V07 vote $SG $V07PM 6 9
+as V08 vote $SG $V08PM 7 0
+as V09 vote $SG $V09PM 8 1
+as V10 vote $SG $V10PM 9 2
+as V11 vote $SG $V11PM 0 3
+as V12 vote $SG $V12PM 1 4
+as V13 vote $SG $V13PM 2 5
+as V14 vote $SG $V14PM 3 6
+as V15 vote $SG $V15PM 4 7
+as V16 vote $SG $V16PM 5 8
+sleep 4
+pollinfo $SG $PL
+expect re \[0\] o0: 3
+expect re \[1\] o1: 3
+expect re \[2\] o2: 3
+expect re \[3\] o3: 4
+expect re \[4\] o4: 4
+expect re \[5\] o5: 4
+expect re \[6\] o6: 3
+expect re \[7\] o7: 3
+expect re \[8\] o8: 3
+expect re \[9\] o9: 2
+voters $SG $PL 0
+expect re 3 voter\(s\) of option 0
+as V01 retract $SG $V01PM
+sleep 2
+voters $SG $PL 0
+expect re 2 voter\(s\) of option 0
+echo --- a quiz and a vote over the limit of answers
+poll $SG "Quiz?" a b c --quiz 1 --explanation because > QZ
+as V01 wait <poll> Quiz? 15
+as V01 capture V01QM message
+as V01 vote $SG $V01QM 1
+as V02 wait <poll> Quiz? 15
+as V02 capture V02QM message
+as V02 vote $SG $V02QM 0
+as V03 wait <poll> Quiz? 15
+as V03 capture V03QM message
+as V03 vote $SG $V03QM 0
+as V04 wait <poll> Quiz? 15
+as V04 capture V04QM message
+as V04 vote $SG $V04QM 0
+as V05 wait <poll> Quiz? 15
+as V05 capture V05QM message
+as V05 vote $SG $V05QM 1
+as V06 wait <poll> Quiz? 15
+as V06 capture V06QM message
+as V06 vote $SG $V06QM 0
+as V07 wait <poll> Quiz? 15
+as V07 capture V07QM message
+as V07 vote $SG $V07QM 0
+as V08 wait <poll> Quiz? 15
+as V08 capture V08QM message
+as V08 vote $SG $V08QM 0
+as V09 wait <poll> Quiz? 15
+as V09 capture V09QM message
+as V09 vote $SG $V09QM 1
+as V10 wait <poll> Quiz? 15
+as V10 capture V10QM message
+as V10 vote $SG $V10QM 0
+as V11 wait <poll> Quiz? 15
+as V11 capture V11QM message
+as V11 vote $SG $V11QM 0
+as V12 wait <poll> Quiz? 15
+as V12 capture V12QM message
+as V12 vote $SG $V12QM 0
+as V13 wait <poll> Quiz? 15
+as V13 capture V13QM message
+as V13 vote $SG $V13QM 1
+as V14 wait <poll> Quiz? 15
+as V14 capture V14QM message
+as V14 vote $SG $V14QM 0
+as V15 wait <poll> Quiz? 15
+as V15 capture V15QM message
+as V15 vote $SG $V15QM 0
+as V16 wait <poll> Quiz? 15
+as V16 capture V16QM message
+as V16 vote $SG $V16QM 0
+sleep 3
+pollinfo $SG $QZ
+expect re \[1\] b: 4
+as V02 vote $SG $V02QM 7
+echo --- stop the poll, vote again
+stoppoll $SG $PL
+sleep 2
+as V03 vote $SG $V03PM 4
+as V03 expect error
+pollinfo $SG $PL
+echo --- a channel post reaches every member
+send $CH channel news for all > CP
+as V01 wait channel news for all 15
+as V02 wait channel news for all 15
+as V03 wait channel news for all 15
+as V04 wait channel news for all 15
+as V05 wait channel news for all 15
+as V06 wait channel news for all 15
+as V07 wait channel news for all 15
+as V08 wait channel news for all 15
+as V09 wait channel news for all 15
+as V10 wait channel news for all 15
+as V11 wait channel news for all 15
+as V12 wait channel news for all 15
+as V13 wait channel news for all 15
+as V14 wait channel news for all 15
+as V15 wait channel news for all 15
+as V16 wait channel news for all 15
+echo --- all 20 post into the supergroup at once
+nowait on
+as V01 nowait on
+as V02 nowait on
+as V03 nowait on
+as V04 nowait on
+as V05 nowait on
+as V06 nowait on
+as V07 nowait on
+as V08 nowait on
+as V09 nowait on
+as V10 nowait on
+as V11 nowait on
+as V12 nowait on
+as V13 nowait on
+as V14 nowait on
+as V15 nowait on
+as V16 nowait on
+as V01 send $SG burst from V01
+as V02 send $SG burst from V02
+as V03 send $SG burst from V03
+as V04 send $SG burst from V04
+as V05 send $SG burst from V05
+as V06 send $SG burst from V06
+as V07 send $SG burst from V07
+as V08 send $SG burst from V08
+as V09 send $SG burst from V09
+as V10 send $SG burst from V10
+as V11 send $SG burst from V11
+as V12 send $SG burst from V12
+as V13 send $SG burst from V13
+as V14 send $SG burst from V14
+as V15 send $SG burst from V15
+as V16 send $SG burst from V16
+sleep 8
+nowait off
+search $SG burst --all
+expect re 16 match\(es\)
+as V01 search $SG burst --all
+as V01 expect re 16 match\(es\)
+as V02 search $SG burst --all
+as V02 expect re 16 match\(es\)
+as V03 search $SG burst --all
+as V03 expect re 16 match\(es\)
+as V04 search $SG burst --all
+as V04 expect re 16 match\(es\)
+as V05 search $SG burst --all
+as V05 expect re 16 match\(es\)
+as V14 search $SG burst --all
+as V14 expect re 16 match\(es\)
+as V15 search $SG burst --all
+as V15 expect re 16 match\(es\)
+as V16 search $SG burst --all
+as V16 expect re 16 match\(es\)

@@ -1,0 +1,70 @@
+# phone: +6570012901
+# Row 265 sweep 4: the node is stopped and started again on the same database while clients are connected (`ctl`, tests/run.sh).
+# First a clean stop (SIGTERM), with messages sent while it is down (TDLib keeps them pending and sends them when it reconnects),
+# then a SIGKILL. After each restart both clients must reconnect on their own, catch up, keep the order and the unread counts, and
+# nothing sent before the stop may be lost or doubled.
+account B +6570012902 --first Bob
+as B me > BID
+me > AID
+send +6570012902 hello bob
+as B wait hello bob 10
+group new Basic129 $BID > G
+as B wait * group created 10
+supergroup new Super129 restart > SG
+group add $SG $BID
+sleep 1
+send $G g1 before restart > G1
+send $SG s1 before restart > S1
+as B wait g1 before restart 10
+as B wait s1 before restart 10
+echo --- clean restart, the node down for 6 s; both clients keep sending while it is down
+nowait on
+as B nowait on
+ctl restart 6 --async
+sleep 2
+send $G g2 sent while down
+as B send $SG s2 from bob while down
+send $SG s3 sent while down
+ctl wait
+sleep 12
+as B history $G 10
+as B expect g1 before restart
+as B expect g2 sent while down
+history $SG 10
+expect s2 from bob while down
+expect s3 sent while down
+as B history $SG 10
+expect s3 sent while down
+echo --- live messages after the restart
+nowait off
+as B nowait off
+send $SG s4 after restart > S4
+as B wait s4 after restart 15
+as B send $G g3 from bob after restart
+wait g3 from bob after restart 15
+echo --- SIGKILL (no clean shutdown), short down time
+ctl kill9 1
+sleep 10
+send $SG s5 after kill
+as B wait s5 after kill 20
+as B send $SG s6 after kill from bob
+wait s6 after kill from bob 20
+as B history $SG 3
+expect s6 after kill from bob
+echo --- the counts agree: no message lost or doubled (one match for each text, on both sides)
+search $SG s2
+expect re 1 match\(es\)
+as B search $SG s2
+as B expect re 1 match\(es\)
+search $SG s3
+expect re 1 match\(es\)
+as B search $SG s3
+as B expect re 1 match\(es\)
+search $SG s5
+expect re 1 match\(es\)
+as B search $SG s5
+as B expect re 1 match\(es\)
+search $SG s6
+expect re 1 match\(es\)
+as B search $SG s6
+as B expect re 1 match\(es\)

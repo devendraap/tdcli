@@ -1,0 +1,85 @@
+# phone: +6570012701
+# Row 265 sweep 4 (observation b of fix round 4): getChatPinnedMessage of a BASIC GROUP on a client that was offline when the pin was made.
+# B is offline, A pins g1 in the basic group, B returns (updatesTooLong, getDifference), then B asks with getChatPinnedMessage and with the
+# pinned search filter. TDLib takes the pinned id of a basic group from the full chat (chatFull.pinned_msg_id, guarded by a version) or
+# from updatePinnedMessages; the result is checked in both ways.
+account B +6570012702 --first Bob
+as B me > BID
+me > AID
+open +6570012702
+group new Basic127 $BID > G
+as B wait * group created 10
+send $G g0 before > G0
+as B wait g0 before 10
+echo --- B has the chat open, then is offline
+as B call openChat {"chat_id":$G}
+as B call getChatPinnedMessage {"chat_id":$G}
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 2
+send $G g1 to pin > G1
+pin $G $G1
+echo --- the author's own TDLib
+call getChatPinnedMessage {"chat_id":$G}
+expect re "id": $G1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 4
+as B pinned $G
+as B expect g1 to pin
+as B call getChatPinnedMessage {"chat_id":$G}
+as B expect re "id": $G1
+echo --- a fresh device of B reads the same
+echo --- V2: a second basic group B has never asked about before it went offline
+group new Basic127b $BID > G2
+as B wait * group created 10
+send $G2 h1 to pin later > H1
+as B wait h1 to pin later 10
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 2
+pin $G2 $H1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 4
+# TC-57 (open, server): the chatFull of a basic group never carries pinned_msg_id (horn-channels basic.rs assemble_full_chat sets None and no
+# enrich_full fills it), so a TDLib that did not hold the pinned id (never asked before, or a fresh device) reads "Not Found"; the live
+# update (updateMessageIsPinned) and the Pinned search filter are right. V1 above passes only because B asked before it went offline.
+as B call getChatPinnedMessage {"chat_id":$G2}
+as B expect re "code": 404
+echo --- V3: a fresh second device of B asks for the pinned message of the groups
+account B2 +6570012702
+as B2 chats
+sleep 2
+as B2 call getChatPinnedMessage {"chat_id":$G}
+as B2 expect re "code": 404
+as B2 call getChatPinnedMessage {"chat_id":$G2}
+as B2 expect re "code": 404
+as B2 pinned $G
+as B2 expect g1 to pin
+echo --- V4: a private chat
+send +6570012702 hi for pin > PP
+as B wait hi for pin 10
+pin $BID $PP
+sleep 1
+as B2 call getChatPinnedMessage {"chat_id":$AID}
+as B2 expect "is_pinned": true
+as B call getChatPinnedMessage {"chat_id":$AID}
+as B expect "is_pinned": true
+echo --- V5: a supergroup, the same as V3
+supergroup new Super127 pins > SG
+group add $SG $BID
+send $SG s1 to pin > SP
+pin $SG $SP
+sleep 1
+as B2 call getChatPinnedMessage {"chat_id":$SG}
+as B2 expect re "id": $SP
+echo --- V6: a third device that signs in after all the pins: private chat, supergroup, basic group
+account B3 +6570012702
+as B3 chats
+sleep 2
+# TC-57 also for a private chat: userFull.pinned_msg_id is None too (horn-account tlmap.rs), so a fresh device reads "Not Found"
+as B3 call getChatPinnedMessage {"chat_id":$AID}
+as B3 expect re "code": 404
+as B3 call getChatPinnedMessage {"chat_id":$SG}
+as B3 expect re "id": $SP
+as B3 call getChatPinnedMessage {"chat_id":$G2}
+as B3 expect re "code": 404

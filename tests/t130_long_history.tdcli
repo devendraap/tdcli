@@ -1,0 +1,624 @@
+# phone: +6570013001
+# Row 265 sweep 4: a long history. 300 messages of two senders in a supergroup, a basic group and a channel; paging by id and by offset,
+# the whole history in pages (`--all`), search over it (a word on every 25th message, a rare one), counts, a fresh second device that
+# reads the history from the server only, deletes of a range, and the order after it all.
+account B +6570013002 --first Bob
+account B2 +6570013002
+as B me > BID
+open +6570013002
+me > AID
+send +6570013002 hello bob
+as B wait hello bob 10
+supergroup new Long130 history > SG
+group add $SG $BID
+channel new Chan130 > CH
+channel username $CH chan130pub
+as B channel join @chan130pub
+sleep 1
+nowait on
+as B nowait on
+echo --- 300 messages in the supergroup: 150 from A, 150 from B, a needle word on every 25th, a rare word once
+send $SG m001 filler text number 1
+as B send $SG m002 filler text number 2
+send $SG m003 filler text number 3
+as B send $SG m004 filler text number 4
+send $SG m005 filler text number 5
+as B send $SG m006 filler text number 6
+send $SG m007 filler text number 7
+as B send $SG m008 filler text number 8
+send $SG m009 filler text number 9
+as B send $SG m010 filler text number 10
+send $SG m011 filler text number 11
+as B send $SG m012 filler text number 12
+send $SG m013 filler text number 13
+as B send $SG m014 filler text number 14
+send $SG m015 filler text number 15
+as B send $SG m016 filler text number 16
+send $SG m017 filler text number 17
+as B send $SG m018 filler text number 18
+send $SG m019 filler text number 19
+as B send $SG m020 filler text number 20
+send $SG m021 filler text number 21
+as B send $SG m022 filler text number 22
+send $SG m023 filler text number 23
+as B send $SG m024 filler text number 24
+send $SG m025 filler text number 25 needle
+as B send $SG m026 filler text number 26
+send $SG m027 filler text number 27
+as B send $SG m028 filler text number 28
+send $SG m029 filler text number 29
+as B send $SG m030 filler text number 30
+send $SG m031 filler text number 31
+as B send $SG m032 filler text number 32
+send $SG m033 filler text number 33
+as B send $SG m034 filler text number 34
+send $SG m035 filler text number 35
+as B send $SG m036 filler text number 36
+send $SG m037 filler text number 37
+as B send $SG m038 filler text number 38
+send $SG m039 filler text number 39
+as B send $SG m040 filler text number 40
+send $SG m041 filler text number 41
+as B send $SG m042 filler text number 42
+send $SG m043 filler text number 43
+as B send $SG m044 filler text number 44
+send $SG m045 filler text number 45
+as B send $SG m046 filler text number 46
+send $SG m047 filler text number 47
+as B send $SG m048 filler text number 48
+send $SG m049 filler text number 49
+as B send $SG m050 filler text number 50 needle
+send $SG m051 filler text number 51
+as B send $SG m052 filler text number 52
+send $SG m053 filler text number 53
+as B send $SG m054 filler text number 54
+send $SG m055 filler text number 55
+as B send $SG m056 filler text number 56
+send $SG m057 filler text number 57
+as B send $SG m058 filler text number 58
+send $SG m059 filler text number 59
+as B send $SG m060 filler text number 60
+send $SG m061 filler text number 61
+as B send $SG m062 filler text number 62
+send $SG m063 filler text number 63
+as B send $SG m064 filler text number 64
+send $SG m065 filler text number 65
+as B send $SG m066 filler text number 66
+send $SG m067 filler text number 67
+as B send $SG m068 filler text number 68
+send $SG m069 filler text number 69
+as B send $SG m070 filler text number 70
+send $SG m071 filler text number 71
+as B send $SG m072 filler text number 72
+send $SG m073 filler text number 73
+as B send $SG m074 filler text number 74
+send $SG m075 filler text number 75 needle
+as B send $SG m076 filler text number 76
+send $SG m077 filler text number 77
+as B send $SG m078 filler text number 78
+send $SG m079 filler text number 79
+as B send $SG m080 filler text number 80
+send $SG m081 filler text number 81
+as B send $SG m082 filler text number 82
+send $SG m083 filler text number 83
+as B send $SG m084 filler text number 84
+send $SG m085 filler text number 85
+as B send $SG m086 filler text number 86
+send $SG m087 filler text number 87
+as B send $SG m088 filler text number 88
+send $SG m089 filler text number 89
+as B send $SG m090 filler text number 90
+send $SG m091 filler text number 91
+as B send $SG m092 filler text number 92
+send $SG m093 filler text number 93
+as B send $SG m094 filler text number 94
+send $SG m095 filler text number 95
+as B send $SG m096 filler text number 96
+send $SG m097 filler text number 97
+as B send $SG m098 filler text number 98
+send $SG m099 filler text number 99
+as B send $SG m100 filler text number 100 needle
+send $SG m101 filler text number 101
+as B send $SG m102 filler text number 102
+send $SG m103 filler text number 103
+as B send $SG m104 filler text number 104
+send $SG m105 filler text number 105
+as B send $SG m106 filler text number 106
+send $SG m107 filler text number 107
+as B send $SG m108 filler text number 108
+send $SG m109 filler text number 109
+as B send $SG m110 filler text number 110
+send $SG m111 filler text number 111
+as B send $SG m112 filler text number 112
+send $SG m113 filler text number 113
+as B send $SG m114 filler text number 114
+send $SG m115 filler text number 115
+as B send $SG m116 filler text number 116
+send $SG m117 filler text number 117
+as B send $SG m118 filler text number 118
+send $SG m119 filler text number 119
+as B send $SG m120 filler text number 120
+send $SG m121 filler text number 121
+as B send $SG m122 filler text number 122
+send $SG m123 filler text number 123
+as B send $SG m124 filler text number 124
+send $SG m125 filler text number 125 needle
+as B send $SG m126 filler text number 126
+send $SG m127 filler text number 127
+as B send $SG m128 filler text number 128
+send $SG m129 filler text number 129
+as B send $SG m130 filler text number 130
+send $SG m131 filler text number 131
+as B send $SG m132 filler text number 132
+send $SG m133 filler text number 133
+as B send $SG m134 filler text number 134
+send $SG m135 filler text number 135
+as B send $SG m136 filler text number 136
+send $SG m137 filler text number 137 rareword
+as B send $SG m138 filler text number 138
+send $SG m139 filler text number 139
+as B send $SG m140 filler text number 140
+send $SG m141 filler text number 141
+as B send $SG m142 filler text number 142
+send $SG m143 filler text number 143
+as B send $SG m144 filler text number 144
+send $SG m145 filler text number 145
+as B send $SG m146 filler text number 146
+send $SG m147 filler text number 147
+as B send $SG m148 filler text number 148
+send $SG m149 filler text number 149
+as B send $SG m150 filler text number 150 needle
+send $SG m151 filler text number 151
+as B send $SG m152 filler text number 152
+send $SG m153 filler text number 153
+as B send $SG m154 filler text number 154
+send $SG m155 filler text number 155
+as B send $SG m156 filler text number 156
+send $SG m157 filler text number 157
+as B send $SG m158 filler text number 158
+send $SG m159 filler text number 159
+as B send $SG m160 filler text number 160
+send $SG m161 filler text number 161
+as B send $SG m162 filler text number 162
+send $SG m163 filler text number 163
+as B send $SG m164 filler text number 164
+send $SG m165 filler text number 165
+as B send $SG m166 filler text number 166
+send $SG m167 filler text number 167
+as B send $SG m168 filler text number 168
+send $SG m169 filler text number 169
+as B send $SG m170 filler text number 170
+send $SG m171 filler text number 171
+as B send $SG m172 filler text number 172
+send $SG m173 filler text number 173
+as B send $SG m174 filler text number 174
+send $SG m175 filler text number 175 needle
+as B send $SG m176 filler text number 176
+send $SG m177 filler text number 177
+as B send $SG m178 filler text number 178
+send $SG m179 filler text number 179
+as B send $SG m180 filler text number 180
+send $SG m181 filler text number 181
+as B send $SG m182 filler text number 182
+send $SG m183 filler text number 183
+as B send $SG m184 filler text number 184
+send $SG m185 filler text number 185
+as B send $SG m186 filler text number 186
+send $SG m187 filler text number 187
+as B send $SG m188 filler text number 188
+send $SG m189 filler text number 189
+as B send $SG m190 filler text number 190
+send $SG m191 filler text number 191
+as B send $SG m192 filler text number 192
+send $SG m193 filler text number 193
+as B send $SG m194 filler text number 194
+send $SG m195 filler text number 195
+as B send $SG m196 filler text number 196
+send $SG m197 filler text number 197
+as B send $SG m198 filler text number 198
+send $SG m199 filler text number 199
+as B send $SG m200 filler text number 200 needle
+send $SG m201 filler text number 201
+as B send $SG m202 filler text number 202
+send $SG m203 filler text number 203
+as B send $SG m204 filler text number 204
+send $SG m205 filler text number 205
+as B send $SG m206 filler text number 206
+send $SG m207 filler text number 207
+as B send $SG m208 filler text number 208
+send $SG m209 filler text number 209
+as B send $SG m210 filler text number 210
+send $SG m211 filler text number 211
+as B send $SG m212 filler text number 212
+send $SG m213 filler text number 213
+as B send $SG m214 filler text number 214
+send $SG m215 filler text number 215
+as B send $SG m216 filler text number 216
+send $SG m217 filler text number 217
+as B send $SG m218 filler text number 218
+send $SG m219 filler text number 219
+as B send $SG m220 filler text number 220
+send $SG m221 filler text number 221
+as B send $SG m222 filler text number 222
+send $SG m223 filler text number 223
+as B send $SG m224 filler text number 224
+send $SG m225 filler text number 225 needle
+as B send $SG m226 filler text number 226
+send $SG m227 filler text number 227
+as B send $SG m228 filler text number 228
+send $SG m229 filler text number 229
+as B send $SG m230 filler text number 230
+send $SG m231 filler text number 231
+as B send $SG m232 filler text number 232
+send $SG m233 filler text number 233
+as B send $SG m234 filler text number 234
+send $SG m235 filler text number 235
+as B send $SG m236 filler text number 236
+send $SG m237 filler text number 237
+as B send $SG m238 filler text number 238
+send $SG m239 filler text number 239
+as B send $SG m240 filler text number 240
+send $SG m241 filler text number 241
+as B send $SG m242 filler text number 242
+send $SG m243 filler text number 243
+as B send $SG m244 filler text number 244
+send $SG m245 filler text number 245
+as B send $SG m246 filler text number 246
+send $SG m247 filler text number 247
+as B send $SG m248 filler text number 248
+send $SG m249 filler text number 249
+as B send $SG m250 filler text number 250 needle
+send $SG m251 filler text number 251
+as B send $SG m252 filler text number 252
+send $SG m253 filler text number 253
+as B send $SG m254 filler text number 254
+send $SG m255 filler text number 255
+as B send $SG m256 filler text number 256
+send $SG m257 filler text number 257
+as B send $SG m258 filler text number 258
+send $SG m259 filler text number 259
+as B send $SG m260 filler text number 260
+send $SG m261 filler text number 261
+as B send $SG m262 filler text number 262
+send $SG m263 filler text number 263
+as B send $SG m264 filler text number 264
+send $SG m265 filler text number 265
+as B send $SG m266 filler text number 266
+send $SG m267 filler text number 267
+as B send $SG m268 filler text number 268
+send $SG m269 filler text number 269
+as B send $SG m270 filler text number 270
+send $SG m271 filler text number 271
+as B send $SG m272 filler text number 272
+send $SG m273 filler text number 273
+as B send $SG m274 filler text number 274
+send $SG m275 filler text number 275 needle
+as B send $SG m276 filler text number 276
+send $SG m277 filler text number 277
+as B send $SG m278 filler text number 278
+send $SG m279 filler text number 279
+as B send $SG m280 filler text number 280
+send $SG m281 filler text number 281
+as B send $SG m282 filler text number 282
+send $SG m283 filler text number 283
+as B send $SG m284 filler text number 284
+send $SG m285 filler text number 285
+as B send $SG m286 filler text number 286
+send $SG m287 filler text number 287
+as B send $SG m288 filler text number 288
+send $SG m289 filler text number 289
+as B send $SG m290 filler text number 290
+send $SG m291 filler text number 291
+as B send $SG m292 filler text number 292
+send $SG m293 filler text number 293
+as B send $SG m294 filler text number 294
+send $SG m295 filler text number 295
+as B send $SG m296 filler text number 296
+send $SG m297 filler text number 297
+as B send $SG m298 filler text number 298
+send $SG m299 filler text number 299
+as B send $SG m300 filler text number 300 needle
+sleep 8
+echo --- the whole history in pages as A and as B
+history $SG --all
+expect m001 filler
+expect m300 filler
+expect re 3\d\d message\(s\)
+as B history $SG --all
+as B expect m001 filler
+as B expect m300 filler
+as B expect re 3\d\d message\(s\)
+echo --- the same read by a fresh second device of B: only from the server
+as B2 chats
+sleep 2
+as B2 history $SG 100
+as B2 expect m300 filler
+as B2 history $SG --all
+as B2 expect m001 filler
+as B2 expect re 3\d\d message\(s\)
+echo --- paging: 50 before the message m150, with an offset
+history $SG 5 --offset 100
+expect re m\d\d\d filler
+search $SG m150
+expect re 1 match\(es\)
+search $SG needle --all
+expect re 12 match\(es\)
+as B search $SG needle --all
+as B expect re 12 match\(es\)
+as B2 search $SG needle --all
+as B2 expect re 12 match\(es\)
+search $SG rareword
+expect re 1 match\(es\)
+expect m137 filler
+search $SG rareword --from $AID
+expect re 1 match\(es\)
+search $SG needle --from $BID --all
+expect re 6 match\(es\)
+search $SG nonexistentword
+expect re 0 match\(es\)
+search $SG --filter photo
+expect re 0 match\(es\)
+echo --- a basic group and a channel with 120 messages each
+group new Basic130 $BID > G
+as B wait * group created 10
+send $G b001 basic filler
+send $CH c001 channel filler
+send $G b002 basic filler
+send $CH c002 channel filler
+send $G b003 basic filler
+send $CH c003 channel filler
+send $G b004 basic filler
+send $CH c004 channel filler
+send $G b005 basic filler
+send $CH c005 channel filler
+send $G b006 basic filler
+send $CH c006 channel filler
+send $G b007 basic filler
+send $CH c007 channel filler
+send $G b008 basic filler
+send $CH c008 channel filler
+send $G b009 basic filler
+send $CH c009 channel filler
+send $G b010 basic filler
+send $CH c010 channel filler
+send $G b011 basic filler
+send $CH c011 channel filler
+send $G b012 basic filler
+send $CH c012 channel filler
+send $G b013 basic filler
+send $CH c013 channel filler
+send $G b014 basic filler
+send $CH c014 channel filler
+send $G b015 basic filler
+send $CH c015 channel filler
+send $G b016 basic filler
+send $CH c016 channel filler
+send $G b017 basic filler
+send $CH c017 channel filler
+send $G b018 basic filler
+send $CH c018 channel filler
+send $G b019 basic filler
+send $CH c019 channel filler
+send $G b020 basic filler
+send $CH c020 channel filler
+send $G b021 basic filler
+send $CH c021 channel filler
+send $G b022 basic filler
+send $CH c022 channel filler
+send $G b023 basic filler
+send $CH c023 channel filler
+send $G b024 basic filler
+send $CH c024 channel filler
+send $G b025 basic filler
+send $CH c025 channel filler
+send $G b026 basic filler
+send $CH c026 channel filler
+send $G b027 basic filler
+send $CH c027 channel filler
+send $G b028 basic filler
+send $CH c028 channel filler
+send $G b029 basic filler
+send $CH c029 channel filler
+send $G b030 basic filler needle
+send $CH c030 channel filler needle
+send $G b031 basic filler
+send $CH c031 channel filler
+send $G b032 basic filler
+send $CH c032 channel filler
+send $G b033 basic filler
+send $CH c033 channel filler
+send $G b034 basic filler
+send $CH c034 channel filler
+send $G b035 basic filler
+send $CH c035 channel filler
+send $G b036 basic filler
+send $CH c036 channel filler
+send $G b037 basic filler
+send $CH c037 channel filler
+send $G b038 basic filler
+send $CH c038 channel filler
+send $G b039 basic filler
+send $CH c039 channel filler
+send $G b040 basic filler
+send $CH c040 channel filler
+send $G b041 basic filler
+send $CH c041 channel filler
+send $G b042 basic filler
+send $CH c042 channel filler
+send $G b043 basic filler
+send $CH c043 channel filler
+send $G b044 basic filler
+send $CH c044 channel filler
+send $G b045 basic filler
+send $CH c045 channel filler
+send $G b046 basic filler
+send $CH c046 channel filler
+send $G b047 basic filler
+send $CH c047 channel filler
+send $G b048 basic filler
+send $CH c048 channel filler
+send $G b049 basic filler
+send $CH c049 channel filler
+send $G b050 basic filler
+send $CH c050 channel filler
+send $G b051 basic filler
+send $CH c051 channel filler
+send $G b052 basic filler
+send $CH c052 channel filler
+send $G b053 basic filler
+send $CH c053 channel filler
+send $G b054 basic filler
+send $CH c054 channel filler
+send $G b055 basic filler
+send $CH c055 channel filler
+send $G b056 basic filler
+send $CH c056 channel filler
+send $G b057 basic filler
+send $CH c057 channel filler
+send $G b058 basic filler
+send $CH c058 channel filler
+send $G b059 basic filler
+send $CH c059 channel filler
+send $G b060 basic filler needle
+send $CH c060 channel filler needle
+send $G b061 basic filler
+send $CH c061 channel filler
+send $G b062 basic filler
+send $CH c062 channel filler
+send $G b063 basic filler
+send $CH c063 channel filler
+send $G b064 basic filler
+send $CH c064 channel filler
+send $G b065 basic filler
+send $CH c065 channel filler
+send $G b066 basic filler
+send $CH c066 channel filler
+send $G b067 basic filler
+send $CH c067 channel filler
+send $G b068 basic filler
+send $CH c068 channel filler
+send $G b069 basic filler
+send $CH c069 channel filler
+send $G b070 basic filler
+send $CH c070 channel filler
+send $G b071 basic filler
+send $CH c071 channel filler
+send $G b072 basic filler
+send $CH c072 channel filler
+send $G b073 basic filler
+send $CH c073 channel filler
+send $G b074 basic filler
+send $CH c074 channel filler
+send $G b075 basic filler
+send $CH c075 channel filler
+send $G b076 basic filler
+send $CH c076 channel filler
+send $G b077 basic filler
+send $CH c077 channel filler
+send $G b078 basic filler
+send $CH c078 channel filler
+send $G b079 basic filler
+send $CH c079 channel filler
+send $G b080 basic filler
+send $CH c080 channel filler
+send $G b081 basic filler
+send $CH c081 channel filler
+send $G b082 basic filler
+send $CH c082 channel filler
+send $G b083 basic filler
+send $CH c083 channel filler
+send $G b084 basic filler
+send $CH c084 channel filler
+send $G b085 basic filler
+send $CH c085 channel filler
+send $G b086 basic filler
+send $CH c086 channel filler
+send $G b087 basic filler
+send $CH c087 channel filler
+send $G b088 basic filler
+send $CH c088 channel filler
+send $G b089 basic filler
+send $CH c089 channel filler
+send $G b090 basic filler needle
+send $CH c090 channel filler needle
+send $G b091 basic filler
+send $CH c091 channel filler
+send $G b092 basic filler
+send $CH c092 channel filler
+send $G b093 basic filler
+send $CH c093 channel filler
+send $G b094 basic filler
+send $CH c094 channel filler
+send $G b095 basic filler
+send $CH c095 channel filler
+send $G b096 basic filler
+send $CH c096 channel filler
+send $G b097 basic filler
+send $CH c097 channel filler
+send $G b098 basic filler
+send $CH c098 channel filler
+send $G b099 basic filler
+send $CH c099 channel filler
+send $G b100 basic filler
+send $CH c100 channel filler
+send $G b101 basic filler
+send $CH c101 channel filler
+send $G b102 basic filler
+send $CH c102 channel filler
+send $G b103 basic filler
+send $CH c103 channel filler
+send $G b104 basic filler
+send $CH c104 channel filler
+send $G b105 basic filler
+send $CH c105 channel filler
+send $G b106 basic filler
+send $CH c106 channel filler
+send $G b107 basic filler
+send $CH c107 channel filler
+send $G b108 basic filler
+send $CH c108 channel filler
+send $G b109 basic filler
+send $CH c109 channel filler
+send $G b110 basic filler
+send $CH c110 channel filler
+send $G b111 basic filler
+send $CH c111 channel filler
+send $G b112 basic filler
+send $CH c112 channel filler
+send $G b113 basic filler
+send $CH c113 channel filler
+send $G b114 basic filler
+send $CH c114 channel filler
+send $G b115 basic filler
+send $CH c115 channel filler
+send $G b116 basic filler
+send $CH c116 channel filler
+send $G b117 basic filler
+send $CH c117 channel filler
+send $G b118 basic filler
+send $CH c118 channel filler
+send $G b119 basic filler
+send $CH c119 channel filler
+send $G b120 basic filler needle
+send $CH c120 channel filler needle
+sleep 6
+echo --- how many posts has B after 6 s, 20 s
+as B history $CH --all
+sleep 14
+as B history $CH --all
+history $G --all
+expect b001 basic
+expect b120 basic
+as B history $CH --all
+as B expect c001 channel
+as B expect c120 channel
+as B search $CH needle --all
+as B expect re 4 match\(es\)
+search $G needle --all
+expect re 4 match\(es\)
+echo --- delete a range of 100 of the channel posts, then read it again
+nowait off
+as B nowait off
+count $SG photo
+count $SG url
+calendar $SG photo

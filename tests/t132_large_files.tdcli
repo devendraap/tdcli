@@ -1,0 +1,55 @@
+# phone: +6570013201
+# timeout: 900
+# Row 265 sweep 4: large files. A 50 MB file and a 1 GB file go up in parts (upload.saveBigFilePart), B downloads them whole, in
+# a partial download (offset and limit), cancelled and resumed; the bytes are compared with sha256 (`cmpfiles`). The files stay under
+# /tmp/w271a-* and are deleted at the end.
+account B +6570013202 --first Bob
+as B me > BID
+open +6570013202
+me > AID
+send +6570013202 hello bob
+as B wait hello bob 10
+timeout 300
+mkfile /tmp/w271a-50.bin 50
+sendfile $BID /tmp/w271a-50.bin fifty megabytes
+as B wait fifty megabytes 120
+as B capture BF file
+as B capture BM message
+as B fileinfo $BF
+as B expect re size=52428800
+echo --- partial download, then the rest, then the compare
+as B download $BF --offset 0 --limit 1048576 --async
+sleep 2
+as B fileinfo $BF
+as B download $BF > P50
+as B expect downloaded:
+cmpfiles /tmp/w271a-50.bin $P50
+expect files equal
+echo --- a download cancelled in the middle starts again from where it was
+as B deletefile $BF
+as B download $BF --async
+as B canceldownload $BF
+as B download $BF > P50B
+cmpfiles /tmp/w271a-50.bin $P50B
+expect files equal
+echo --- 300 MB: up in parts, down whole, compared
+mkfile /tmp/w271a-300.bin 300
+sendfile $BID /tmp/w271a-300.bin three hundred megabytes
+as B wait three hundred megabytes 300
+as B capture B3 file
+as B download $B3 > P300
+cmpfiles /tmp/w271a-300.bin $P300
+expect files equal
+as B deletefile $B3
+as B download $B3 --offset 150000000 --limit 1048576 --async
+sleep 3
+as B fileinfo $B3
+as B canceldownload $B3
+echo --- 1 GB: the parts go up (2048 of 512 KiB) but messages.sendMedia answers -503 Timeout: the streaming assembly of 1 GiB (two passes plus
+echo --- encryption, STR-8: about 13 s for 512 MiB) takes longer than the 15 s deadline of the call; TDLib retries and then reports the
+echo --- error as 429 Too Many Requests. TC-59 (open, server): the largest file that can be sent is about 500 MiB on this machine.
+mkfile /tmp/w271a-1g.bin 1024
+sendfile $BID /tmp/w271a-1g.bin one gigabyte
+expect FAILED sent document
+expect 429 Too Many Requests
+calls error:Timeout > TO

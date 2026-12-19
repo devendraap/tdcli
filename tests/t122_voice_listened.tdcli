@@ -1,9 +1,9 @@
 # phone: +6570012201
 # Row 265 sweep 3: voice notes and video notes of other users in a private chat, a basic group, a supergroup and a channel.
-# TC-50 (open, server): the render never sets `media_unread` on them (only on a mention), so TDLib shows every incoming voice note
-# as listened (`is_listened` true) and every round video as viewed; `messages.readMessageContents` and `channels.readMessageContents`
-# are never sent because TDLib sees nothing unread. The channel path is documented as not built ("voice and video listened marks");
-# a real server sets the flag and tells the sender with updateReadMessagesContents.
+# TC-50 (FIXED, row 265 fix round 4 part B): an incoming voice note or round video starts unread (`media_unread`), so TDLib shows
+# `is_listened` false / `is_viewed` false until the reader opens it; the author's copy is read in a group, a supergroup, a channel
+# and Saved Messages, and unread in a private chat until the other party opens it (the open tells the sender with
+# updateReadMessagesContents; channels.readMessageContents keeps a per-member mark in a supergroup or channel).
 account B +6570012202 --first Bob
 as B me > BID
 me > AID
@@ -24,15 +24,22 @@ sendvideonote $BID tests/data/clip.mp4 > N1
 sendvideonote $SG tests/data/clip.mp4 > N3
 sleep 2
 as B message $AID $V1 --json
-as B expect re "is_listened": true
+as B expect re "is_listened": false
 as B message $G $V2 --json
-as B expect re "is_listened": true
+as B expect re "is_listened": false
 as B message $SG $V3 --json
-as B expect re "is_listened": true
+as B expect re "is_listened": false
 as B message $CH $V4 --json
-as B expect re "is_listened": true
+as B expect re "is_listened": false
 as B message $SG $N3 --json
-as B expect re "is_viewed": true
+as B expect re "is_viewed": false
+echo --- the author's copies: private chat unread, group read
+message $BID $V1 --json
+expect re "is_listened": false
+message $BID $N1 --json
+expect re "is_viewed": false
+message $G $V2 --json
+expect re "is_listened": true
 as B call openMessageContent {"chat_id":$SG,"message_id":$V3}
 as B call openMessageContent {"chat_id":$SG,"message_id":$N3}
 as B call openMessageContent {"chat_id":$CH,"message_id":$V4}
@@ -41,3 +48,19 @@ as B call openMessageContent {"chat_id":$AID,"message_id":$V1}
 sleep 1
 as B message $SG $V3 --json
 as B expect re "is_listened": true
+
+as B message $SG $N3 --json
+as B expect re "is_viewed": true
+as B message $CH $V4 --json
+as B expect re "is_listened": true
+as B message $G $V2 --json
+as B expect re "is_listened": true
+as B message $AID $V1 --json
+as B expect re "is_listened": true
+echo --- A learns that B opened the private voice note (updateReadMessagesContents)
+as B call openMessageContent {"chat_id":$AID,"message_id":$N1}
+sleep 1
+message $BID $V1 --json
+expect re "is_listened": true
+message $BID $N1 --json
+expect re "is_viewed": true

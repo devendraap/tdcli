@@ -1,0 +1,368 @@
+# phone: +6570013101
+# Row 265 sweep 4: many chats. 100 basic groups in the chat list (as A and as B), the chat list in pages, pin limits (main list and
+# archive), a folder with the groups, a second folder that overlaps, mute and archive of many, a read-all, and the order of the list
+# after new messages; limits answer with the error names TDLib knows.
+account B +6570013102 --first Bob
+as B me > BID
+open +6570013102
+me > AID
+send +6570013102 hello bob
+as B wait hello bob 10
+nowait on
+group new G131_001 $BID > G1
+group new G131_002 $BID > G2
+group new G131_003 $BID > G3
+group new G131_004 $BID > G4
+group new G131_005 $BID > G5
+group new G131_006 $BID > G6
+group new G131_007 $BID > G7
+group new G131_008 $BID > G8
+group new G131_009 $BID > G9
+group new G131_010 $BID > G10
+group new G131_011 $BID > G11
+group new G131_012 $BID > G12
+group new G131_013 $BID > G13
+group new G131_014 $BID > G14
+group new G131_015 $BID > G15
+group new G131_016 $BID > G16
+group new G131_017 $BID > G17
+group new G131_018 $BID > G18
+group new G131_019 $BID > G19
+group new G131_020 $BID > G20
+group new G131_021 $BID > G21
+group new G131_022 $BID > G22
+group new G131_023 $BID > G23
+group new G131_024 $BID > G24
+group new G131_025 $BID > G25
+group new G131_026 $BID > G26
+group new G131_027 $BID > G27
+group new G131_028 $BID > G28
+group new G131_029 $BID > G29
+group new G131_030 $BID > G30
+group new G131_031 $BID > G31
+group new G131_032 $BID > G32
+group new G131_033 $BID > G33
+group new G131_034 $BID > G34
+group new G131_035 $BID > G35
+group new G131_036 $BID > G36
+group new G131_037 $BID > G37
+group new G131_038 $BID > G38
+group new G131_039 $BID > G39
+group new G131_040 $BID > G40
+group new G131_041 $BID > G41
+group new G131_042 $BID > G42
+group new G131_043 $BID > G43
+group new G131_044 $BID > G44
+group new G131_045 $BID > G45
+group new G131_046 $BID > G46
+group new G131_047 $BID > G47
+group new G131_048 $BID > G48
+group new G131_049 $BID > G49
+group new G131_050 $BID > G50
+group new G131_051 $BID > G51
+group new G131_052 $BID > G52
+group new G131_053 $BID > G53
+group new G131_054 $BID > G54
+group new G131_055 $BID > G55
+group new G131_056 $BID > G56
+group new G131_057 $BID > G57
+group new G131_058 $BID > G58
+group new G131_059 $BID > G59
+group new G131_060 $BID > G60
+group new G131_061 $BID > G61
+group new G131_062 $BID > G62
+group new G131_063 $BID > G63
+group new G131_064 $BID > G64
+group new G131_065 $BID > G65
+group new G131_066 $BID > G66
+group new G131_067 $BID > G67
+group new G131_068 $BID > G68
+group new G131_069 $BID > G69
+group new G131_070 $BID > G70
+group new G131_071 $BID > G71
+group new G131_072 $BID > G72
+group new G131_073 $BID > G73
+group new G131_074 $BID > G74
+group new G131_075 $BID > G75
+group new G131_076 $BID > G76
+group new G131_077 $BID > G77
+group new G131_078 $BID > G78
+group new G131_079 $BID > G79
+group new G131_080 $BID > G80
+group new G131_081 $BID > G81
+group new G131_082 $BID > G82
+group new G131_083 $BID > G83
+group new G131_084 $BID > G84
+group new G131_085 $BID > G85
+group new G131_086 $BID > G86
+group new G131_087 $BID > G87
+group new G131_088 $BID > G88
+group new G131_089 $BID > G89
+group new G131_090 $BID > G90
+group new G131_091 $BID > G91
+group new G131_092 $BID > G92
+group new G131_093 $BID > G93
+group new G131_094 $BID > G94
+group new G131_095 $BID > G95
+group new G131_096 $BID > G96
+group new G131_097 $BID > G97
+group new G131_098 $BID > G98
+group new G131_099 $BID > G99
+group new G131_100 $BID > G100
+sleep 6
+nowait off
+chats 150
+expect G131_001
+expect G131_100
+as B chats 150
+as B expect G131_100
+echo --- pin limit of the main list
+pinchat $G1
+pinchat $G2
+pinchat $G3
+pinchat $G4
+pinchat $G5
+pinchat $G6
+pinchat $G7
+chats 10
+echo --- folders: one with 100 groups, one with some of them pinned
+folder new Many131 --add $G1 --add $G2 --add $G3 --add $G4 --add $G5 --add $G6 --add $G7 --add $G8 --add $G9 --add $G10 --add $G11 --add $G12 --add $G13 --add $G14 --add $G15 --add $G16 --add $G17 --add $G18 --add $G19 --add $G20 --add $G21 --add $G22 --add $G23 --add $G24 --add $G25 --add $G26 --add $G27 --add $G28 --add $G29 --add $G30 --add $G31 --add $G32 --add $G33 --add $G34 --add $G35 --add $G36 --add $G37 --add $G38 --add $G39 --add $G40 --add $G41 --add $G42 --add $G43 --add $G44 --add $G45 --add $G46 --add $G47 --add $G48 --add $G49 --add $G50 --add $G51 --add $G52 --add $G53 --add $G54 --add $G55 --add $G56 --add $G57 --add $G58 --add $G59 --add $G60 --add $G61 --add $G62 --add $G63 --add $G64 --add $G65 --add $G66 --add $G67 --add $G68 --add $G69 --add $G70 --add $G71 --add $G72 --add $G73 --add $G74 --add $G75 --add $G76 --add $G77 --add $G78 --add $G79 --add $G80 --add $G81 --add $G82 --add $G83 --add $G84 --add $G85 --add $G86 --add $G87 --add $G88 --add $G89 --add $G90 --add $G91 --add $G92 --add $G93 --add $G94 --add $G95 --add $G96 --add $G97 --add $G98 --add $G99 --add $G100 > F1
+folder list
+folder new Few131 --add $G1 --add $G2 --add $G3 --add $G4 --add $G5 --add $G6 --add $G7 --add $G8 --add $G9 --add $G10 --pin $G1 --pin $G2 --pin $G3 --pin $G4 --pin $G5 --pin $G6 > F2
+echo --- 101 chats in one folder
+folder new Over131 --add $G1 --add $G2 --add $G3 --add $G4 --add $G5 --add $G6 --add $G7 --add $G8 --add $G9 --add $G10 --add $G11 --add $G12 --add $G13 --add $G14 --add $G15 --add $G16 --add $G17 --add $G18 --add $G19 --add $G20 --add $G21 --add $G22 --add $G23 --add $G24 --add $G25 --add $G26 --add $G27 --add $G28 --add $G29 --add $G30 --add $G31 --add $G32 --add $G33 --add $G34 --add $G35 --add $G36 --add $G37 --add $G38 --add $G39 --add $G40 --add $G41 --add $G42 --add $G43 --add $G44 --add $G45 --add $G46 --add $G47 --add $G48 --add $G49 --add $G50 --add $G51 --add $G52 --add $G53 --add $G54 --add $G55 --add $G56 --add $G57 --add $G58 --add $G59 --add $G60 --add $G61 --add $G62 --add $G63 --add $G64 --add $G65 --add $G66 --add $G67 --add $G68 --add $G69 --add $G70 --add $G71 --add $G72 --add $G73 --add $G74 --add $G75 --add $G76 --add $G77 --add $G78 --add $G79 --add $G80 --add $G81 --add $G82 --add $G83 --add $G84 --add $G85 --add $G86 --add $G87 --add $G88 --add $G89 --add $G90 --add $G91 --add $G92 --add $G93 --add $G94 --add $G95 --add $G96 --add $G97 --add $G98 --add $G99 --add $G100 --add $BID
+expect error 400 The maximum number of included chats exceeded
+echo --- archive 60 groups, then unarchive them
+archive $G11
+archive $G12
+archive $G13
+archive $G14
+archive $G15
+archive $G16
+archive $G17
+archive $G18
+archive $G19
+archive $G20
+archive $G21
+archive $G22
+archive $G23
+archive $G24
+archive $G25
+archive $G26
+archive $G27
+archive $G28
+archive $G29
+archive $G30
+archive $G31
+archive $G32
+archive $G33
+archive $G34
+archive $G35
+archive $G36
+archive $G37
+archive $G38
+archive $G39
+archive $G40
+archive $G41
+archive $G42
+archive $G43
+archive $G44
+archive $G45
+archive $G46
+archive $G47
+archive $G48
+archive $G49
+archive $G50
+archive $G51
+archive $G52
+archive $G53
+archive $G54
+archive $G55
+archive $G56
+archive $G57
+archive $G58
+archive $G59
+archive $G60
+archive $G61
+archive $G62
+archive $G63
+archive $G64
+archive $G65
+archive $G66
+archive $G67
+archive $G68
+archive $G69
+archive $G70
+sleep 2
+chats 150
+expect not G131_011
+unarchive $G11
+unarchive $G12
+unarchive $G13
+unarchive $G14
+unarchive $G15
+unarchive $G16
+unarchive $G17
+unarchive $G18
+unarchive $G19
+unarchive $G20
+unarchive $G21
+unarchive $G22
+unarchive $G23
+unarchive $G24
+unarchive $G25
+unarchive $G26
+unarchive $G27
+unarchive $G28
+unarchive $G29
+unarchive $G30
+unarchive $G31
+unarchive $G32
+unarchive $G33
+unarchive $G34
+unarchive $G35
+unarchive $G36
+unarchive $G37
+unarchive $G38
+unarchive $G39
+unarchive $G40
+unarchive $G41
+unarchive $G42
+unarchive $G43
+unarchive $G44
+unarchive $G45
+unarchive $G46
+unarchive $G47
+unarchive $G48
+unarchive $G49
+unarchive $G50
+unarchive $G51
+unarchive $G52
+unarchive $G53
+unarchive $G54
+unarchive $G55
+unarchive $G56
+unarchive $G57
+unarchive $G58
+unarchive $G59
+unarchive $G60
+unarchive $G61
+unarchive $G62
+unarchive $G63
+unarchive $G64
+unarchive $G65
+unarchive $G66
+unarchive $G67
+unarchive $G68
+unarchive $G69
+unarchive $G70
+echo --- mute 100 and read all
+as B send $G1 b says 1
+as B send $G2 b says 2
+as B send $G3 b says 3
+as B send $G4 b says 4
+as B send $G5 b says 5
+as B send $G6 b says 6
+as B send $G7 b says 7
+as B send $G8 b says 8
+as B send $G9 b says 9
+as B send $G10 b says 10
+as B send $G11 b says 11
+as B send $G12 b says 12
+as B send $G13 b says 13
+as B send $G14 b says 14
+as B send $G15 b says 15
+as B send $G16 b says 16
+as B send $G17 b says 17
+as B send $G18 b says 18
+as B send $G19 b says 19
+as B send $G20 b says 20
+as B send $G21 b says 21
+as B send $G22 b says 22
+as B send $G23 b says 23
+as B send $G24 b says 24
+as B send $G25 b says 25
+as B send $G26 b says 26
+as B send $G27 b says 27
+as B send $G28 b says 28
+as B send $G29 b says 29
+as B send $G30 b says 30
+as B send $G31 b says 31
+as B send $G32 b says 32
+as B send $G33 b says 33
+as B send $G34 b says 34
+as B send $G35 b says 35
+as B send $G36 b says 36
+as B send $G37 b says 37
+as B send $G38 b says 38
+as B send $G39 b says 39
+as B send $G40 b says 40
+as B send $G41 b says 41
+as B send $G42 b says 42
+as B send $G43 b says 43
+as B send $G44 b says 44
+as B send $G45 b says 45
+as B send $G46 b says 46
+as B send $G47 b says 47
+as B send $G48 b says 48
+as B send $G49 b says 49
+as B send $G50 b says 50
+as B send $G51 b says 51
+as B send $G52 b says 52
+as B send $G53 b says 53
+as B send $G54 b says 54
+as B send $G55 b says 55
+as B send $G56 b says 56
+as B send $G57 b says 57
+as B send $G58 b says 58
+as B send $G59 b says 59
+as B send $G60 b says 60
+as B send $G61 b says 61
+as B send $G62 b says 62
+as B send $G63 b says 63
+as B send $G64 b says 64
+as B send $G65 b says 65
+as B send $G66 b says 66
+as B send $G67 b says 67
+as B send $G68 b says 68
+as B send $G69 b says 69
+as B send $G70 b says 70
+as B send $G71 b says 71
+as B send $G72 b says 72
+as B send $G73 b says 73
+as B send $G74 b says 74
+as B send $G75 b says 75
+as B send $G76 b says 76
+as B send $G77 b says 77
+as B send $G78 b says 78
+as B send $G79 b says 79
+as B send $G80 b says 80
+as B send $G81 b says 81
+as B send $G82 b says 82
+as B send $G83 b says 83
+as B send $G84 b says 84
+as B send $G85 b says 85
+as B send $G86 b says 86
+as B send $G87 b says 87
+as B send $G88 b says 88
+as B send $G89 b says 89
+as B send $G90 b says 90
+as B send $G91 b says 91
+as B send $G92 b says 92
+as B send $G93 b says 93
+as B send $G94 b says 94
+as B send $G95 b says 95
+as B send $G96 b says 96
+as B send $G97 b says 97
+as B send $G98 b says 98
+as B send $G99 b says 99
+as B send $G100 b says 100
+sleep 4
+chats 150
+expect unread=1
+markread all
+expect all chats read
+echo --- the chat order after a message in group 50
+send $G50 bump
+chats 8
+expect G131_050

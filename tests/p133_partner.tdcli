@@ -1,0 +1,123 @@
+# The second process of t133 (tests/run.sh starts it with `# second:`): user B, and a second device of user A (account A2).
+account A2 +6570013301
+as A2 me > AID2
+me > BID
+share BID $BID
+await SG > SG
+await AID > AID
+await M1 > M1
+await M2 > M2
+await M3 > M3
+as A2 chats
+sleep 3
+open $SG
+as A2 open $SG
+echo --- R1 both devices of A edit M1
+barrier r1 2
+as A2 edit $SG $M1 from device two
+barrier r1done 2
+sleep 3
+message $SG $M1
+capture T1P re from device (one|two)
+share T1P $T1P
+await T1 > T1
+message $SG $M1
+expect re from device $T1
+as A2 message $SG $M1
+as A2 expect re from device $T1
+echo --- R2
+barrier r2 2
+as A2 react $SG $M2 ❤
+barrier r2done 2
+sleep 3
+as A2 reactions $SG $M2
+echo --- R3 B deletes M3 while A edits it
+barrier r3 2
+delete $SG $M3
+barrier r3done 2
+sleep 3
+history $SG 10
+as A2 history $SG 10
+echo --- R4 B pins M2
+barrier r4 2
+pin $SG $M2
+barrier r4done 2
+sleep 3
+pinned $SG
+as A2 pinned $SG
+echo --- R5
+nowait on
+as A2 nowait on
+barrier r5 2
+as A2 send $SG race5 b01
+send $SG race5 c01
+as A2 send $SG race5 b02
+send $SG race5 c02
+as A2 send $SG race5 b03
+send $SG race5 c03
+as A2 send $SG race5 b04
+send $SG race5 c04
+as A2 send $SG race5 b05
+send $SG race5 c05
+as A2 send $SG race5 b06
+send $SG race5 c06
+as A2 send $SG race5 b07
+send $SG race5 c07
+as A2 send $SG race5 b08
+send $SG race5 c08
+as A2 send $SG race5 b09
+send $SG race5 c09
+as A2 send $SG race5 b10
+send $SG race5 c10
+as A2 send $SG race5 b11
+send $SG race5 c11
+as A2 send $SG race5 b12
+send $SG race5 c12
+as A2 send $SG race5 b13
+send $SG race5 c13
+as A2 send $SG race5 b14
+send $SG race5 c14
+as A2 send $SG race5 b15
+send $SG race5 c15
+as A2 send $SG race5 b16
+send $SG race5 c16
+as A2 send $SG race5 b17
+send $SG race5 c17
+as A2 send $SG race5 b18
+send $SG race5 c18
+as A2 send $SG race5 b19
+send $SG race5 c19
+as A2 send $SG race5 b20
+send $SG race5 c20
+barrier r5done 2
+sleep 8
+nowait off
+as A2 nowait off
+search $SG race5 --all
+expect re 60 match\(es\)
+as A2 search $SG race5 --all
+as A2 expect re 60 match\(es\)
+echo --- R6
+channel new ChanB133 > CHB
+barrier r6 2
+channel username $CHB race133name
+barrier r6done 2
+sleep 2
+echo --- R7
+await POLL > POLL
+sleep 3
+barrier r7 2
+vote $SG $POLL 1
+barrier r7done 2
+sleep 3
+pollinfo $SG $POLL
+sleep 12
+pollinfo $SG $POLL
+voters $SG $POLL 0
+voters $SG $POLL 1
+echo --- R8
+barrier r8 2
+as A2 mute $SG 7200
+barrier r8done 2
+sleep 2
+as A2 info $SG

@@ -45,18 +45,20 @@ send $CH c1 channel > CM1
 send $CH c2 channel > CM2
 edit $CH $CM1 c1 channel edited
 as C send $SG from cy to the super group > CSM
-echo --- B comes back: TC-49 nothing arrives by itself at the reconnection
+echo --- B comes back: the node sends one updatesTooLong at the reattach (TC-49 fixed), TDLib runs getDifference by itself
 as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
 as B waitfor updateConnectionState 20
 sleep 5
-# TC-49 (open, server): the session of B was dropped from the router when its connection closed, so the updates sent meanwhile were not
-# buffered, and nothing tells the client at the reconnection (no updatesTooLong); TDLib asks only when the next update shows a gap
-# or at its 5 minute ping. Real Telegram resends or sends updatesTooLong at once.
+# TC-49 (fixed, row 265 fix round 4 part A): the session of B is dropped from the router when its connection closes, so the updates sent
+# meanwhile are not buffered; the gateway tells the device once at the reattach (updatesTooLong, volume 16 DeviceBehind), TDLib runs
+# getDifference at once and everything of the gap is there without any later update.
 as B history $AID 10
-as B expect not p1 first
+as B expect p1 first
+as B expect p2 second edited
+as B expect not p3 third
 as B chats
-as B expect re Test User\s+unread=1
-echo --- the next live message shows the gap: TDLib runs getDifference and everything arrives
+as B expect re Test User\s+unread=3
+echo --- a live message after the catch-up changes nothing of the above
 send $BID p4 nudge > P4
 as B wait p4 nudge 10
 sleep 4
@@ -91,7 +93,7 @@ as B2 call getChat {"chat_id":$SG}
 as B2 history $SG 10
 as B2 expect s2 super edited
 as B2 expect not s3 super
-echo --- B and C offline together for a moment, both come back (TC-49 again: a supergroup message of the gap is missing)
+echo --- B and C offline together for a moment, both come back (TC-49: the supergroup message of the gap is there at once)
 as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
 as C call setNetworkType {"type":{"@type":"networkTypeNone"}}
 sleep 2
@@ -100,10 +102,10 @@ as B call setNetworkType {"type":{"@type":"networkTypeWiFi"}}
 as C call setNetworkType {"type":{"@type":"networkTypeWiFi"}}
 sleep 6
 as B chats
-as B expect not last: after both offline
+as B expect last: after both offline
 as C chats
-as C expect not last: after both offline
-echo --- a message of the same supergroup after the return shows the gap: the channel difference brings the missed one too
+as C expect last: after both offline
+echo --- a message of the same supergroup after the return still arrives in order
 send $SG after the return > SM6
 as B wait after the return 10
 as C wait after the return 10

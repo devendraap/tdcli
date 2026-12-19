@@ -1,0 +1,69 @@
+# The second process of t145: user B votes at the same instant as A.
+me > BID
+share BID $BID
+await SG > SG
+await G > G
+sleep 3
+await PL1 > PL1
+sleep 2
+barrier v1 2
+vote $SG $PL1 1
+sleep 6
+voters $SG $PL1 0
+voters $SG $PL1 1
+pollinfo $SG $PL1
+expect re [12] voter\(s\)
+await PL2 > PL2
+sleep 2
+barrier v2 2
+vote $SG $PL2 1
+sleep 6
+voters $SG $PL2 0
+voters $SG $PL2 1
+pollinfo $SG $PL2
+expect re [12] voter\(s\)
+await PL3 > PL3
+sleep 2
+barrier v3 2
+vote $SG $PL3 1
+sleep 6
+voters $SG $PL3 0
+voters $SG $PL3 1
+pollinfo $SG $PL3
+expect re [12] voter\(s\)
+await PL4 > PL4
+sleep 2
+barrier v4 2
+vote $G $PL4 1
+sleep 6
+voters $G $PL4 0
+voters $G $PL4 1
+pollinfo $G $PL4
+expect re 2 voter\(s\)
+await PL5 > PL5
+sleep 2
+barrier v5 2
+vote $G $PL5 1
+sleep 6
+voters $G $PL5 0
+voters $G $PL5 1
+pollinfo $G $PL5
+expect re 2 voter\(s\)
+await PL6 > PL6
+sleep 2
+barrier v6 2
+vote $G $PL6 1
+sleep 6
+voters $G $PL6 0
+voters $G $PL6 1
+pollinfo $G $PL6
+expect re 2 voter\(s\)
+await PL7 > PL7
+sleep 2
+barrier v7 2
+vote $SG $PL7 1
+sleep 6
+voters $SG $PL7 0
+voters $SG $PL7 1
+pollinfo $SG $PL7
+expect re [12] voter\(s\)

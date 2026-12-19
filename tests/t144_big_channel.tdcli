@@ -1,0 +1,307 @@
+# phone: +6570014401
+# timeout: 900
+# Row 265 sweep 4: a channel and a supergroup with 31 members (30 accounts and this one). The channel owner posts, every member gets the post,
+# the member list is paged (`channel members`), views and the join count are right, the supergroup members all post once, a member leaves.
+# Logins are spaced (the node allows 20 new connections per 10 s per IP).
+account X01 +65700144002 --first X01
+sleep 4
+account X02 +65700144003 --first X02
+sleep 4
+account X03 +65700144004 --first X03
+sleep 4
+account X04 +65700144005 --first X04
+sleep 4
+account X05 +65700144006 --first X05
+sleep 4
+account X06 +65700144007 --first X06
+sleep 4
+account X07 +65700144008 --first X07
+sleep 4
+account X08 +65700144009 --first X08
+sleep 4
+account X09 +65700144010 --first X09
+sleep 4
+account X10 +65700144011 --first X10
+sleep 4
+account X11 +65700144012 --first X11
+sleep 4
+account X12 +65700144013 --first X12
+sleep 4
+account X13 +65700144014 --first X13
+sleep 4
+account X14 +65700144015 --first X14
+sleep 4
+# the node allows 20 login codes per IP per hour (in memory): restart it and let the clients reconnect
+ctl restart 1
+sleep 45
+account X15 +65700144016 --first X15
+sleep 4
+account X16 +65700144017 --first X16
+sleep 4
+account X17 +65700144018 --first X17
+sleep 4
+account X18 +65700144019 --first X18
+sleep 4
+account X19 +65700144020 --first X19
+sleep 4
+account X20 +65700144021 --first X20
+sleep 4
+account X21 +65700144022 --first X21
+sleep 4
+account X22 +65700144023 --first X22
+sleep 4
+account X23 +65700144024 --first X23
+sleep 4
+account X24 +65700144025 --first X24
+sleep 4
+account X25 +65700144026 --first X25
+sleep 4
+account X26 +65700144027 --first X26
+sleep 4
+account X27 +65700144028 --first X27
+sleep 4
+account X28 +65700144029 --first X28
+sleep 4
+# the node allows 20 login codes per IP per hour (in memory): restart it and let the clients reconnect
+ctl restart 1
+sleep 45
+account X29 +65700144030 --first X29
+sleep 4
+account X30 +65700144031 --first X30
+sleep 4
+me > AID
+channel new Big144 > CH
+channel username $CH big144pub
+supergroup new Crowd144 all > SG
+open +65700144002
+as X01 me > X01ID
+as X01 channel join @big144pub
+group add $SG $X01ID
+open +65700144003
+as X02 me > X02ID
+as X02 channel join @big144pub
+group add $SG $X02ID
+open +65700144004
+as X03 me > X03ID
+as X03 channel join @big144pub
+group add $SG $X03ID
+open +65700144005
+as X04 me > X04ID
+as X04 channel join @big144pub
+group add $SG $X04ID
+open +65700144006
+as X05 me > X05ID
+as X05 channel join @big144pub
+group add $SG $X05ID
+open +65700144007
+as X06 me > X06ID
+as X06 channel join @big144pub
+group add $SG $X06ID
+open +65700144008
+as X07 me > X07ID
+as X07 channel join @big144pub
+group add $SG $X07ID
+open +65700144009
+as X08 me > X08ID
+as X08 channel join @big144pub
+group add $SG $X08ID
+open +65700144010
+as X09 me > X09ID
+as X09 channel join @big144pub
+group add $SG $X09ID
+open +65700144011
+as X10 me > X10ID
+as X10 channel join @big144pub
+group add $SG $X10ID
+open +65700144012
+as X11 me > X11ID
+as X11 channel join @big144pub
+group add $SG $X11ID
+open +65700144013
+as X12 me > X12ID
+as X12 channel join @big144pub
+group add $SG $X12ID
+open +65700144014
+as X13 me > X13ID
+as X13 channel join @big144pub
+group add $SG $X13ID
+open +65700144015
+as X14 me > X14ID
+as X14 channel join @big144pub
+group add $SG $X14ID
+open +65700144016
+as X15 me > X15ID
+as X15 channel join @big144pub
+group add $SG $X15ID
+open +65700144017
+as X16 me > X16ID
+as X16 channel join @big144pub
+group add $SG $X16ID
+open +65700144018
+as X17 me > X17ID
+as X17 channel join @big144pub
+group add $SG $X17ID
+open +65700144019
+as X18 me > X18ID
+as X18 channel join @big144pub
+group add $SG $X18ID
+open +65700144020
+as X19 me > X19ID
+as X19 channel join @big144pub
+group add $SG $X19ID
+open +65700144021
+as X20 me > X20ID
+as X20 channel join @big144pub
+group add $SG $X20ID
+open +65700144022
+as X21 me > X21ID
+as X21 channel join @big144pub
+group add $SG $X21ID
+open +65700144023
+as X22 me > X22ID
+as X22 channel join @big144pub
+group add $SG $X22ID
+open +65700144024
+as X23 me > X23ID
+as X23 channel join @big144pub
+group add $SG $X23ID
+open +65700144025
+as X24 me > X24ID
+as X24 channel join @big144pub
+group add $SG $X24ID
+open +65700144026
+as X25 me > X25ID
+as X25 channel join @big144pub
+group add $SG $X25ID
+open +65700144027
+as X26 me > X26ID
+as X26 channel join @big144pub
+group add $SG $X26ID
+open +65700144028
+as X27 me > X27ID
+as X27 channel join @big144pub
+group add $SG $X27ID
+open +65700144029
+as X28 me > X28ID
+as X28 channel join @big144pub
+group add $SG $X28ID
+open +65700144030
+as X29 me > X29ID
+as X29 channel join @big144pub
+group add $SG $X29ID
+open +65700144031
+as X30 me > X30ID
+as X30 channel join @big144pub
+group add $SG $X30ID
+sleep 3
+channel info $CH
+expect re 3[01]
+channel members $CH
+expect re 3[01] member
+echo --- a post reaches every member
+send $CH big post one > P1
+as X01 wait big post one 30
+as X02 wait big post one 30
+as X03 wait big post one 30
+as X04 wait big post one 30
+as X05 wait big post one 30
+as X06 wait big post one 30
+as X07 wait big post one 30
+as X08 wait big post one 30
+as X09 wait big post one 30
+as X10 wait big post one 30
+as X11 wait big post one 30
+as X12 wait big post one 30
+as X13 wait big post one 30
+as X14 wait big post one 30
+as X15 wait big post one 30
+as X16 wait big post one 30
+as X17 wait big post one 30
+as X18 wait big post one 30
+as X19 wait big post one 30
+as X20 wait big post one 30
+as X21 wait big post one 30
+as X22 wait big post one 30
+as X23 wait big post one 30
+as X24 wait big post one 30
+as X25 wait big post one 30
+as X26 wait big post one 30
+as X27 wait big post one 30
+as X28 wait big post one 30
+as X29 wait big post one 30
+as X30 wait big post one 30
+sleep 5
+views $CH $P1
+echo --- all members post into the supergroup
+nowait on
+as X01 nowait on
+as X02 nowait on
+as X03 nowait on
+as X04 nowait on
+as X05 nowait on
+as X06 nowait on
+as X07 nowait on
+as X08 nowait on
+as X09 nowait on
+as X10 nowait on
+as X11 nowait on
+as X12 nowait on
+as X13 nowait on
+as X14 nowait on
+as X15 nowait on
+as X16 nowait on
+as X17 nowait on
+as X18 nowait on
+as X19 nowait on
+as X20 nowait on
+as X21 nowait on
+as X22 nowait on
+as X23 nowait on
+as X24 nowait on
+as X25 nowait on
+as X26 nowait on
+as X27 nowait on
+as X28 nowait on
+as X29 nowait on
+as X30 nowait on
+as X01 send $SG hello from X01
+as X02 send $SG hello from X02
+as X03 send $SG hello from X03
+as X04 send $SG hello from X04
+as X05 send $SG hello from X05
+as X06 send $SG hello from X06
+as X07 send $SG hello from X07
+as X08 send $SG hello from X08
+as X09 send $SG hello from X09
+as X10 send $SG hello from X10
+as X11 send $SG hello from X11
+as X12 send $SG hello from X12
+as X13 send $SG hello from X13
+as X14 send $SG hello from X14
+as X15 send $SG hello from X15
+as X16 send $SG hello from X16
+as X17 send $SG hello from X17
+as X18 send $SG hello from X18
+as X19 send $SG hello from X19
+as X20 send $SG hello from X20
+as X21 send $SG hello from X21
+as X22 send $SG hello from X22
+as X23 send $SG hello from X23
+as X24 send $SG hello from X24
+as X25 send $SG hello from X25
+as X26 send $SG hello from X26
+as X27 send $SG hello from X27
+as X28 send $SG hello from X28
+as X29 send $SG hello from X29
+as X30 send $SG hello from X30
+sleep 15
+nowait off
+search $SG hello --all
+expect re 30 match\(es\)
+as X30 search $SG hello --all
+as X30 expect re 30 match\(es\)
+echo --- a member leaves, the count drops
+as X10 call leaveChat {"chat_id":$CH}
+sleep 2
+channel members $CH
+expect re (29|30) member

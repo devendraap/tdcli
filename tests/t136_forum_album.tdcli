@@ -1,0 +1,375 @@
+# phone: +6570013601
+# Row 265 sweep 4: a forum with many topics and many messages, and a 10-item album. 12 topics, 25 messages each (300 in all) from A and B,
+# per-topic history and search, unread counters per topic, close and reopen with sends refused in a closed topic, pinned topic, deleting
+# a topic with its messages, and an album of 10 photos with captions that B reads in order.
+account B +6570013602 --first Bob
+as B me > BID
+open +6570013602
+me > AID
+supergroup new Forum136 topics > SG
+group add $SG $BID
+channel forum $SG on
+sleep 1
+topic new $SG Topic01 > T1
+topic new $SG Topic02 > T2
+topic new $SG Topic03 > T3
+topic new $SG Topic04 > T4
+topic new $SG Topic05 > T5
+topic new $SG Topic06 > T6
+topic new $SG Topic07 > T7
+topic new $SG Topic08 > T8
+topic new $SG Topic09 > T9
+topic new $SG Topic10 > T10
+topic new $SG Topic11 > T11
+topic new $SG Topic12 > T12
+as B chats
+sleep 1
+nowait on
+as B nowait on
+send $SG --topic $T1 t01m01 topic text
+as B send $SG --topic $T1 t01m02 topic text
+send $SG --topic $T1 t01m03 topic text
+as B send $SG --topic $T1 t01m04 topic text
+send $SG --topic $T1 t01m05 topic text
+as B send $SG --topic $T1 t01m06 topic text
+send $SG --topic $T1 t01m07 topic text
+as B send $SG --topic $T1 t01m08 topic text
+send $SG --topic $T1 t01m09 topic text
+as B send $SG --topic $T1 t01m10 topic text
+send $SG --topic $T1 t01m11 topic text
+as B send $SG --topic $T1 t01m12 topic text
+send $SG --topic $T1 t01m13 topic text
+as B send $SG --topic $T1 t01m14 topic text
+send $SG --topic $T1 t01m15 topic text
+as B send $SG --topic $T1 t01m16 topic text
+send $SG --topic $T1 t01m17 topic text
+as B send $SG --topic $T1 t01m18 topic text
+send $SG --topic $T1 t01m19 topic text
+as B send $SG --topic $T1 t01m20 topic text
+send $SG --topic $T1 t01m21 topic text
+as B send $SG --topic $T1 t01m22 topic text
+send $SG --topic $T1 t01m23 topic text
+as B send $SG --topic $T1 t01m24 topic text
+send $SG --topic $T1 t01m25 topic text
+send $SG --topic $T2 t02m01 topic text
+as B send $SG --topic $T2 t02m02 topic text
+send $SG --topic $T2 t02m03 topic text
+as B send $SG --topic $T2 t02m04 topic text
+send $SG --topic $T2 t02m05 topic text
+as B send $SG --topic $T2 t02m06 topic text
+send $SG --topic $T2 t02m07 topic text
+as B send $SG --topic $T2 t02m08 topic text
+send $SG --topic $T2 t02m09 topic text
+as B send $SG --topic $T2 t02m10 topic text
+send $SG --topic $T2 t02m11 topic text
+as B send $SG --topic $T2 t02m12 topic text
+send $SG --topic $T2 t02m13 topic text
+as B send $SG --topic $T2 t02m14 topic text
+send $SG --topic $T2 t02m15 topic text
+as B send $SG --topic $T2 t02m16 topic text
+send $SG --topic $T2 t02m17 topic text
+as B send $SG --topic $T2 t02m18 topic text
+send $SG --topic $T2 t02m19 topic text
+as B send $SG --topic $T2 t02m20 topic text
+send $SG --topic $T2 t02m21 topic text
+as B send $SG --topic $T2 t02m22 topic text
+send $SG --topic $T2 t02m23 topic text
+as B send $SG --topic $T2 t02m24 topic text
+send $SG --topic $T2 t02m25 topic text
+send $SG --topic $T3 t03m01 topic text
+as B send $SG --topic $T3 t03m02 topic text
+send $SG --topic $T3 t03m03 topic text
+as B send $SG --topic $T3 t03m04 topic text
+send $SG --topic $T3 t03m05 topic text
+as B send $SG --topic $T3 t03m06 topic text
+send $SG --topic $T3 t03m07 topic text
+as B send $SG --topic $T3 t03m08 topic text
+send $SG --topic $T3 t03m09 topic text
+as B send $SG --topic $T3 t03m10 topic text
+send $SG --topic $T3 t03m11 topic text
+as B send $SG --topic $T3 t03m12 topic text
+send $SG --topic $T3 t03m13 topic text
+as B send $SG --topic $T3 t03m14 topic text
+send $SG --topic $T3 t03m15 topic text
+as B send $SG --topic $T3 t03m16 topic text
+send $SG --topic $T3 t03m17 topic text
+as B send $SG --topic $T3 t03m18 topic text
+send $SG --topic $T3 t03m19 topic text
+as B send $SG --topic $T3 t03m20 topic text
+send $SG --topic $T3 t03m21 topic text
+as B send $SG --topic $T3 t03m22 topic text
+send $SG --topic $T3 t03m23 topic text
+as B send $SG --topic $T3 t03m24 topic text
+send $SG --topic $T3 t03m25 topic text
+send $SG --topic $T4 t04m01 topic text
+as B send $SG --topic $T4 t04m02 topic text
+send $SG --topic $T4 t04m03 topic text
+as B send $SG --topic $T4 t04m04 topic text
+send $SG --topic $T4 t04m05 topic text
+as B send $SG --topic $T4 t04m06 topic text
+send $SG --topic $T4 t04m07 topic text
+as B send $SG --topic $T4 t04m08 topic text
+send $SG --topic $T4 t04m09 topic text
+as B send $SG --topic $T4 t04m10 topic text
+send $SG --topic $T4 t04m11 topic text
+as B send $SG --topic $T4 t04m12 topic text
+send $SG --topic $T4 t04m13 topic text
+as B send $SG --topic $T4 t04m14 topic text
+send $SG --topic $T4 t04m15 topic text
+as B send $SG --topic $T4 t04m16 topic text
+send $SG --topic $T4 t04m17 topic text
+as B send $SG --topic $T4 t04m18 topic text
+send $SG --topic $T4 t04m19 topic text
+as B send $SG --topic $T4 t04m20 topic text
+send $SG --topic $T4 t04m21 topic text
+as B send $SG --topic $T4 t04m22 topic text
+send $SG --topic $T4 t04m23 topic text
+as B send $SG --topic $T4 t04m24 topic text
+send $SG --topic $T4 t04m25 topic text
+send $SG --topic $T5 t05m01 topic text
+as B send $SG --topic $T5 t05m02 topic text
+send $SG --topic $T5 t05m03 topic text
+as B send $SG --topic $T5 t05m04 topic text
+send $SG --topic $T5 t05m05 topic text
+as B send $SG --topic $T5 t05m06 topic text
+send $SG --topic $T5 t05m07 topic text
+as B send $SG --topic $T5 t05m08 topic text
+send $SG --topic $T5 t05m09 topic text
+as B send $SG --topic $T5 t05m10 topic text
+send $SG --topic $T5 t05m11 topic text
+as B send $SG --topic $T5 t05m12 topic text
+send $SG --topic $T5 t05m13 topic text
+as B send $SG --topic $T5 t05m14 topic text
+send $SG --topic $T5 t05m15 topic text
+as B send $SG --topic $T5 t05m16 topic text
+send $SG --topic $T5 t05m17 topic text
+as B send $SG --topic $T5 t05m18 topic text
+send $SG --topic $T5 t05m19 topic text
+as B send $SG --topic $T5 t05m20 topic text
+send $SG --topic $T5 t05m21 topic text
+as B send $SG --topic $T5 t05m22 topic text
+send $SG --topic $T5 t05m23 topic text
+as B send $SG --topic $T5 t05m24 topic text
+send $SG --topic $T5 t05m25 topic text
+send $SG --topic $T6 t06m01 topic text
+as B send $SG --topic $T6 t06m02 topic text
+send $SG --topic $T6 t06m03 topic text
+as B send $SG --topic $T6 t06m04 topic text
+send $SG --topic $T6 t06m05 topic text
+as B send $SG --topic $T6 t06m06 topic text
+send $SG --topic $T6 t06m07 topic text
+as B send $SG --topic $T6 t06m08 topic text
+send $SG --topic $T6 t06m09 topic text
+as B send $SG --topic $T6 t06m10 topic text
+send $SG --topic $T6 t06m11 topic text
+as B send $SG --topic $T6 t06m12 topic text
+send $SG --topic $T6 t06m13 topic text
+as B send $SG --topic $T6 t06m14 topic text
+send $SG --topic $T6 t06m15 topic text
+as B send $SG --topic $T6 t06m16 topic text
+send $SG --topic $T6 t06m17 topic text
+as B send $SG --topic $T6 t06m18 topic text
+send $SG --topic $T6 t06m19 topic text
+as B send $SG --topic $T6 t06m20 topic text
+send $SG --topic $T6 t06m21 topic text
+as B send $SG --topic $T6 t06m22 topic text
+send $SG --topic $T6 t06m23 topic text
+as B send $SG --topic $T6 t06m24 topic text
+send $SG --topic $T6 t06m25 topic text
+send $SG --topic $T7 t07m01 topic text
+as B send $SG --topic $T7 t07m02 topic text
+send $SG --topic $T7 t07m03 topic text
+as B send $SG --topic $T7 t07m04 topic text
+send $SG --topic $T7 t07m05 topic text
+as B send $SG --topic $T7 t07m06 topic text
+send $SG --topic $T7 t07m07 topic text
+as B send $SG --topic $T7 t07m08 topic text
+send $SG --topic $T7 t07m09 topic text
+as B send $SG --topic $T7 t07m10 topic text
+send $SG --topic $T7 t07m11 topic text
+as B send $SG --topic $T7 t07m12 topic text
+send $SG --topic $T7 t07m13 topic text
+as B send $SG --topic $T7 t07m14 topic text
+send $SG --topic $T7 t07m15 topic text
+as B send $SG --topic $T7 t07m16 topic text
+send $SG --topic $T7 t07m17 topic text
+as B send $SG --topic $T7 t07m18 topic text
+send $SG --topic $T7 t07m19 topic text
+as B send $SG --topic $T7 t07m20 topic text
+send $SG --topic $T7 t07m21 topic text
+as B send $SG --topic $T7 t07m22 topic text
+send $SG --topic $T7 t07m23 topic text
+as B send $SG --topic $T7 t07m24 topic text
+send $SG --topic $T7 t07m25 topic text
+send $SG --topic $T8 t08m01 topic text
+as B send $SG --topic $T8 t08m02 topic text
+send $SG --topic $T8 t08m03 topic text
+as B send $SG --topic $T8 t08m04 topic text
+send $SG --topic $T8 t08m05 topic text
+as B send $SG --topic $T8 t08m06 topic text
+send $SG --topic $T8 t08m07 topic text
+as B send $SG --topic $T8 t08m08 topic text
+send $SG --topic $T8 t08m09 topic text
+as B send $SG --topic $T8 t08m10 topic text
+send $SG --topic $T8 t08m11 topic text
+as B send $SG --topic $T8 t08m12 topic text
+send $SG --topic $T8 t08m13 topic text
+as B send $SG --topic $T8 t08m14 topic text
+send $SG --topic $T8 t08m15 topic text
+as B send $SG --topic $T8 t08m16 topic text
+send $SG --topic $T8 t08m17 topic text
+as B send $SG --topic $T8 t08m18 topic text
+send $SG --topic $T8 t08m19 topic text
+as B send $SG --topic $T8 t08m20 topic text
+send $SG --topic $T8 t08m21 topic text
+as B send $SG --topic $T8 t08m22 topic text
+send $SG --topic $T8 t08m23 topic text
+as B send $SG --topic $T8 t08m24 topic text
+send $SG --topic $T8 t08m25 topic text
+send $SG --topic $T9 t09m01 topic text
+as B send $SG --topic $T9 t09m02 topic text
+send $SG --topic $T9 t09m03 topic text
+as B send $SG --topic $T9 t09m04 topic text
+send $SG --topic $T9 t09m05 topic text
+as B send $SG --topic $T9 t09m06 topic text
+send $SG --topic $T9 t09m07 topic text
+as B send $SG --topic $T9 t09m08 topic text
+send $SG --topic $T9 t09m09 topic text
+as B send $SG --topic $T9 t09m10 topic text
+send $SG --topic $T9 t09m11 topic text
+as B send $SG --topic $T9 t09m12 topic text
+send $SG --topic $T9 t09m13 topic text
+as B send $SG --topic $T9 t09m14 topic text
+send $SG --topic $T9 t09m15 topic text
+as B send $SG --topic $T9 t09m16 topic text
+send $SG --topic $T9 t09m17 topic text
+as B send $SG --topic $T9 t09m18 topic text
+send $SG --topic $T9 t09m19 topic text
+as B send $SG --topic $T9 t09m20 topic text
+send $SG --topic $T9 t09m21 topic text
+as B send $SG --topic $T9 t09m22 topic text
+send $SG --topic $T9 t09m23 topic text
+as B send $SG --topic $T9 t09m24 topic text
+send $SG --topic $T9 t09m25 topic text
+send $SG --topic $T10 t10m01 topic text
+as B send $SG --topic $T10 t10m02 topic text
+send $SG --topic $T10 t10m03 topic text
+as B send $SG --topic $T10 t10m04 topic text
+send $SG --topic $T10 t10m05 topic text
+as B send $SG --topic $T10 t10m06 topic text
+send $SG --topic $T10 t10m07 topic text
+as B send $SG --topic $T10 t10m08 topic text
+send $SG --topic $T10 t10m09 topic text
+as B send $SG --topic $T10 t10m10 topic text
+send $SG --topic $T10 t10m11 topic text
+as B send $SG --topic $T10 t10m12 topic text
+send $SG --topic $T10 t10m13 topic text
+as B send $SG --topic $T10 t10m14 topic text
+send $SG --topic $T10 t10m15 topic text
+as B send $SG --topic $T10 t10m16 topic text
+send $SG --topic $T10 t10m17 topic text
+as B send $SG --topic $T10 t10m18 topic text
+send $SG --topic $T10 t10m19 topic text
+as B send $SG --topic $T10 t10m20 topic text
+send $SG --topic $T10 t10m21 topic text
+as B send $SG --topic $T10 t10m22 topic text
+send $SG --topic $T10 t10m23 topic text
+as B send $SG --topic $T10 t10m24 topic text
+send $SG --topic $T10 t10m25 topic text
+send $SG --topic $T11 t11m01 topic text
+as B send $SG --topic $T11 t11m02 topic text
+send $SG --topic $T11 t11m03 topic text
+as B send $SG --topic $T11 t11m04 topic text
+send $SG --topic $T11 t11m05 topic text
+as B send $SG --topic $T11 t11m06 topic text
+send $SG --topic $T11 t11m07 topic text
+as B send $SG --topic $T11 t11m08 topic text
+send $SG --topic $T11 t11m09 topic text
+as B send $SG --topic $T11 t11m10 topic text
+send $SG --topic $T11 t11m11 topic text
+as B send $SG --topic $T11 t11m12 topic text
+send $SG --topic $T11 t11m13 topic text
+as B send $SG --topic $T11 t11m14 topic text
+send $SG --topic $T11 t11m15 topic text
+as B send $SG --topic $T11 t11m16 topic text
+send $SG --topic $T11 t11m17 topic text
+as B send $SG --topic $T11 t11m18 topic text
+send $SG --topic $T11 t11m19 topic text
+as B send $SG --topic $T11 t11m20 topic text
+send $SG --topic $T11 t11m21 topic text
+as B send $SG --topic $T11 t11m22 topic text
+send $SG --topic $T11 t11m23 topic text
+as B send $SG --topic $T11 t11m24 topic text
+send $SG --topic $T11 t11m25 topic text
+send $SG --topic $T12 t12m01 topic text
+as B send $SG --topic $T12 t12m02 topic text
+send $SG --topic $T12 t12m03 topic text
+as B send $SG --topic $T12 t12m04 topic text
+send $SG --topic $T12 t12m05 topic text
+as B send $SG --topic $T12 t12m06 topic text
+send $SG --topic $T12 t12m07 topic text
+as B send $SG --topic $T12 t12m08 topic text
+send $SG --topic $T12 t12m09 topic text
+as B send $SG --topic $T12 t12m10 topic text
+send $SG --topic $T12 t12m11 topic text
+as B send $SG --topic $T12 t12m12 topic text
+send $SG --topic $T12 t12m13 topic text
+as B send $SG --topic $T12 t12m14 topic text
+send $SG --topic $T12 t12m15 topic text
+as B send $SG --topic $T12 t12m16 topic text
+send $SG --topic $T12 t12m17 topic text
+as B send $SG --topic $T12 t12m18 topic text
+send $SG --topic $T12 t12m19 topic text
+as B send $SG --topic $T12 t12m20 topic text
+send $SG --topic $T12 t12m21 topic text
+as B send $SG --topic $T12 t12m22 topic text
+send $SG --topic $T12 t12m23 topic text
+as B send $SG --topic $T12 t12m24 topic text
+send $SG --topic $T12 t12m25 topic text
+sleep 10
+nowait off
+as B nowait off
+echo --- per topic history and search (the thread id of a topic is its id shifted by 20 bits: Topic03 is topic 4, Topic07 is topic 8)
+call getMessageThreadHistory {"chat_id":$SG,"message_id":4194304,"from_message_id":0,"offset":0,"limit":5}
+expect t03m25
+as B call getMessageThreadHistory {"chat_id":$SG,"message_id":8388608,"from_message_id":0,"offset":0,"limit":5}
+as B expect t07m25
+search $SG t05m10
+expect re 1 match\(es\)
+as B search $SG t12m01
+as B expect re 1 match\(es\)
+topic list $SG
+expect Topic12
+as B topic list $SG
+as B expect Topic01
+echo --- close a topic: B cannot send, A can
+topic close $SG $T4
+sleep 1
+as B send $SG --topic $T4 in a closed topic
+as B expect 400 TOPIC_CLOSED
+send $SG --topic $T4 admin may write
+topic reopen $SG $T4
+sleep 1
+as B send $SG --topic $T4 after reopen
+as B expect sent: message id
+echo --- delete a topic with its messages
+topic del $SG $T5
+sleep 2
+as B topic list $SG
+as B expect not Topic05
+search $SG t05m03
+expect re 0 match\(es\)
+echo --- a 10-item album with captions
+album $BID tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg tests/data/pic1.png --captions "c1|c2|c3|c4|c5|c6|c7|c8|c9|c10"
+expect album sent: ids
+sleep 4
+as B history $AID 12
+as B expect c1
+as B expect c10
+album $BID tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png
+expect error
+album $BID tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4 tests/data/clip.mp4
+expect album sent: ids
+album $SG tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg --caption "group album" --spoiler
+expect album sent: ids
+as B wait group album 15

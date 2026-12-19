@@ -1,0 +1,126 @@
+# phone: +6570013501
+# node: HORN_NODE_PINNED_MESSAGES_MAX=4
+# Row 265 sweep 4: the error a command gives for each refusal. Some are TDLib's own text (it refuses before the call), the rest are the
+# server's error names as TDLib shows them (a name such as USERNAME_OCCUPIED, PINNED_TOO_MUCH, MESSAGE_TOO_LONG, INVITE_HASH_INVALID,
+# POLL_ANSWERS_INVALID, USER_PRIVACY_RESTRICTED, SLOWMODE_WAIT_n). The pinned limit of the node is 4 here. The server names are also read in
+# the node's call log with `calls error:NAME`.
+account B +6570013502 --first Bob
+account C +6570013503 --first Cy
+as B me > BID
+as C me > CID
+open +6570013502
+open +6570013503
+me > AID
+send +6570013502 hello bob
+as B wait hello bob 10
+supergroup new Err135 errors > SG
+group add $SG $BID
+send $SG first message > M1
+as B wait first message 10
+as B capture BM1 message
+channel new ChanErr135 > CH
+echo --- not a member (TDLib: the chat is unknown to C)
+as C send $SG from a stranger
+as C expect error 400 Chat not found
+as C history $SG 5
+as C expect error 400 Chat not found
+echo --- a member without rights (TDLib refuses with its own text)
+as B pin $SG $BM1
+as B expect error 400 Not enough rights to manage pinned messages in the chat
+as B channel username $SG errname135
+as B expect error 400 Not enough rights to change supergroup username
+as B channel slow $SG 10
+as B expect error 400 Not enough rights in the supergroup
+as B edit $SG $BM1 changed by a member
+as B expect error 400 Message can't be edited
+as B delete $SG $BM1
+as B expect error 400 Message can't be deleted
+as B ban $SG $AID
+as B expect error 400 Can't remove chat owner
+as B channel invite $SG
+as B expect error 400 Not enough rights to manage chat invite link
+echo --- usernames: the server names
+channel username $SG errname135
+channel username $CH errname135
+expect error 400 USERNAME_OCCUPIED
+channel username $CH ab
+expect error 400 Username is invalid
+channel username $CH 9digits_first
+expect error 400 Username is invalid
+checkusername errname135
+expect usernameoccupied
+echo --- invite links
+channel joinlink https://t.me/+AAAAAAAAAAAAAAAAAAAAAA
+expect error 400 INVITE_HASH_INVALID
+as C channel joinlink https://t.me/+AAAAAAAAAAAAAAAAAAAAAA
+as C expect error 400 INVITE_HASH_INVALID
+echo --- slow mode: the server answers SLOWMODE_WAIT_10, TDLib waits and sends the second message after 10 s
+channel slow $SG 10
+as B send $SG slow one
+as B send $SG slow two
+as B expect sent: message id
+calls error:SLOWMODE_WAIT
+expect re 1 call
+echo --- pin limit (4)
+send $SG p1 > P1
+send $SG p2 > P2
+send $SG p3 > P3
+send $SG p4 > P4
+send $SG p5 > P5
+pin $SG $P1
+pin $SG $P2
+pin $SG $P3
+pin $SG $P4
+pin $SG $P5
+expect error 400 PINNED_TOO_MUCH
+echo --- reply and edit targets (TC-46: TDLib drops a reply to an unknown message and sends a plain message)
+reply $SG 99999 to nothing
+expect replied: message id
+edit $SG 99999 nothing
+expect error 400 Message not found
+delete $SG 99999
+forward $SG $SG 99999
+expect error 400 Invalid message identifier
+react $SG 99999 👍
+expect error 400 Message not found
+react $SG $M1 🤷
+expect error 400 The reaction isn't available for the message
+echo --- content limits
+send $SG xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+expect FAILED sent: message id
+expect 400 Message is too long
+poll $SG "one option" only
+expect usage: poll
+poll $SG "many" a b c d e f g h i j k
+expect FAILED poll
+expect 400 POLL_ANSWERS_INVALID
+echo --- privacy refusals
+as B privacy invites nobody
+group add $SG $BID
+expect error 400 USER_ALREADY_PARTICIPANT
+group new PrivGroup135 $BID
+expect error 400 USER_PRIVACY_RESTRICTED
+as B privacy invites all
+echo --- blocked user: A blocked B. B's message is accepted (no error, as Telegram) but does not reach A; A cannot write to B
+block $BID
+as B send $AID you blocked me
+as B expect sent: message id
+sleep 1
+history $BID 5
+expect not you blocked me
+send $BID i blocked you
+expect FAILED sent
+expect YOU_BLOCKED_USER
+unblock $BID
+echo --- bots only methods as a user
+call getBotInfoDescription {"bot_user_id":$AID,"language_code":""}
+expect error
+call setBotName {"bot_user_id":$AID,"language_code":"","name":"x"}
+expect error
+echo --- other
+call getChat {"chat_id":987654321}
+expect re "message": "Chat not found"
+call sendMessage {"chat_id":$SG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":""}}}
+expect error
+call leaveChat {"chat_id":$AID}
+expect error

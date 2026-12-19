@@ -1,0 +1,51 @@
+# phone: +6570012601
+# Row 265 sweep 4 (observation a of fix round 4): a reaction made while a client is offline. Reactions are no pts update and
+# getChannelDifference does not carry them, so the returning client's copy is stale. TDLib 1.8.68 (MessagesManager::process_viewed_message,
+# need_poll_message_reactions) reloads the reactions of the VIEWED messages of a basic group or channel every 3 to 15 s with
+# messages.getMessagesReactions, but only for a message whose copy already has reactions (`m->reactions != nullptr`) or when the available
+# reactions of the chat changed. A copy with no reaction at all is never polled: that is TDLib, the same against Telegram (BY DESIGN, TC-56).
+# This script shows both: M1 had a reaction before B left (poll corrects the count), M2 had none (stays stale until a live update).
+account B +6570012602 --first Bob
+account C +6570012603 --first Cy
+as B me > BID
+as C me > CID
+open +6570012602
+open +6570012603
+supergroup new Sg126 poll > SG
+group add $SG $BID
+group add $SG $CID
+sleep 1
+send $SG m1 has a reaction > M1
+send $SG m2 has none > M2
+as B wait m2 has none 10
+as C wait m2 has none 10
+react $SG $M1 👍
+sleep 2
+as B message $SG $M1 --json
+as B expect re "emoji": "👍"
+echo --- B opens the chat, views the messages and goes offline
+as B call openChat {"chat_id":$SG}
+as B call viewMessages {"chat_id":$SG,"message_ids":[$M1,$M2],"force_read":true}
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 2
+as C react $SG $M1 ❤
+react $SG $M2 👍
+sleep 1
+echo --- B returns: the returning copy is stale (no update carries a reaction)
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 3
+as B message $SG $M2 --json
+as B expect not "emoji": "👍"
+echo --- B views the messages again: TDLib polls M1 (it has reactions) by itself within 15 s and shows the second reaction
+as B call viewMessages {"chat_id":$SG,"message_ids":[$M1,$M2],"force_read":true}
+sleep 18
+as B message $SG $M1 --json
+as B expect re "emoji": "❤"
+echo --- M2 had no reaction on B's copy: never polled by TDLib (by design); a live reaction later brings the full state
+as B message $SG $M2 --json
+as B expect not "emoji": "👍"
+react $SG $M2 ❤
+sleep 2
+as B message $SG $M2 --json
+as B expect re "emoji": "❤"

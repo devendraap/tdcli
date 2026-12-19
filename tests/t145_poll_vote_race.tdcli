@@ -1,0 +1,85 @@
+# phone: +6570014501
+# second: p145_partner.tdcli +6570014502
+# TC-60 (open, server, medium): in a SUPERGROUP one of two votes made at the same instant is lost (4 of 4 polls: `vote` answers ok, the voters list and
+# the count keep only one vote; the same in a basic group is right, 3 of 3; 0.3 s apart is right too, t146). The supergroup polls therefore assert
+# "1 or 2 voters" (a fix makes it 2: tighten the lines then).
+# Row 265 sweep 4: two users vote at the same instant on the same public poll (two processes, `barrier`). Seven polls: four in a supergroup,
+# three in a basic group. After 6 s both clients read the voters of each answer from the server (`voters`): both votes must be there.
+await BID > BID
+open +6570014502
+supergroup new Race145 poll > SG
+group add $SG $BID
+group new RaceB145 $BID > G
+sleep 2
+share SG $SG
+share G $G
+poll $SG "Race 1?" yes no maybe --public > PL1
+share PL1 $PL1
+sleep 2
+barrier v1 2
+vote $SG $PL1 0
+sleep 6
+voters $SG $PL1 0
+voters $SG $PL1 1
+pollinfo $SG $PL1
+expect re [12] voter\(s\)
+poll $SG "Race 2?" yes no maybe --public > PL2
+share PL2 $PL2
+sleep 2
+barrier v2 2
+vote $SG $PL2 0
+sleep 6
+voters $SG $PL2 0
+voters $SG $PL2 1
+pollinfo $SG $PL2
+expect re [12] voter\(s\)
+poll $SG "Race 3?" yes no maybe --public > PL3
+share PL3 $PL3
+sleep 2
+barrier v3 2
+vote $SG $PL3 0
+sleep 6
+voters $SG $PL3 0
+voters $SG $PL3 1
+pollinfo $SG $PL3
+expect re [12] voter\(s\)
+poll $G "Race 4?" yes no maybe --public > PL4
+share PL4 $PL4
+sleep 2
+barrier v4 2
+vote $G $PL4 0
+sleep 6
+voters $G $PL4 0
+voters $G $PL4 1
+pollinfo $G $PL4
+expect re 2 voter\(s\)
+poll $G "Race 5?" yes no maybe --public > PL5
+share PL5 $PL5
+sleep 2
+barrier v5 2
+vote $G $PL5 0
+sleep 6
+voters $G $PL5 0
+voters $G $PL5 1
+pollinfo $G $PL5
+expect re 2 voter\(s\)
+poll $G "Race 6?" yes no maybe --public > PL6
+share PL6 $PL6
+sleep 2
+barrier v6 2
+vote $G $PL6 0
+sleep 6
+voters $G $PL6 0
+voters $G $PL6 1
+pollinfo $G $PL6
+expect re 2 voter\(s\)
+poll $SG "Race 7?" yes no maybe --public > PL7
+share PL7 $PL7
+sleep 2
+barrier v7 2
+vote $SG $PL7 0
+sleep 6
+voters $SG $PL7 0
+voters $SG $PL7 1
+pollinfo $SG $PL7
+expect re [12] voter\(s\)
