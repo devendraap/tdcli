@@ -1,0 +1,49 @@
+# phone: +6570015001
+# Row 265 sweep 4: who sees the counts of an open public poll. TC-65 (open, server, medium; confidence medium, the wire was not read): a member who has
+# NOT voted gets the poll message live (updateMessageContent) but his copy keeps 0 voters for ever: no vote of A or B reaches it (basic group and
+# supergroup alike), TDLib sends no messages.getPollResults in 80 s, and after he votes himself the count is right (3). The creator and the voters
+# see each other's votes within 4 s. TDLib applies `pollResults.total_voters` and the counts of a min result when the flag is there
+# (PollManager::on_get_poll_results), so the update pushed to a non-voter should carry them (Telegram shows the voter count of an open poll).
+account B +6570015002 --first Bob
+account C +6570015003 --first Cy
+as B me > BID
+as C me > CID
+open +6570015002
+open +6570015003
+supergroup new SgP3 x > SG
+group add $SG $BID
+group add $SG $CID
+group new GP3 $BID $CID > G
+as B wait * group created 10
+as C wait * group created 10
+poll $SG "Q sg?" yes no --public > P1
+poll $G "Q basic?" yes no --public > P2
+as B wait <poll> Q sg? 10
+as C wait <poll> Q sg? 10
+as B wait <poll> Q basic? 10
+as C wait <poll> Q basic? 10
+as B vote $SG $P1 1
+as B vote $G $P2 1
+sleep 4
+echo --- A (the creator) sees the vote of B, C (a member who did not vote) does not
+pollinfo $SG $P1
+expect re 1 voter\(s\)
+pollinfo $G $P2
+expect re 1 voter\(s\)
+as C pollinfo $SG $P1
+as C expect re 0 voter\(s\)
+as C pollinfo $G $P2
+as C expect re 0 voter\(s\)
+echo --- A votes as well: B sees 2, C still 0
+vote $SG $P1 0
+vote $G $P2 0
+sleep 4
+as B pollinfo $SG $P1
+as B expect re 2 voter\(s\)
+as C pollinfo $SG $P1
+as C expect re 0 voter\(s\)
+echo --- C votes: the count is right at once
+as C vote $SG $P1 0
+sleep 2
+as C pollinfo $SG $P1
+as C expect re 3 voter\(s\)

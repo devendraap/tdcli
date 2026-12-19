@@ -2,7 +2,9 @@
 # Row 265 sweep 4 (observation c of fix round 4): a reconnect storm. 15 clients (this one and 14 accounts) drop and return at once.
 # The TC-49 fix sends one updatesTooLong to a session when it attaches again; each client must answer it with exactly one
 # updates.getDifference (empty here), the node must stay up, and every client must get the next live message in order.
-# The node call log is counted with `calls` (tests/run.sh).
+# The node call log is counted with `calls` (tests/run.sh). More than about 18 clients cannot log in from one IP within the hour or the
+# 10 s window (TC-63, by design: 19 accounts made the 18th fail), so the storm has 15. TC-64 (open, low): every getDifference of the
+# storm is a `difference` with an updateChannelTooLong hint (252 bytes), not `differenceEmpty`; no getChannelDifference follows.
 account U01 +65700128101 --first U01
 account U02 +65700128102 --first U02
 account U03 +65700128103 --first U03

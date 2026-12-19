@@ -1,0 +1,10 @@
+# phone: +6570014901
+# env: TDCLI_NO_DB=1
+# args: --dir @RUN@/nodb149
+# Part 2 of 2 (see t149a): the second start of the profile of t149a. The client is signed in already.
+chats
+calls messages.getDialogUnreadMarks
+calls messages.getAllDrafts
+sleep 3
+calls messages.getDialogUnreadMarks
+calls messages.getAllDrafts

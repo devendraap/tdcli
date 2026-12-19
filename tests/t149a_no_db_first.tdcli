@@ -1,0 +1,13 @@
+# phone: +6570014901
+# env: TDCLI_NO_DB=1
+# args: --dir @RUN@/nodb149
+# Row 265 sweep 4 (coverage), part 1 of 2: a profile without a message database. t149b starts the same profile again (it is already signed in):
+# TDLib erases `fetched_marks_as_unread` at every start without a message database, so the second start asks for the dialog unread marks and for
+# all drafts (messages.getDialogUnreadMarks, messages.getAllDrafts), which a first login never does. Here: a chat with a draft, a chat marked unread.
+account B +6570014902 --first Bob
+as B me > BID
+send +6570014902 hello bob
+as B wait hello bob 10
+draft $BID a draft left behind
+markunread $BID
+sleep 2

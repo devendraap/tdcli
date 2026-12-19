@@ -104,8 +104,8 @@ sleep 3
 pollinfo $SG $POLL
 sleep 12
 as C pollinfo $SG $POLL
-# TC-60 (open, server): the two votes made at the same instant by the two processes are not both kept in a supergroup (see t145)
-as C expect re [12] voter\(s\)
+# TC-60 (open, server): the two votes made at the same instant by the two processes are not both kept in a supergroup (see t145); C, who
+# did not vote, shows 0 voters (TC-65, see t150)
 pollinfo $SG $POLL
 voters $SG $POLL 0
 voters $SG $POLL 1

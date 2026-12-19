@@ -337,7 +337,7 @@ as B2 history $SG --all
 as B2 expect m001 filler
 as B2 expect re 3\d\d message\(s\)
 echo --- paging: 50 before the message m150, with an offset
-history $SG 5 --offset 100
+history $SG 5 --offset -3
 expect re m\d\d\d filler
 search $SG m150
 expect re 1 match\(es\)

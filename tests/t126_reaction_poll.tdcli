@@ -2,7 +2,7 @@
 # Row 265 sweep 4 (observation a of fix round 4): a reaction made while a client is offline. Reactions are no pts update and
 # getChannelDifference does not carry them, so the returning client's copy is stale. TDLib 1.8.68 (MessagesManager::process_viewed_message,
 # need_poll_message_reactions) reloads the reactions of the VIEWED messages of a basic group or channel every 3 to 15 s with
-# messages.getMessagesReactions, but only for a message whose copy already has reactions (`m->reactions != nullptr`) or when the available
+# messages.getMessagesReactions (TC-56, by design), but only for a message whose copy already has reactions (`m->reactions != nullptr`) or when the available
 # reactions of the chat changed. A copy with no reaction at all is never polled: that is TDLib, the same against Telegram (BY DESIGN, TC-56).
 # This script shows both: M1 had a reaction before B left (poll corrects the count), M2 had none (stays stale until a live update).
 account B +6570012602 --first Bob
