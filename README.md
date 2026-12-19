@@ -341,6 +341,25 @@ Example (two accounts):
     as B waitfor updateMessageContent 10
     as B expect -t 5 re ~ content .*hello again
 
+## Row 265 sweep 3 (2026-12-19)
+
+A full sweep of the suite and of every command (227 commands, 95 scripts) against a fresh node built from the tree after fix
+rounds 1 to 3; `FINDINGS.md` has the table (TC-49 to TC-55). The old scripts follow the fixes (TC-31, TC-36 to TC-40, TC-42 are
+FIXED: t79, t91, t94, t100, t102, t106 to t109, t66). New scripts: t110 to t114 reach the Native methods that no script had called
+(the list of what is still never called, with the TDLib request of each, is `docs/review/tdcli-coverage.md` of the Horn tree: 324 of
+378 Native methods were called, the other 54 are unreachable by TDLib, refused by TDLib itself or edge wrappers); t115 a client
+that goes offline and returns (TC-49), t116 three users sending at once and 100-message bulk calls, t117 the server's own right
+checks reached with stale client rights, t118 invite links with limits and expiry, t119 and t124 and t125 live settings, a second
+device and profile changes seen by push, t120 and t121 every command with garbage arguments and with ids that name nothing, t122 voice
+notes (TC-50), t123 themes and backgrounds (Refused, I-5).
+
+* `mkfile PATH MEGABYTES` writes a file of random bytes (a helper for uploads of more than 10 MB, big file parts).
+* `TDCLI_NO_DB=1` starts TDLib without its databases.
+* A command with a wrong argument prints its usage after the Python error (`bad arguments: ... (usage: ...)`).
+* `tests/run.sh` keeps one node call log per start (`$RUN/calls.N.jsonl`; `TDCLI_CALLS_DIR=DIR` copies them at the end) and fails a script
+  that prints a Python traceback; `run_all.sh` keeps t20 and t21 in one batch.
+* `tests/data/sticker.webp` is a real 64x64 WebP now (it was a 33-byte stub).
+
 ## Row 265 sweep 2 (2026-12-18)
 
 A full sweep of the suite and of every command (226 commands, 79 scripts) against a fresh node; `FINDINGS.md` has the table

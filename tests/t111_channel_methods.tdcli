@@ -65,8 +65,12 @@ as B capture BV1 message
 as B call openMessageContent {"chat_id":$BSG,"message_id":$BV1}
 sendlocation $SG 1.5 2.5
 sendlocation $SG 3.5 4.5
+sendlocation $SG 5.5 6.5 --live 300
+sleep 1
 call searchChatRecentLocationMessages {"chat_id":$SG,"limit":10}
 expect messages
+# only live locations are listed (messages.getRecentLocations)
+expect re "total_count": [1-9]
 echo --- send as: the default sender (messages.saveDefaultSendAs)
 sendas $SG
 call setChatMessageSender {"chat_id":$SG,"message_sender_id":{"@type":"messageSenderUser","user_id":$AID}}

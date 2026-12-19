@@ -97,3 +97,44 @@ positions, chat lists, archive, folders, notification settings, mute, invite lin
 slow mode, restrictions, bans, promotions and the admin log, channels with comments, threads, forums and their topics,
 auto-delete in a private chat, a basic group and a supergroup (messages expire on both sides; the period change reaches the
 members), self-destruct photos, BotFather and a bot account, a bot in a group with privacy mode off, `ephemeral` and `welcome`.
+
+# Horn behaviour found by tdcli (row 265, sweep 3, worker w269a, 2026-12-19)
+
+Seen against a fresh dev node built from the Horn tree at `bf6199af` (fix rounds 1 to 3 merged, gate g163) with TDLib 1.8.68. The
+whole suite (`tests/run_all.sh`, 95 scripts) and every one of the 227 commands were run; scripts t110 to t125 are new: coverage
+of the Native methods that no script had reached (t110 to t114, with `docs/review/tdcli-coverage.md` of the Horn tree), a client
+that goes offline and comes back (t115), three users sending at once and bulk calls of 100 messages (t116), the server's own
+right checks reached with stale client rights (t117), invite links with limits and expiry (t118), live settings of groups seen
+by a second member (t119), every command with garbage arguments (t120, t121), voice notes (t122), themes and backgrounds (t123),
+a second device kept in step (t124), profile changes seen live (t125). The old scripts that followed the fixes of rounds 2 and 3
+were updated (t66, t79, t91, t94, t100, t102, t106 to t109) and TC-31, TC-36 to TC-40 and TC-42 are FIXED above. Side:
+`server` (Horn), `client` (tdcli), `by design` (TDLib or a documented Horn choice; evidence given).
+
+| Id | Side | Sev | Finding | Reproduce | Real Telegram would | Status |
+|---|---|---|---|---|---|---|
+| TC-49 | server | medium | A client whose connection drops and comes back (TDLib `setNetworkType` none, then other; 1 s to 12 s away) is told nothing of what happened meanwhile: no replay of the pushes and no `updatesTooLong`. Private, basic-group, supergroup and channel messages, edits, deletes, pins and reactions stay missing until a later live update shows a pts gap (or TDLib's 300 s ping, `OnlineManager::PING_SERVER_TIMEOUT`). TDLib forces a difference only on `updatesTooLong` (also its own on `new_session_created`, `Session::on_new_session_created`), on a gap and on that ping. Read in the node: the ops counters show the session removed from the gateway when its connection closes (`removed`), so a push finds no session and is dropped (the `Buffered` path of `Edge::push_to_session` serves a session the edge still knows); the reattach does not ask for a difference (volume 16 `DeviceBehind`: "session layer: send `updatesTooLong` on reconnect", no code). One run (exp: 1 s offline) delivered one channel post, none of the private, group and supergroup messages. | `tests/t115_offline_catchup.tdcli` (the TC-49 lines assert today's behaviour: `expect not p1 first` before the nudge) | resend the unacked updates or send `updatesTooLong` when the session attaches again, so the client catches up within seconds | OPEN (confidence: behaviour high, what real Telegram sends medium) |
+| TC-50 | server | medium | An incoming voice note or video note is never unread: the render sets `media_unread` only for a mention (`render.rs`), so TDLib shows `is_listened` true and `is_viewed` true in a private chat, a basic group, a supergroup and a channel; TDLib then never sends `messages.readMessageContents` or `channels.readMessageContents` (the channel handler says "voice and video listened marks are not built") and the sender never gets the listened state. | `tests/t122_voice_listened.tdcli` (asserts today's `true`) | set `media_unread` on incoming voice and round video; tell the sender with `updateReadMessagesContents` | OPEN |
+| TC-51 | by design | low | A user's profile change (name, username, photo) is pushed to the user's own sessions and to the accounts that hold him as a contact (SET2-10); a chat partner who is not a contact keeps the old name, username and photo until `users.getUsers` or `getFullUser`. The deleted account reaches everybody (TF-2). | `tests/t125_profile_live.tdcli` | push to everybody who holds the user in a dialog (real behaviour not confirmed) | BY DESIGN (SET2-10) |
+| TC-52 | server | low | A member who lost every send right (`channel restrict ... send=off`, B offline at the time) can still edit his own earlier message: `messages.editMessage` is accepted. Whether Telegram answers `CHAT_WRITE_FORBIDDEN` is not confirmed (the gate has `GateAction::Edit { own }`). | `tests/t117_stale_rights.tdcli` (line `as B edit`) | probably `CHAT_WRITE_FORBIDDEN` | OPEN (confidence low) |
+| TC-53 | by design | low | An online flip of a user is pushed at most once per 10 s: a flip inside the window waits for its end (volume 45 P-9, `flip_window_ms`), so a viewer reads the old status for up to 10 s (the tests sleep 11 s between flips). | `tests/t125_profile_live.tdcli` | immediate push | BY DESIGN |
+| TC-54 | client | low | A command with a wrong argument printed `bad arguments: ValueError: invalid literal ...` without the usage; and `run.sh` did not notice a Python traceback in the output of a script. FIXED: the line carries the usage of the command, and `run.sh` fails a script that prints a traceback (unless the script wants a failure). | `tests/t120_fuzz_args.tdcli` | n/a | FIXED (client) |
+| TC-55 | client | low | The fixture `tests/data/sticker.webp` was a 33-byte truncated WebP header (not an image, the cause of the old `webp` photo failure of t91), and `run_all.sh` could put t20 (records) and t21 (replays the record) into different batches (exit 139 with `FileNotFoundError`). FIXED: a real 64x64 lossless WebP (34 bytes) and t21 stays with t20. | `tests/t91_media_kinds.tdcli`, `t21_replay.tdcli` | n/a | FIXED (client) |
+
+Also seen and by design or TDLib behaviour (no row): TDLib refuses locally `toggleSupergroupHasHiddenMembers`,
+`toggleSupergroupHasAggressiveAntiSpamEnabled` ("The supergroup is too small"), `toggleUsernameIsActive` and `reorderActiveUsernames`
+("Wrong username specified", only collectible usernames), `toggleChatFolderTags` and `setEmojiStatus` (Premium), a member limit on a link
+that needs approval, `getMenuButton` for a user, `forwardMessages` of more than 100 ids; Horn answers `INVITE_HASH_EXPIRED` for a link
+whose member limit is used up, `SLOWMODE_WAIT_30` (TDLib keeps the message pending and retries), `CHAT_SEND_PHOTOS_FORBIDDEN`,
+`CHAT_SEND_PLAIN_FORBIDDEN`, `USER_BANNED_IN_CHANNEL` and `CHAT_ADMIN_REQUIRED` to a client with stale rights, `messages.getRecentLocations` lists live
+locations only, `messages.setChatTheme` and `setChatWallPaper` are Refused (`METHOD_INVALID`, I-5), `phone.getGroupCallJoinAs`
+Refused, the four `STICKERSET_INVALID` of every login are the special sets that need `HORN_NODE_MEDIA_STICKER_ASSETS`, the folder ids
+are drawn by TDLib itself.
+
+Checked and fine (no row): three users sending at once into a basic group and a supergroup without waiting (19 and 10 messages, the
+same list and order for each member), 100 messages sent in a burst and forwarded with one call (101 messages, order kept), deleted
+with one call, history in pages; a second live device that learns mute, archive, pin, unread mark, name, username, photo, privacy
+rule, notification scope, folder, two-step state, block and contact change of the first by push; a second member that learns of
+the title, photo, permissions, protected content, auto-delete time, available reactions, pinned message, join-to-send, join request,
+forum switch, sign messages, username, own status (administrator, restricted, banned, left) by push; invite links with a limit of
+one, an expiry of 3 s, revoked, deleted, edited, with approval; a file of 11 MB (`upload.saveBigFilePart`); a client without message
+database; all 227 commands with no argument, a wrong word and ids that name nothing: no traceback, no hang, no 500.

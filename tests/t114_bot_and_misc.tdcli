@@ -19,7 +19,7 @@ account bot --bot-token $TOKEN
 as bot me > BOTID
 echo --- bots.getBotMenuButton, bots.checkUsername (the owner checks a new name for the bot)
 as B call getMenuButton {"user_id":$BOTID}
-call getMenuButton {"user_id":$BOTID}
+as bot call getMenuButton {"user_id":$BOTID}
 open $BOTID
 call checkChatUsername {"chat_id":$BOTID,"username":"tdclimisc114b2bot"}
 call checkChatUsername {"chat_id":$BOTID,"username":"tdclimisc114bot"}

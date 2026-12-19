@@ -204,3 +204,13 @@ mute photos probe setbio setname unpin wait whois`, are used by t90 to t99 now) 
 `call` in `tests/t95_rare_paths.tdcli` and `t97` (scheduled messages, stories, calls, translation, boosts, statistics, gifts,
 Stars, payments, business, folders of other users) are listed with the node's answer in `FINDINGS.md` (TC-45); they stay out of
 the command set because Horn does not serve them. Counts: 79 scripts, 226 commands, 48 findings (TC-1 to TC-48).
+
+## Row 265 sweep 3 (2026-12-19): one helper command, no new TDLib request needed
+
+`mkfile PATH MEGABYTES` was added (a test helper). The sweep drove all 227 commands and reached 324 of the 378 Native methods; the 54 that
+no script calls are listed with their reason in `docs/review/tdcli-coverage.md` of the Horn tree (24 unreachable by TDLib, 16 answered or
+refused by TDLib before the server, 2 edge wrappers, the rest in states a run does not produce, one server gap: TC-50 `media_unread`
+of voice notes). No TDLib request without a command was found among the reachable ones: the new scripts use `call` for the few that have
+no command (`checkChatUsername`, `terminateSession`, `resendRecoveryEmailAddressCode`, `getAutoDownloadSettingsPresets`,
+`removeChatActionBar`, `changeImportedContacts`, `processChatJoinRequests`, `deleteChatHistory`, `setChatAccentColor`,
+`readAllChatPollVotes`, `deleteAllRecentMessageReactionsFromSender`, `getMenuButton`). Counts: 95 scripts, 227 commands, 55 findings (TC-1 to TC-55).
