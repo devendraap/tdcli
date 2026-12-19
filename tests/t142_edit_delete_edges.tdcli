@@ -55,9 +55,11 @@ as B delete $AID $BM
 sleep 2
 history $BID 5
 expect not bob wrote this
-echo --- a scheduled send is refused (Horn has no scheduled messages)
+echo --- a scheduled send is refused (Horn has no scheduled messages): TDLib keeps a pending local copy and the server answers 400 SCHEDULE_DATE_INVALID
 call sendMessage {"chat_id":$BID,"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":1800000000}},"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled"}}}
-expect error
+sleep 3
+calls error:SCHEDULE_DATE_INVALID
+expect re 1 call
 call getChatScheduledMessages {"chat_id":$BID}
 echo --- auto-delete periods: a private chat takes 86400 (6 s) and off; other values are refused
 autodelete $BID 86400

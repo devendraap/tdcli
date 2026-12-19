@@ -36,8 +36,12 @@ autodelete $G 86400
 sleep 2
 as B call getChat {"chat_id":$G}
 as B expect re "message_auto_delete_time": 86400
+# TC-25 (by design, TDLib): a member learns the available reactions only from the full chat, which TDLib reloads for an open chat; without it this
+# line passed or failed with the timing (sweep 4: failed 2 of 3 runs), so B opens the chat first
+as B call openChat {"chat_id":$G}
+sleep 1
 chatreactions $G 👍
-sleep 2
+sleep 3
 as B call getChat {"chat_id":$G}
 as B expect chatAvailableReactionsSome
 send $G pinned one > GP1
