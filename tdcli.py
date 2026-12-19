@@ -79,7 +79,7 @@ Scripts       set NAME VALUE | vars | capture NAME [message|chat|user|file] | CO
               wait TEXT [SECONDS] | waitfor TYPE [SECONDS] | expect [-t SECONDS] [not|re] TEXT
               $NAME and ${NAME} expand in every later line ($$ is a dollar sign); a trailing ` &` runs a command in the
               background (`press ... &`, then answer as the bot)
-Testing       probe [write] | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
+Testing       probe [write] | mkfile PATH MB | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
               nowait on|off | sleep SECONDS | echo TEXT | help [COMMAND|all] | quit
               (`expect` checks the last command's output of the account; a failed expect makes the exit status 1)
 """

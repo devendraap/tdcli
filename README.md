@@ -75,7 +75,7 @@ a user id or `@username`.
     Accounts  account | accounts | as
     Bots      inline | sendinline | keyboard | press | pressurl | switchinline | start | commands | menu
               bot account: setcommands | setmenu | answercb | answerinline | editinline
-    Other     probe [write] | call | help | quit
+    Other     probe [write] | call | mkfile | help | quit
 
 A send waits for `updateMessageSendSucceeded` or `Failed` and prints the final id (`sent: message id 12`, or
 `FAILED sent: message id 7: 400 ...`). With `--nowait` (or `nowait on`) it prints `sent: message id 7 (pending)` as before.
