@@ -1,0 +1,43 @@
+# phone: +6570012201
+# Row 265 sweep 3: voice notes and video notes of other users in a private chat, a basic group, a supergroup and a channel.
+# TC-50 (open, server): the render never sets `media_unread` on them (only on a mention), so TDLib shows every incoming voice note
+# as listened (`is_listened` true) and every round video as viewed; `messages.readMessageContents` and `channels.readMessageContents`
+# are never sent because TDLib sees nothing unread. The channel path is documented as not built ("voice and video listened marks");
+# a real server sets the flag and tells the sender with updateReadMessagesContents.
+account B +6570012202 --first Bob
+as B me > BID
+me > AID
+send +6570012202 hello bob
+as B wait hello bob 10
+group new Bg122 $BID > G
+supergroup new Sg122 x > SG
+group add $SG $BID
+channel new Ch122 > CH
+channel username $CH ch122pub
+as B channel join @ch122pub
+sleep 1
+sendvoice $BID tests/data/song.mp3 3 > V1
+sendvoice $G tests/data/song.mp3 3 > V2
+sendvoice $SG tests/data/song.mp3 3 > V3
+sendvoice $CH tests/data/song.mp3 3 > V4
+sendvideonote $BID tests/data/clip.mp4 > N1
+sendvideonote $SG tests/data/clip.mp4 > N3
+sleep 2
+as B message $AID $V1 --json
+as B expect re "is_listened": true
+as B message $G $V2 --json
+as B expect re "is_listened": true
+as B message $SG $V3 --json
+as B expect re "is_listened": true
+as B message $CH $V4 --json
+as B expect re "is_listened": true
+as B message $SG $N3 --json
+as B expect re "is_viewed": true
+as B call openMessageContent {"chat_id":$SG,"message_id":$V3}
+as B call openMessageContent {"chat_id":$SG,"message_id":$N3}
+as B call openMessageContent {"chat_id":$CH,"message_id":$V4}
+as B call openMessageContent {"chat_id":$G,"message_id":$V2}
+as B call openMessageContent {"chat_id":$AID,"message_id":$V1}
+sleep 1
+as B message $SG $V3 --json
+as B expect re "is_listened": true

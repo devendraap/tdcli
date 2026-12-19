@@ -1,0 +1,797 @@
+# phone: +6570012101
+# exit: 0
+# Row 265 sweep 3: the commands that take a chat or a message, with ids that exist (a supergroup, a user, a basic group) and message
+# ids and numbers that do not: the server must answer each request with an error name, never hang, never answer 500.
+timeout 8
+account B +6570012102 --first Bob
+as B me > BID
+me > AID
+send +6570012102 hello
+as B wait hello 10
+supergroup new Fuzz121 x > SG
+group add $SG $BID
+group new FuzzG121 $BID > G
+channel new FuzzC121 > CH
+send $SG one > M1
+send $G two > M2
+send $CH three > M3
+echo === admins
+admins $SG
+admins $SG 999999999
+admins $G $M2 $BID
+admins $CH 1 2 3
+admins $BID 0
+echo === album
+album $SG
+album $SG 999999999
+album $G $M2 $BID
+album $CH 1 2 3
+album $BID 0
+echo === animatedemoji
+animatedemoji $SG
+animatedemoji $SG 999999999
+animatedemoji $G $M2 $BID
+animatedemoji $CH 1 2 3
+animatedemoji $BID 0
+echo === answerguest
+answerguest $SG
+answerguest $SG 999999999
+answerguest $G $M2 $BID
+answerguest $CH 1 2 3
+answerguest $BID 0
+echo === appconfig
+appconfig $SG
+appconfig $SG 999999999
+appconfig $G $M2 $BID
+appconfig $CH 1 2 3
+appconfig $BID 0
+echo === author
+author $SG
+author $SG 999999999
+author $G $M2 $BID
+author $CH 1 2 3
+author $BID 0
+echo === availablereactions
+availablereactions $SG
+availablereactions $SG 999999999
+availablereactions $G $M2 $BID
+availablereactions $CH 1 2 3
+availablereactions $BID 0
+echo === blocked
+blocked $SG
+blocked $SG 999999999
+blocked $G $M2 $BID
+blocked $CH 1 2 3
+blocked $BID 0
+echo === botverify
+botverify $SG
+botverify $SG 999999999
+botverify $G $M2 $BID
+botverify $CH 1 2 3
+botverify $BID 0
+echo === bydate
+bydate $SG
+bydate $SG 999999999
+bydate $G $M2 $BID
+bydate $CH 1 2 3
+bydate $BID 0
+echo === calendar
+calendar $SG
+calendar $SG 999999999
+calendar $G $M2 $BID
+calendar $CH 1 2 3
+calendar $BID 0
+echo === canceldownload
+canceldownload $SG
+canceldownload $SG 999999999
+canceldownload $G $M2 $BID
+canceldownload $CH 1 2 3
+canceldownload $BID 0
+echo === chats
+chats $SG
+chats $SG 999999999
+chats $G $M2 $BID
+chats $CH 1 2 3
+chats $BID 0
+echo === chatsearch
+chatsearch $SG
+chatsearch $SG 999999999
+chatsearch $G $M2 $BID
+chatsearch $CH 1 2 3
+chatsearch $BID 0
+echo === checklist
+checklist $SG
+checklist $SG 999999999
+checklist $G $M2 $BID
+checklist $CH 1 2 3
+checklist $BID 0
+echo === checkusername
+checkusername $SG
+checkusername $SG 999999999
+checkusername $G $M2 $BID
+checkusername $CH 1 2 3
+checkusername $BID 0
+echo === commands
+commands $SG
+commands $SG 999999999
+commands $G $M2 $BID
+commands $CH 1 2 3
+commands $BID 0
+echo === commongroups
+commongroups $SG
+commongroups $SG 999999999
+commongroups $G $M2 $BID
+commongroups $CH 1 2 3
+commongroups $BID 0
+echo === contacts
+contacts $SG
+contacts $SG 999999999
+contacts $G $M2 $BID
+contacts $CH 1 2 3
+contacts $BID 0
+echo === count
+count $SG
+count $SG 999999999
+count $G $M2 $BID
+count $CH 1 2 3
+count $BID 0
+echo === customemoji
+customemoji $SG
+customemoji $SG 999999999
+customemoji $G $M2 $BID
+customemoji $CH 1 2 3
+customemoji $BID 0
+echo === defaultreaction
+defaultreaction $SG
+defaultreaction $SG 999999999
+defaultreaction $G $M2 $BID
+defaultreaction $CH 1 2 3
+defaultreaction $BID 0
+echo === delchatphoto
+delchatphoto $SG
+delchatphoto $SG 999999999
+delchatphoto $G $M2 $BID
+delchatphoto $CH 1 2 3
+delchatphoto $BID 0
+echo === deletechat
+deletechat $SG
+deletechat $SG 999999999
+deletechat $G $M2 $BID
+deletechat $CH 1 2 3
+deletechat $BID 0
+echo === deletehistory
+deletehistory $SG
+deletehistory $SG 999999999
+deletehistory $G $M2 $BID
+deletehistory $CH 1 2 3
+deletehistory $BID 0
+echo === diceinfo
+diceinfo $SG
+diceinfo $SG 999999999
+diceinfo $G $M2 $BID
+diceinfo $CH 1 2 3
+diceinfo $BID 0
+echo === download
+download $SG
+download $SG 999999999
+download $G $M2 $BID
+download $CH 1 2 3
+download $BID 0
+echo === downloads
+downloads $SG
+downloads $SG 999999999
+downloads $G $M2 $BID
+downloads $CH 1 2 3
+downloads $BID 0
+echo === draft
+draft $SG
+draft $SG 999999999
+draft $G $M2 $BID
+draft $CH 1 2 3
+draft $BID 0
+echo === edit
+edit $SG
+edit $SG 999999999
+edit $G $M2 $BID
+edit $CH 1 2 3
+edit $BID 0
+echo === editcaption
+editcaption $SG
+editcaption $SG 999999999
+editcaption $G $M2 $BID
+editcaption $CH 1 2 3
+editcaption $BID 0
+echo === editlive
+editlive $SG
+editlive $SG 999999999
+editlive $G $M2 $BID
+editlive $CH 1 2 3
+editlive $BID 0
+echo === editmarkup
+editmarkup $SG
+editmarkup $SG 999999999
+editmarkup $G $M2 $BID
+editmarkup $CH 1 2 3
+editmarkup $BID 0
+echo === editmedia
+editmedia $SG
+editmedia $SG 999999999
+editmedia $G $M2 $BID
+editmedia $CH 1 2 3
+editmedia $BID 0
+echo === ephemeral
+ephemeral $SG
+ephemeral $SG 999999999
+ephemeral $G $M2 $BID
+ephemeral $CH 1 2 3
+ephemeral $BID 0
+echo === fileinfo
+fileinfo $SG
+fileinfo $SG 999999999
+fileinfo $G $M2 $BID
+fileinfo $CH 1 2 3
+fileinfo $BID 0
+echo === findphone
+findphone $SG
+findphone $SG 999999999
+findphone $G $M2 $BID
+findphone $CH 1 2 3
+findphone $BID 0
+echo === forward
+forward $SG
+forward $SG 999999999
+forward $G $M2 $BID
+forward $CH 1 2 3
+forward $BID 0
+echo === hidebar
+hidebar $SG
+hidebar $SG 999999999
+hidebar $G $M2 $BID
+hidebar $CH 1 2 3
+hidebar $BID 0
+echo === history
+history $SG
+history $SG 999999999
+history $G $M2 $BID
+history $CH 1 2 3
+history $BID 0
+echo === inactive
+inactive $SG
+inactive $SG 999999999
+inactive $G $M2 $BID
+inactive $CH 1 2 3
+inactive $BID 0
+echo === info
+info $SG
+info $SG 999999999
+info $G $M2 $BID
+info $CH 1 2 3
+info $BID 0
+echo === inline
+inline $SG
+inline $SG 999999999
+inline $G $M2 $BID
+inline $CH 1 2 3
+inline $BID 0
+echo === instantview
+instantview $SG
+instantview $SG 999999999
+instantview $G $M2 $BID
+instantview $CH 1 2 3
+instantview $BID 0
+echo === joinrequests
+joinrequests $SG
+joinrequests $SG 999999999
+joinrequests $G $M2 $BID
+joinrequests $CH 1 2 3
+joinrequests $BID 0
+echo === keyboard
+keyboard $SG
+keyboard $SG 999999999
+keyboard $G $M2 $BID
+keyboard $CH 1 2 3
+keyboard $BID 0
+echo === link
+link $SG
+link $SG 999999999
+link $G $M2 $BID
+link $CH 1 2 3
+link $BID 0
+echo === linkinfo
+linkinfo $SG
+linkinfo $SG 999999999
+linkinfo $G $M2 $BID
+linkinfo $CH 1 2 3
+linkinfo $BID 0
+echo === linkpreview
+linkpreview $SG
+linkpreview $SG 999999999
+linkpreview $G $M2 $BID
+linkpreview $CH 1 2 3
+linkpreview $BID 0
+echo === managedbot
+managedbot $SG
+managedbot $SG 999999999
+managedbot $G $M2 $BID
+managedbot $CH 1 2 3
+managedbot $BID 0
+echo === markread
+markread $SG
+markread $SG 999999999
+markread $G $M2 $BID
+markread $CH 1 2 3
+markread $BID 0
+echo === me
+me $SG
+me $SG 999999999
+me $G $M2 $BID
+me $CH 1 2 3
+me $BID 0
+echo === member
+member $SG
+member $SG 999999999
+member $G $M2 $BID
+member $CH 1 2 3
+member $BID 0
+echo === members
+members $SG
+members $SG 999999999
+members $G $M2 $BID
+members $CH 1 2 3
+members $BID 0
+echo === mentions
+mentions $SG
+mentions $SG 999999999
+mentions $G $M2 $BID
+mentions $CH 1 2 3
+mentions $BID 0
+echo === menu
+menu $SG
+menu $SG 999999999
+menu $G $M2 $BID
+menu $CH 1 2 3
+menu $BID 0
+echo === message
+message $SG
+message $SG 999999999
+message $G $M2 $BID
+message $CH 1 2 3
+message $BID 0
+echo === mypublic
+mypublic $SG
+mypublic $SG 999999999
+mypublic $G $M2 $BID
+mypublic $CH 1 2 3
+mypublic $BID 0
+echo === open
+open $SG
+open $SG 999999999
+open $G $M2 $BID
+open $CH 1 2 3
+open $BID 0
+echo === opencontent
+opencontent $SG
+opencontent $SG 999999999
+opencontent $G $M2 $BID
+opencontent $CH 1 2 3
+opencontent $BID 0
+echo === operator
+operator $SG
+operator $SG 999999999
+operator $G $M2 $BID
+operator $CH 1 2 3
+operator $BID 0
+echo === phoneinfo
+phoneinfo $SG
+phoneinfo $SG 999999999
+phoneinfo $G $M2 $BID
+phoneinfo $CH 1 2 3
+phoneinfo $BID 0
+echo === photos
+photos $SG
+photos $SG 999999999
+photos $G $M2 $BID
+photos $CH 1 2 3
+photos $BID 0
+echo === pinned
+pinned $SG
+pinned $SG 999999999
+pinned $G $M2 $BID
+pinned $CH 1 2 3
+pinned $BID 0
+echo === poll
+poll $SG
+poll $SG 999999999
+poll $G $M2 $BID
+poll $CH 1 2 3
+poll $BID 0
+echo === pollinfo
+pollinfo $SG
+pollinfo $SG 999999999
+pollinfo $G $M2 $BID
+pollinfo $CH 1 2 3
+pollinfo $BID 0
+echo === pollopt
+pollopt $SG
+pollopt $SG 999999999
+pollopt $G $M2 $BID
+pollopt $CH 1 2 3
+pollopt $BID 0
+echo === position
+position $SG
+position $SG 999999999
+position $G $M2 $BID
+position $CH 1 2 3
+position $BID 0
+echo === positions
+positions $SG
+positions $SG 999999999
+positions $G $M2 $BID
+positions $CH 1 2 3
+positions $BID 0
+echo === preparedbutton
+preparedbutton $SG
+preparedbutton $SG 999999999
+preparedbutton $G $M2 $BID
+preparedbutton $CH 1 2 3
+preparedbutton $BID 0
+echo === press
+press $SG
+press $SG 999999999
+press $G $M2 $BID
+press $CH 1 2 3
+press $BID 0
+echo === pressurl
+pressurl $SG
+pressurl $SG 999999999
+pressurl $G $M2 $BID
+pressurl $CH 1 2 3
+pressurl $BID 0
+echo === preview
+preview $SG
+preview $SG 999999999
+preview $G $M2 $BID
+preview $CH 1 2 3
+preview $BID 0
+echo === props
+props $SG
+props $SG 999999999
+props $G $M2 $BID
+props $CH 1 2 3
+props $BID 0
+echo === react
+react $SG
+react $SG 999999999
+react $G $M2 $BID
+react $CH 1 2 3
+react $BID 0
+echo === reactionanim
+reactionanim $SG
+reactionanim $SG 999999999
+reactionanim $G $M2 $BID
+reactionanim $CH 1 2 3
+reactionanim $BID 0
+echo === reactions
+reactions $SG
+reactions $SG 999999999
+reactions $G $M2 $BID
+reactions $CH 1 2 3
+reactions $BID 0
+echo === readdate
+readdate $SG
+readdate $SG 999999999
+readdate $G $M2 $BID
+readdate $CH 1 2 3
+readdate $BID 0
+echo === readmentions
+readmentions $SG
+readmentions $SG 999999999
+readmentions $G $M2 $BID
+readmentions $CH 1 2 3
+readmentions $BID 0
+echo === recentfound
+recentfound $SG
+recentfound $SG 999999999
+recentfound $G $M2 $BID
+recentfound $CH 1 2 3
+recentfound $BID 0
+echo === replied
+replied $SG
+replied $SG 999999999
+replied $G $M2 $BID
+replied $CH 1 2 3
+replied $BID 0
+echo === replies
+replies $SG
+replies $SG 999999999
+replies $G $M2 $BID
+replies $CH 1 2 3
+replies $BID 0
+echo === reply
+reply $SG
+reply $SG 999999999
+reply $G $M2 $BID
+reply $CH 1 2 3
+reply $BID 0
+echo === retract
+retract $SG
+retract $SG 999999999
+retract $G $M2 $BID
+retract $CH 1 2 3
+retract $BID 0
+echo === search
+search $SG
+search $SG 999999999
+search $G $M2 $BID
+search $CH 1 2 3
+search $BID 0
+echo === searchall
+searchall $SG
+searchall $SG 999999999
+searchall $G $M2 $BID
+searchall $CH 1 2 3
+searchall $BID 0
+echo === searchposts
+searchposts $SG
+searchposts $SG 999999999
+searchposts $G $M2 $BID
+searchposts $CH 1 2 3
+searchposts $BID 0
+echo === searchsent
+searchsent $SG
+searchsent $SG 999999999
+searchsent $G $M2 $BID
+searchsent $CH 1 2 3
+searchsent $BID 0
+echo === send
+send $SG
+send $SG 999999999
+send $G $M2 $BID
+send $CH 1 2 3
+send $BID 0
+echo === sendanimation
+sendanimation $SG
+sendanimation $SG 999999999
+sendanimation $G $M2 $BID
+sendanimation $CH 1 2 3
+sendanimation $BID 0
+echo === sendas
+sendas $SG
+sendas $SG 999999999
+sendas $G $M2 $BID
+sendas $CH 1 2 3
+sendas $BID 0
+echo === sendaudio
+sendaudio $SG
+sendaudio $SG 999999999
+sendaudio $G $M2 $BID
+sendaudio $CH 1 2 3
+sendaudio $BID 0
+echo === sendcontact
+sendcontact $SG
+sendcontact $SG 999999999
+sendcontact $G $M2 $BID
+sendcontact $CH 1 2 3
+sendcontact $BID 0
+echo === senddice
+senddice $SG
+senddice $SG 999999999
+senddice $G $M2 $BID
+senddice $CH 1 2 3
+senddice $BID 0
+echo === sendfile
+sendfile $SG
+sendfile $SG 999999999
+sendfile $G $M2 $BID
+sendfile $CH 1 2 3
+sendfile $BID 0
+echo === sendlocation
+sendlocation $SG
+sendlocation $SG 999999999
+sendlocation $G $M2 $BID
+sendlocation $CH 1 2 3
+sendlocation $BID 0
+echo === sendpaid
+sendpaid $SG
+sendpaid $SG 999999999
+sendpaid $G $M2 $BID
+sendpaid $CH 1 2 3
+sendpaid $BID 0
+echo === sendphoto
+sendphoto $SG
+sendphoto $SG 999999999
+sendphoto $G $M2 $BID
+sendphoto $CH 1 2 3
+sendphoto $BID 0
+echo === sendsticker
+sendsticker $SG
+sendsticker $SG 999999999
+sendsticker $G $M2 $BID
+sendsticker $CH 1 2 3
+sendsticker $BID 0
+echo === sendvenue
+sendvenue $SG
+sendvenue $SG 999999999
+sendvenue $G $M2 $BID
+sendvenue $CH 1 2 3
+sendvenue $BID 0
+echo === sendvideo
+sendvideo $SG
+sendvideo $SG 999999999
+sendvideo $G $M2 $BID
+sendvideo $CH 1 2 3
+sendvideo $BID 0
+echo === sendvideonote
+sendvideonote $SG
+sendvideonote $SG 999999999
+sendvideonote $G $M2 $BID
+sendvideonote $CH 1 2 3
+sendvideonote $BID 0
+echo === sendvoice
+sendvoice $SG
+sendvoice $SG 999999999
+sendvoice $G $M2 $BID
+sendvoice $CH 1 2 3
+sendvoice $BID 0
+echo === setmenu
+setmenu $SG
+setmenu $SG 999999999
+setmenu $G $M2 $BID
+setmenu $CH 1 2 3
+setmenu $BID 0
+echo === sharechat
+sharechat $SG
+sharechat $SG 999999999
+sharechat $G $M2 $BID
+sharechat $CH 1 2 3
+sharechat $BID 0
+echo === shareusers
+shareusers $SG
+shareusers $SG 999999999
+shareusers $G $M2 $BID
+shareusers $CH 1 2 3
+shareusers $BID 0
+echo === similar
+similar $SG
+similar $SG 999999999
+similar $G $M2 $BID
+similar $CH 1 2 3
+similar $BID 0
+echo === start
+start $SG
+start $SG 999999999
+start $G $M2 $BID
+start $CH 1 2 3
+start $BID 0
+echo === stickerset
+stickerset $SG
+stickerset $SG 999999999
+stickerset $G $M2 $BID
+stickerset $CH 1 2 3
+stickerset $BID 0
+echo === stoplive
+stoplive $SG
+stoplive $SG 999999999
+stoplive $G $M2 $BID
+stoplive $CH 1 2 3
+stoplive $BID 0
+echo === stoppoll
+stoppoll $SG
+stoppoll $SG 999999999
+stoppoll $G $M2 $BID
+stoppoll $CH 1 2 3
+stoppoll $BID 0
+echo === supergroup
+supergroup $SG
+supergroup $SG 999999999
+supergroup $G $M2 $BID
+supergroup $CH 1 2 3
+supergroup $BID 0
+echo === switchinline
+switchinline $SG
+switchinline $SG 999999999
+switchinline $G $M2 $BID
+switchinline $CH 1 2 3
+switchinline $BID 0
+echo === thread
+thread $SG
+thread $SG 999999999
+thread $G $M2 $BID
+thread $CH 1 2 3
+thread $BID 0
+echo === timezones
+timezones $SG
+timezones $SG 999999999
+timezones $G $M2 $BID
+timezones $CH 1 2 3
+timezones $BID 0
+echo === translatable
+translatable $SG
+translatable $SG 999999999
+translatable $G $M2 $BID
+translatable $CH 1 2 3
+translatable $BID 0
+echo === typing
+typing $SG
+typing $SG 999999999
+typing $G $M2 $BID
+typing $CH 1 2 3
+typing $BID 0
+echo === unarchive
+unarchive $SG
+unarchive $SG 999999999
+unarchive $G $M2 $BID
+unarchive $CH 1 2 3
+unarchive $BID 0
+echo === unblock
+unblock $SG
+unblock $SG 999999999
+unblock $G $M2 $BID
+unblock $CH 1 2 3
+unblock $BID 0
+echo === unpinall
+unpinall $SG
+unpinall $SG 999999999
+unpinall $G $M2 $BID
+unpinall $CH 1 2 3
+unpinall $BID 0
+echo === unpinchat
+unpinchat $SG
+unpinchat $SG 999999999
+unpinchat $G $M2 $BID
+unpinchat $CH 1 2 3
+unpinchat $BID 0
+echo === unreact
+unreact $SG
+unreact $SG 999999999
+unreact $G $M2 $BID
+unreact $CH 1 2 3
+unreact $BID 0
+echo === uploadfile
+uploadfile $SG
+uploadfile $SG 999999999
+uploadfile $G $M2 $BID
+uploadfile $CH 1 2 3
+uploadfile $BID 0
+echo === verified
+verified $SG
+verified $SG 999999999
+verified $G $M2 $BID
+verified $CH 1 2 3
+verified $BID 0
+echo === viewers
+viewers $SG
+viewers $SG 999999999
+viewers $G $M2 $BID
+viewers $CH 1 2 3
+viewers $BID 0
+echo === views
+views $SG
+views $SG 999999999
+views $G $M2 $BID
+views $CH 1 2 3
+views $BID 0
+echo === vote
+vote $SG
+vote $SG 999999999
+vote $G $M2 $BID
+vote $CH 1 2 3
+vote $BID 0
+echo === voters
+voters $SG
+voters $SG 999999999
+voters $G $M2 $BID
+voters $CH 1 2 3
+voters $BID 0
+echo === welcome
+welcome $SG
+welcome $SG 999999999
+welcome $G $M2 $BID
+welcome $CH 1 2 3
+welcome $BID 0
+echo === whois
+whois $SG
+whois $SG 999999999
+whois $G $M2 $BID
+whois $CH 1 2 3
+whois $BID 0

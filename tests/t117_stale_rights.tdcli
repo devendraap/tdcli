@@ -1,0 +1,93 @@
+# phone: +6570011701
+# Row 265 sweep 3: the server's own checks. TDLib refuses most forbidden actions from its cached rights before it asks the server,
+# so each case below puts B offline, changes B's rights, brings B back and sends at once with the stale rights (TC-49: the client is
+# not told when it returns). The server must refuse by its own rule, with the Telegram error names.
+account B +6570011702 --first Bob
+account C +6570011703 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570011702 hello bob
+as B wait hello bob 10
+send +6570011703 hello cy
+as C wait hello cy 10
+supergroup new Rights117 rights > SG
+group add $SG $BID
+group add $SG $CID
+sleep 1
+as B send $SG hello from bob > BM1
+send $SG a message of the owner > AM1
+as B wait a message of the owner 10
+echo --- send_photos off
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+channel restrict $SG $BID send_photos=off
+sleep 1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 2
+as B sendphoto $SG tests/data/pic1.png a photo
+as B expect re FAILED|error
+as B send $SG text is still allowed
+as B expect sent
+echo --- send_polls off
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+channel restrict $SG $BID send_polls=off
+sleep 1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 2
+as B poll $SG "A poll?" yes no
+as B expect re FAILED|error
+echo --- all sending off
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+channel restrict $SG $BID send=off
+sleep 1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 2
+as B send $SG a text that is not allowed
+as B expect re FAILED|error
+echo --- edit and delete rights: B edits his own message after the ban from sending, deletes the owner's message
+as B edit $SG $BM1 edited by bob
+as B delete $SG $AM1
+as B expect re error|deleted
+echo --- pin and rename without the right
+as B pin $SG $AM1
+as B expect re error|pinned
+as B group rename $SG Bobs title
+as B expect re error|renamed
+echo --- slow mode with stale knowledge
+channel restrict $SG $BID send=on send_photos=on send_polls=on
+sleep 1
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+channel slow $SG 30
+sleep 1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 2
+as B send $SG first with slow mode
+# the server answers SLOWMODE_WAIT_30; TDLib keeps the message pending and retries after the wait (no result within the 20 s)
+as B send $SG second with slow mode at once
+as B expect re pending
+echo --- banned while offline
+channel slow $SG 0
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+ban $SG $BID
+sleep 1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 2
+as B send $SG a message from a banned user
+as B expect re FAILED|error
+echo --- a basic group: kicked while offline
+unban $SG $BID
+group new Basic117 $BID $CID > G
+as B wait * group created 10
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+group kick $G $BID
+sleep 1
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 2
+as B send $G a message from a removed member
+as B expect re FAILED|error

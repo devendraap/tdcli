@@ -12,7 +12,7 @@ flush() {
 }
 for s in "$HERE"/t*.tdcli; do
   k=$((1 + $(grep -c '^account ' "$s")))
-  [ $((n + k)) -gt "$LIMIT" ] && flush
+  [ $((n + k)) -gt "$LIMIT" ] && [ "$(basename "$s")" != t21_replay.tdcli ] && flush   # t21 replays the recording of t20: same batch
   batch+=("$s"); n=$((n + k))
 done
 flush

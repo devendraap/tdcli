@@ -95,6 +95,7 @@ for S in "${SCRIPTS[@]}"; do
   t1=$(date +%s)
   grep -E "^(expect ok|EXPECT FAILED|WAIT FAILED|wait ok|waitfor ok|ERROR|CAPTURE FAILED)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.out" | sed "s/^/  /"
   if [ "$rc" -eq "$WANT" ]; then echo "$N: ok (exit $rc as wanted) in $((t1 - t0)) s"; else echo "$N: FAILED exit $rc, wanted $WANT, in $((t1 - t0)) s"; rc_all=1; fi
+  if [ "$WANT" -eq 0 ] && grep -q "^Traceback" "$RUN/$N.out"; then echo "$N: FAILED, a Python traceback is in the output"; rc_all=1; fi   # a client crash is never wanted
 done
 if [ "${NO_PTY:-0}" != 1 ] && { [ $# -eq 0 ] || [ "${FORCE_PTY:-0}" = 1 ]; }; then
   "$PY" -I "$HERE/pty_test.py" "$RUN/pty" 2>&1 | sed "s/^/  pty: /"; [ "${PIPESTATUS[0]}" -ne 0 ] && rc_all=1

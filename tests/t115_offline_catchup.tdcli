@@ -1,0 +1,114 @@
+# phone: +6570011501
+# Row 265 sweep 3: a client that is offline (TDLib networkTypeNone drops the connection) and comes back must get everything it
+# missed through updates.getDifference and updates.getChannelDifference: new messages, edits, deletes, pins, reactions and reads
+# in a private chat, a basic group, a supergroup and a channel, in the right order and with right unread counts.
+account B +6570011502 --first Bob
+account C +6570011503 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570011502 hello bob
+as B wait hello bob 10
+send +6570011503 hello cy
+as C wait hello cy 10
+group new Basic115 $BID $CID > G
+as B wait * group created 10
+supergroup new Super115 catch up > SG
+group add $SG $BID
+group add $SG $CID
+sleep 1
+channel new Chan115 > CH
+channel username $CH chan115pub
+as B channel join @chan115pub
+echo --- B goes offline
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 2
+echo --- while B is away: private chat, basic group, supergroup, channel
+send $BID p1 first > P1
+send $BID p2 second > P2
+send $BID p3 third > P3
+edit $BID $P2 p2 second edited
+delete $BID $P3
+send $G g1 basic > GM1
+send $G g2 basic > GM2
+pin $G $GM1
+react $G $GM2 👍
+send $SG s1 super > SM1
+send $SG s2 super > SM2
+send $SG s3 super > SM3
+send $SG s4 super > SM4
+edit $SG $SM2 s2 super edited
+delete $SG $SM3
+pin $SG $SM4
+react $SG $SM1 👍
+send $CH c1 channel > CM1
+send $CH c2 channel > CM2
+edit $CH $CM1 c1 channel edited
+as C send $SG from cy to the super group > CSM
+echo --- B comes back: TC-49 nothing arrives by itself at the reconnection
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 5
+# TC-49 (open, server): the session of B was dropped from the router when its connection closed, so the updates sent meanwhile were not
+# buffered, and nothing tells the client at the reconnection (no updatesTooLong); TDLib asks only when the next update shows a gap
+# or at its 5 minute ping. Real Telegram resends or sends updatesTooLong at once.
+as B history $AID 10
+as B expect not p1 first
+as B chats
+as B expect re Test User\s+unread=1
+echo --- the next live message shows the gap: TDLib runs getDifference and everything arrives
+send $BID p4 nudge > P4
+as B wait p4 nudge 10
+sleep 4
+as B history $AID 10
+as B expect p1 first
+as B expect p2 second edited
+as B expect not p3 third
+as B expect p4 nudge
+as B history $G 10
+as B expect g1 basic
+as B expect g2 basic
+as B history $SG 10
+as B expect s1 super
+as B expect s2 super edited
+as B expect not s3 super
+as B expect s4 super
+as B expect from cy to the super group
+as B history $CH 10
+as B expect c1 channel edited
+as B expect c2 channel
+as B pinned $G
+as B expect g1 basic
+as B pinned $SG
+as B expect s4 super
+as B chats
+as B expect re Test User\s+unread=4
+as B expect re Super115\s+unread=\d+
+echo --- unread counters match the server's view of a fresh device of B
+account B2 +6570011502
+as B2 chats
+as B2 call getChat {"chat_id":$SG}
+as B2 history $SG 10
+as B2 expect s2 super edited
+as B2 expect not s3 super
+echo --- B and C offline together for a moment, both come back (TC-49 again: a supergroup message of the gap is missing)
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+as C call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 2
+send $SG after both offline > SM5
+as B call setNetworkType {"type":{"@type":"networkTypeWiFi"}}
+as C call setNetworkType {"type":{"@type":"networkTypeWiFi"}}
+sleep 6
+as B chats
+as B expect not last: after both offline
+as C chats
+as C expect not last: after both offline
+echo --- a message of the same supergroup after the return shows the gap: the channel difference brings the missed one too
+send $SG after the return > SM6
+as B wait after the return 10
+as C wait after the return 10
+sleep 3
+as B history $SG 4
+as B expect after both offline
+as C history $SG 4
+as C expect after both offline

@@ -1,0 +1,804 @@
+# phone: +6570012001
+# exit: 0
+# Row 265 sweep 3: every command of the client (except those that end or change the session) with no arguments, one wrong word and
+# numbers that name nothing. Each must answer with a usage line or an error and never hang or print a Python traceback (the harness
+# greps the output of this script for `Traceback`).
+timeout 6
+me > AID
+send +6570012001 note to self
+echo === admins
+admins
+admins zzz
+admins 999999999 999999999 zzz
+echo === album
+album
+album zzz
+album 999999999 999999999 zzz
+echo === animatedemoji
+animatedemoji
+animatedemoji zzz
+animatedemoji 999999999 999999999 zzz
+echo === answerguest
+answerguest
+answerguest zzz
+answerguest 999999999 999999999 zzz
+echo === appconfig
+appconfig
+appconfig zzz
+appconfig 999999999 999999999 zzz
+echo === archive
+archive
+archive zzz
+archive 999999999 999999999 zzz
+echo === archivesettings
+archivesettings
+archivesettings zzz
+archivesettings 999999999 999999999 zzz
+echo === author
+author
+author zzz
+author 999999999 999999999 zzz
+echo === autodelete
+autodelete
+autodelete zzz
+autodelete 999999999 999999999 zzz
+echo === autodownload
+autodownload
+autodownload zzz
+autodownload 999999999 999999999 zzz
+echo === autosave
+autosave
+autosave zzz
+autosave 999999999 999999999 zzz
+echo === availablereactions
+availablereactions
+availablereactions zzz
+availablereactions 999999999 999999999 zzz
+echo === ban
+ban
+ban zzz
+ban 999999999 999999999 zzz
+echo === birthdate
+birthdate
+birthdate zzz
+birthdate 999999999 999999999 zzz
+echo === block
+block
+block zzz
+block 999999999 999999999 zzz
+echo === blocked
+blocked
+blocked zzz
+blocked 999999999 999999999 zzz
+echo === botcanwrite
+botcanwrite
+botcanwrite zzz
+botcanwrite 999999999 999999999 zzz
+echo === botcommands
+botcommands
+botcommands zzz
+botcommands 999999999 999999999 zzz
+echo === botinfo
+botinfo
+botinfo zzz
+botinfo 999999999 999999999 zzz
+echo === botrights
+botrights
+botrights zzz
+botrights 999999999 999999999 zzz
+echo === botverify
+botverify
+botverify zzz
+botverify 999999999 999999999 zzz
+echo === bydate
+bydate
+bydate zzz
+bydate 999999999 999999999 zzz
+echo === calendar
+calendar
+calendar zzz
+calendar 999999999 999999999 zzz
+echo === canceldownload
+canceldownload
+canceldownload zzz
+canceldownload 999999999 999999999 zzz
+echo === channel
+channel
+channel zzz
+channel 999999999 999999999 zzz
+echo === chatphoto
+chatphoto
+chatphoto zzz
+chatphoto 999999999 999999999 zzz
+echo === chatreactions
+chatreactions
+chatreactions zzz
+chatreactions 999999999 999999999 zzz
+echo === chats
+chats
+chats zzz
+chats 999999999 999999999 zzz
+echo === chatsearch
+chatsearch
+chatsearch zzz
+chatsearch 999999999 999999999 zzz
+echo === checklist
+checklist
+checklist zzz
+checklist 999999999 999999999 zzz
+echo === checkusername
+checkusername
+checkusername zzz
+checkusername 999999999 999999999 zzz
+echo === clearhistory
+clearhistory
+clearhistory zzz
+clearhistory 999999999 999999999 zzz
+echo === closefriends
+closefriends
+closefriends zzz
+closefriends 999999999 999999999 zzz
+echo === color
+color
+color zzz
+color 999999999 999999999 zzz
+echo === commands
+commands
+commands zzz
+commands 999999999 999999999 zzz
+echo === commongroups
+commongroups
+commongroups zzz
+commongroups 999999999 999999999 zzz
+echo === contact
+contact
+contact zzz
+contact 999999999 999999999 zzz
+echo === contacts
+contacts
+contacts zzz
+contacts 999999999 999999999 zzz
+echo === count
+count
+count zzz
+count 999999999 999999999 zzz
+echo === customemoji
+customemoji
+customemoji zzz
+customemoji 999999999 999999999 zzz
+echo === defaultreaction
+defaultreaction
+defaultreaction zzz
+defaultreaction 999999999 999999999 zzz
+echo === defaultttl
+defaultttl
+defaultttl zzz
+defaultttl 999999999 999999999 zzz
+echo === delchatphoto
+delchatphoto
+delchatphoto zzz
+delchatphoto 999999999 999999999 zzz
+echo === delete
+delete
+delete zzz
+delete 999999999 999999999 zzz
+echo === deletechat
+deletechat
+deletechat zzz
+deletechat 999999999 999999999 zzz
+echo === deletefile
+deletefile
+deletefile zzz
+deletefile 999999999 999999999 zzz
+echo === deletehistory
+deletehistory
+deletehistory zzz
+deletehistory 999999999 999999999 zzz
+echo === delphoto
+delphoto
+delphoto zzz
+delphoto 999999999 999999999 zzz
+echo === delreactions
+delreactions
+delreactions zzz
+delreactions 999999999 999999999 zzz
+echo === describe
+describe
+describe zzz
+describe 999999999 999999999 zzz
+echo === diceinfo
+diceinfo
+diceinfo zzz
+diceinfo 999999999 999999999 zzz
+echo === discussion
+discussion
+discussion zzz
+discussion 999999999 999999999 zzz
+echo === download
+download
+download zzz
+download 999999999 999999999 zzz
+echo === downloads
+downloads
+downloads zzz
+downloads 999999999 999999999 zzz
+echo === draft
+draft
+draft zzz
+draft 999999999 999999999 zzz
+echo === drafts
+drafts
+drafts zzz
+drafts 999999999 999999999 zzz
+echo === edit
+edit
+edit zzz
+edit 999999999 999999999 zzz
+echo === editcaption
+editcaption
+editcaption zzz
+editcaption 999999999 999999999 zzz
+echo === editlive
+editlive
+editlive zzz
+editlive 999999999 999999999 zzz
+echo === editmarkup
+editmarkup
+editmarkup zzz
+editmarkup 999999999 999999999 zzz
+echo === editmedia
+editmedia
+editmedia zzz
+editmedia 999999999 999999999 zzz
+echo === emojistatus
+emojistatus
+emojistatus zzz
+emojistatus 999999999 999999999 zzz
+echo === ephemeral
+ephemeral
+ephemeral zzz
+ephemeral 999999999 999999999 zzz
+echo === fileinfo
+fileinfo
+fileinfo zzz
+fileinfo 999999999 999999999 zzz
+echo === findphone
+findphone
+findphone zzz
+findphone 999999999 999999999 zzz
+echo === folder
+folder
+folder zzz
+folder 999999999 999999999 zzz
+echo === forward
+forward
+forward zzz
+forward 999999999 999999999 zzz
+echo === group
+group
+group zzz
+group 999999999 999999999 zzz
+echo === hidebar
+hidebar
+hidebar zzz
+hidebar 999999999 999999999 zzz
+echo === history
+history
+history zzz
+history 999999999 999999999 zzz
+echo === inactive
+inactive
+inactive zzz
+inactive 999999999 999999999 zzz
+echo === info
+info
+info zzz
+info 999999999 999999999 zzz
+echo === inline
+inline
+inline zzz
+inline 999999999 999999999 zzz
+echo === instantview
+instantview
+instantview zzz
+instantview 999999999 999999999 zzz
+echo === joinrequests
+joinrequests
+joinrequests zzz
+joinrequests 999999999 999999999 zzz
+echo === keyboard
+keyboard
+keyboard zzz
+keyboard 999999999 999999999 zzz
+echo === kick
+kick
+kick zzz
+kick 999999999 999999999 zzz
+echo === lang
+lang
+lang zzz
+lang 999999999 999999999 zzz
+echo === link
+link
+link zzz
+link 999999999 999999999 zzz
+echo === linkinfo
+linkinfo
+linkinfo zzz
+linkinfo 999999999 999999999 zzz
+echo === linkpreview
+linkpreview
+linkpreview zzz
+linkpreview 999999999 999999999 zzz
+echo === maintab
+maintab
+maintab zzz
+maintab 999999999 999999999 zzz
+echo === managedbot
+managedbot
+managedbot zzz
+managedbot 999999999 999999999 zzz
+echo === markread
+markread
+markread zzz
+markread 999999999 999999999 zzz
+echo === markunread
+markunread
+markunread zzz
+markunread 999999999 999999999 zzz
+echo === me
+me
+me zzz
+me 999999999 999999999 zzz
+echo === member
+member
+member zzz
+member 999999999 999999999 zzz
+echo === members
+members
+members zzz
+members 999999999 999999999 zzz
+echo === mentions
+mentions
+mentions zzz
+mentions 999999999 999999999 zzz
+echo === menu
+menu
+menu zzz
+menu 999999999 999999999 zzz
+echo === message
+message
+message zzz
+message 999999999 999999999 zzz
+echo === music
+music
+music zzz
+music 999999999 999999999 zzz
+echo === mute
+mute
+mute zzz
+mute 999999999 999999999 zzz
+echo === mypublic
+mypublic
+mypublic zzz
+mypublic 999999999 999999999 zzz
+echo === netstats
+netstats
+netstats zzz
+netstats 999999999 999999999 zzz
+echo === notify
+notify
+notify zzz
+notify 999999999 999999999 zzz
+echo === open
+open
+open zzz
+open 999999999 999999999 zzz
+echo === opencontent
+opencontent
+opencontent zzz
+opencontent 999999999 999999999 zzz
+echo === operator
+operator
+operator zzz
+operator 999999999 999999999 zzz
+echo === option
+option
+option zzz
+option 999999999 999999999 zzz
+echo === ownedbots
+ownedbots
+ownedbots zzz
+ownedbots 999999999 999999999 zzz
+echo === password
+password
+password zzz
+password 999999999 999999999 zzz
+echo === permissions
+permissions
+permissions zzz
+permissions 999999999 999999999 zzz
+echo === phoneinfo
+phoneinfo
+phoneinfo zzz
+phoneinfo 999999999 999999999 zzz
+echo === photos
+photos
+photos zzz
+photos 999999999 999999999 zzz
+echo === pin
+pin
+pin zzz
+pin 999999999 999999999 zzz
+echo === pinchat
+pinchat
+pinchat zzz
+pinchat 999999999 999999999 zzz
+echo === pinned
+pinned
+pinned zzz
+pinned 999999999 999999999 zzz
+echo === poll
+poll
+poll zzz
+poll 999999999 999999999 zzz
+echo === pollinfo
+pollinfo
+pollinfo zzz
+pollinfo 999999999 999999999 zzz
+echo === pollopt
+pollopt
+pollopt zzz
+pollopt 999999999 999999999 zzz
+echo === position
+position
+position zzz
+position 999999999 999999999 zzz
+echo === positions
+positions
+positions zzz
+positions 999999999 999999999 zzz
+echo === preparedbutton
+preparedbutton
+preparedbutton zzz
+preparedbutton 999999999 999999999 zzz
+echo === press
+press
+press zzz
+press 999999999 999999999 zzz
+echo === pressurl
+pressurl
+pressurl zzz
+pressurl 999999999 999999999 zzz
+echo === preview
+preview
+preview zzz
+preview 999999999 999999999 zzz
+echo === privacy
+privacy
+privacy zzz
+privacy 999999999 999999999 zzz
+echo === props
+props
+props zzz
+props 999999999 999999999 zzz
+echo === protect
+protect
+protect zzz
+protect 999999999 999999999 zzz
+echo === proxy
+proxy
+proxy zzz
+proxy 999999999 999999999 zzz
+echo === purge
+purge
+purge zzz
+purge 999999999 999999999 zzz
+echo === react
+react
+react zzz
+react 999999999 999999999 zzz
+echo === reactionanim
+reactionanim
+reactionanim zzz
+reactionanim 999999999 999999999 zzz
+echo === reactions
+reactions
+reactions zzz
+reactions 999999999 999999999 zzz
+echo === read
+read
+read zzz
+read 999999999 999999999 zzz
+echo === readdate
+readdate
+readdate zzz
+readdate 999999999 999999999 zzz
+echo === readmentions
+readmentions
+readmentions zzz
+readmentions 999999999 999999999 zzz
+echo === readreactions
+readreactions
+readreactions zzz
+readreactions 999999999 999999999 zzz
+echo === recent
+recent
+recent zzz
+recent 999999999 999999999 zzz
+echo === recentfound
+recentfound
+recentfound zzz
+recentfound 999999999 999999999 zzz
+echo === registerdevice
+registerdevice
+registerdevice zzz
+registerdevice 999999999 999999999 zzz
+echo === replied
+replied
+replied zzz
+replied 999999999 999999999 zzz
+echo === replies
+replies
+replies zzz
+replies 999999999 999999999 zzz
+echo === reply
+reply
+reply zzz
+reply 999999999 999999999 zzz
+echo === report
+report
+report zzz
+report 999999999 999999999 zzz
+echo === reportreaction
+reportreaction
+reportreaction zzz
+reportreaction 999999999 999999999 zzz
+echo === retract
+retract
+retract zzz
+retract 999999999 999999999 zzz
+echo === saved
+saved
+saved zzz
+saved 999999999 999999999 zzz
+echo === savedgifs
+savedgifs
+savedgifs zzz
+savedgifs 999999999 999999999 zzz
+echo === search
+search
+search zzz
+search 999999999 999999999 zzz
+echo === searchall
+searchall
+searchall zzz
+searchall 999999999 999999999 zzz
+echo === searchposts
+searchposts
+searchposts zzz
+searchposts 999999999 999999999 zzz
+echo === searchsent
+searchsent
+searchsent zzz
+searchsent 999999999 999999999 zzz
+echo === send
+send
+send zzz
+send 999999999 999999999 zzz
+echo === sendanimation
+sendanimation
+sendanimation zzz
+sendanimation 999999999 999999999 zzz
+echo === sendas
+sendas
+sendas zzz
+sendas 999999999 999999999 zzz
+echo === sendaudio
+sendaudio
+sendaudio zzz
+sendaudio 999999999 999999999 zzz
+echo === sendcontact
+sendcontact
+sendcontact zzz
+sendcontact 999999999 999999999 zzz
+echo === senddice
+senddice
+senddice zzz
+senddice 999999999 999999999 zzz
+echo === sendfile
+sendfile
+sendfile zzz
+sendfile 999999999 999999999 zzz
+echo === sendlocation
+sendlocation
+sendlocation zzz
+sendlocation 999999999 999999999 zzz
+echo === sendpaid
+sendpaid
+sendpaid zzz
+sendpaid 999999999 999999999 zzz
+echo === sendphoto
+sendphoto
+sendphoto zzz
+sendphoto 999999999 999999999 zzz
+echo === sendsticker
+sendsticker
+sendsticker zzz
+sendsticker 999999999 999999999 zzz
+echo === sendvenue
+sendvenue
+sendvenue zzz
+sendvenue 999999999 999999999 zzz
+echo === sendvideo
+sendvideo
+sendvideo zzz
+sendvideo 999999999 999999999 zzz
+echo === sendvideonote
+sendvideonote
+sendvideonote zzz
+sendvideonote 999999999 999999999 zzz
+echo === sendvoice
+sendvoice
+sendvoice zzz
+sendvoice 999999999 999999999 zzz
+echo === sessions
+sessions
+sessions zzz
+sessions 999999999 999999999 zzz
+echo === setbio
+setbio
+setbio zzz
+setbio 999999999 999999999 zzz
+echo === setmenu
+setmenu
+setmenu zzz
+setmenu 999999999 999999999 zzz
+echo === setname
+setname
+setname zzz
+setname 999999999 999999999 zzz
+echo === setphoto
+setphoto
+setphoto zzz
+setphoto 999999999 999999999 zzz
+echo === setusername
+setusername
+setusername zzz
+setusername 999999999 999999999 zzz
+echo === sharechat
+sharechat
+sharechat zzz
+sharechat 999999999 999999999 zzz
+echo === shareusers
+shareusers
+shareusers zzz
+shareusers 999999999 999999999 zzz
+echo === similar
+similar
+similar zzz
+similar 999999999 999999999 zzz
+echo === start
+start
+start zzz
+start 999999999 999999999 zzz
+echo === stickers
+stickers
+stickers zzz
+stickers 999999999 999999999 zzz
+echo === stickerset
+stickerset
+stickerset zzz
+stickerset 999999999 999999999 zzz
+echo === stoplive
+stoplive
+stoplive zzz
+stoplive 999999999 999999999 zzz
+echo === stoppoll
+stoppoll
+stoppoll zzz
+stoppoll 999999999 999999999 zzz
+echo === storage
+storage
+storage zzz
+storage 999999999 999999999 zzz
+echo === supergroup
+supergroup
+supergroup zzz
+supergroup 999999999 999999999 zzz
+echo === switchinline
+switchinline
+switchinline zzz
+switchinline 999999999 999999999 zzz
+echo === thread
+thread
+thread zzz
+thread 999999999 999999999 zzz
+echo === timezones
+timezones
+timezones zzz
+timezones 999999999 999999999 zzz
+echo === topchats
+topchats
+topchats zzz
+topchats 999999999 999999999 zzz
+echo === topic
+topic
+topic zzz
+topic 999999999 999999999 zzz
+echo === translatable
+translatable
+translatable zzz
+translatable 999999999 999999999 zzz
+echo === ttl
+ttl
+ttl zzz
+ttl 999999999 999999999 zzz
+echo === typing
+typing
+typing zzz
+typing 999999999 999999999 zzz
+echo === unarchive
+unarchive
+unarchive zzz
+unarchive 999999999 999999999 zzz
+echo === unban
+unban
+unban zzz
+unban 999999999 999999999 zzz
+echo === unblock
+unblock
+unblock zzz
+unblock 999999999 999999999 zzz
+echo === unpin
+unpin
+unpin zzz
+unpin 999999999 999999999 zzz
+echo === unpinall
+unpinall
+unpinall zzz
+unpinall 999999999 999999999 zzz
+echo === unpinchat
+unpinchat
+unpinchat zzz
+unpinchat 999999999 999999999 zzz
+echo === unreact
+unreact
+unreact zzz
+unreact 999999999 999999999 zzz
+echo === uploadfile
+uploadfile
+uploadfile zzz
+uploadfile 999999999 999999999 zzz
+echo === usernames
+usernames
+usernames zzz
+usernames 999999999 999999999 zzz
+echo === verified
+verified
+verified zzz
+verified 999999999 999999999 zzz
+echo === viewers
+viewers
+viewers zzz
+viewers 999999999 999999999 zzz
+echo === views
+views
+views zzz
+views 999999999 999999999 zzz
+echo === vote
+vote
+vote zzz
+vote 999999999 999999999 zzz
+echo === voters
+voters
+voters zzz
+voters 999999999 999999999 zzz
+echo === welcome
+welcome
+welcome zzz
+welcome 999999999 999999999 zzz
+echo === whois
+whois
+whois zzz
+whois 999999999 999999999 zzz

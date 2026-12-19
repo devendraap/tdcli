@@ -1,0 +1,137 @@
+# phone: +6570011901
+# Row 265 sweep 3: does a change of an administrator reach another member LIVE? TDLib's getChat and getSupergroup answer from the
+# local state, so each check below reads the state of B right after A's change, without B asking the server. A basic group, a
+# supergroup, a forum supergroup and a channel; title, photo, permissions, protected content, auto-delete, available reactions,
+# username, sign messages, join to send, forum, pinned message, B's own status (admin, restricted, banned, left).
+account B +6570011902 --first Bob
+account C +6570011903 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570011902 hello bob
+as B wait hello bob 10
+send +6570011903 hello cy
+as C wait hello cy 10
+echo --- basic group
+group new Basic119 $BID $CID > G
+as B wait * group created 10
+sleep 1
+group rename $G Basic119 renamed
+sleep 2
+as B call getChat {"chat_id":$G}
+as B expect Basic119 renamed
+chatphoto $G tests/data/pic1.png
+sleep 2
+as B call getChat {"chat_id":$G}
+as B expect re "photo": \{
+permissions $G send_photos=off pin=off
+sleep 2
+as B call getChat {"chat_id":$G}
+as B expect re "can_send_photos": false
+protect $G on
+sleep 2
+as B call getChat {"chat_id":$G}
+as B expect "has_protected_content": true
+autodelete $G 86400
+sleep 2
+as B call getChat {"chat_id":$G}
+as B expect re "message_auto_delete_time": 86400
+chatreactions $G 👍
+sleep 2
+as B call getChat {"chat_id":$G}
+as B expect chatAvailableReactionsSome
+send $G pinned one > GP1
+pin $G $GP1
+sleep 2
+as B pinned $G
+as B expect pinned one
+echo --- supergroup
+supergroup new Super119 settings > SG
+group add $SG $BID
+group add $SG $CID
+sleep 1
+group rename $SG Super119 renamed
+sleep 2
+as B call getChat {"chat_id":$SG}
+as B expect Super119 renamed
+channel username $SG super119pub
+sleep 2
+as B call getChat {"chat_id":$SG}
+call getChat {"chat_id":$SG}
+capture SGID re "supergroup_id": (\d+)
+as B call getSupergroup {"supergroup_id":$SGID}
+as B expect super119pub
+channel jointosend $SG on
+channel joinrequest $SG on
+sleep 2
+as B call getSupergroup {"supergroup_id":$SGID}
+as B expect "join_to_send_messages": true
+as B expect "join_by_request": true
+channel jointosend $SG off
+channel joinrequest $SG off
+chatphoto $SG tests/data/pic2.png
+protect $SG on
+autodelete $SG 604800
+permissions $SG send_polls=off send_videos=off
+sleep 2
+as B call getChat {"chat_id":$SG}
+as B expect re "message_auto_delete_time": 604800
+as B expect "has_protected_content": true
+as B expect re "can_send_polls": false
+as B expect re "photo": \{
+echo --- B's own status changes arrive at once
+channel promote $SG $BID info delete pin
+sleep 2
+as B call getSupergroup {"supergroup_id":$SGID}
+as B expect chatMemberStatusAdministrator
+channel demote $SG $BID
+channel restrict $SG $BID send=off
+sleep 2
+as B call getSupergroup {"supergroup_id":$SGID}
+as B expect chatMemberStatusRestricted
+ban $SG $BID
+sleep 2
+as B call getSupergroup {"supergroup_id":$SGID}
+as B expect chatMemberStatusBanned
+unban $SG $BID
+sleep 2
+as B call getSupergroup {"supergroup_id":$SGID}
+as B expect re chatMemberStatus(Left|Member)
+echo --- a forum
+channel forum $SG on
+sleep 2
+as C call getSupergroup {"supergroup_id":$SGID}
+as C expect "is_forum": true
+topic new $SG Topic One
+sleep 2
+as C topic list $SG
+as C expect Topic One
+channel forum $SG off
+sleep 2
+as C call getSupergroup {"supergroup_id":$SGID}
+as C expect "is_forum": false
+echo --- a channel: sign messages, username, description, photo, title
+channel new Chan119 about > CH
+channel username $CH chan119pub
+as C channel join @chan119pub
+sleep 1
+call getChat {"chat_id":$CH}
+capture CHID re "supergroup_id": (\d+)
+channel sign $CH on
+group rename $CH Chan119 renamed
+describe $CH A new description
+chatphoto $CH tests/data/pic3.jpg
+sleep 2
+as C call getChat {"chat_id":$CH}
+as C expect Chan119 renamed
+as C expect re "photo": \{
+as C call getSupergroup {"supergroup_id":$CHID}
+as C expect "sign_messages": true
+channel username $CH -
+sleep 2
+as C call getSupergroup {"supergroup_id":$CHID}
+as C expect not chan119pub
+echo --- B leaves the basic group, C sees the member list change
+as B group leave $G
+sleep 2
+as C call getBasicGroupFullInfo {"basic_group_id":1}

@@ -1,0 +1,36 @@
+# phone: +6570011401
+# Row 265 sweep 3 (coverage step): Native methods of bots and of the Config service that nothing reached: bots.getBotMenuButton
+# (getMenuButton), bots.checkUsername (checkChatUsername of a bot chat), help.setBotUpdatesStatus (a bot), help.saveAppLog,
+# help.getNearestDc (getCountryCode), help.acceptTermsOfService, account.unregisterDevice (a second registerDevice replaces the first).
+account B +6570011402 --first Bob
+as B me > BID
+me > AID
+send +6570011402 hello bob
+as B wait hello bob 10
+echo --- a bot of the user
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Misc Bot
+wait choose a username 15
+send @BotFather tdclimisc114bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+echo --- bots.getBotMenuButton, bots.checkUsername (the owner checks a new name for the bot)
+as B call getMenuButton {"user_id":$BOTID}
+call getMenuButton {"user_id":$BOTID}
+open $BOTID
+call checkChatUsername {"chat_id":$BOTID,"username":"tdclimisc114b2bot"}
+call checkChatUsername {"chat_id":$BOTID,"username":"tdclimisc114bot"}
+call checkChatUsername {"chat_id":$BOTID,"username":"notabot114"}
+echo --- a bot reports that its updates are processed (help.setBotUpdatesStatus)
+as bot call setBotUpdatesStatus {"pending_update_count":0,"error_message":""}
+as bot call setBotUpdatesStatus {"pending_update_count":5,"error_message":"tdcli test"}
+echo --- app log, nearest data center, terms of service
+call saveApplicationLogEvent {"type":"tdcli112","chat_id":0,"data":{"@type":"jsonValueString","value":"coverage"}}
+call getCountryCode
+call acceptTermsOfService {"terms_of_service_id":"none"}
+echo --- a second device token replaces the first (account.unregisterDevice)
+registerdevice fcm-token-114a
+registerdevice fcm-token-114b

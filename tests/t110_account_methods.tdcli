@@ -1,0 +1,77 @@
+# phone: +6570011001
+# node: HORN_NODE_FRESH_RESET_GUARD_SECS=0
+# Row 265 sweep 3 (coverage step): Native account methods that no earlier script reached, through the TDLib request that sends
+# each: account.checkUsername (checkChatUsername of oneself), account.resetAuthorization (terminateSession),
+# account.toggleUsername and reorderUsernames, resendPasswordEmail and cancelPasswordEmail, getAutoDownloadSettings,
+# account.updateEmojiStatus and clearRecentEmojiStatuses, the three web browser settings methods, contacts.resetSaved,
+# contacts.deleteByPhones (changeImportedContacts), messages.hidePeerSettingsBar (removeChatActionBar),
+# help.dismissSuggestion (hideSuggestedAction), account.sendConfirmPhoneCode and confirmPhone (sendPhoneNumberCode with
+# the confirmation type, checkPhoneNumberCode), account.get/setContactSignUpNotification.
+account B +6570011002 --first Bob
+as B me > BID
+me > AID
+send +6570011002 hello bob
+as B wait hello bob 10
+echo --- checkChatUsername of oneself (account.checkUsername)
+open $AID
+call checkChatUsername {"chat_id":$AID,"username":"tdcli110free"}
+expect checkChatUsernameResultOk
+call checkChatUsername {"chat_id":$AID,"username":"ab"}
+expect checkChatUsernameResultUsernameInvalid
+call checkChatUsername {"chat_id":$AID,"username":"1abc_def"}
+expect checkChatUsernameResultUsernameInvalid
+setusername tdcli110own
+call checkChatUsername {"chat_id":$AID,"username":"tdcli110own"}
+expect checkChatUsernameResultOk
+as B setusername tdcli110bob
+call checkChatUsername {"chat_id":$AID,"username":"tdcli110bob"}
+expect checkChatUsernameResultUsernameOccupied
+echo --- toggleUsernameIsActive and reorderActiveUsernames (the one username is not collectible)
+call toggleUsernameIsActive {"username":"tdcli110own","is_active":false}
+call reorderActiveUsernames {"usernames":["tdcli110own"]}
+call reorderActiveUsernames {"usernames":["nonesuch110"]}
+echo --- second device and terminateSession (account.resetAuthorization)
+account A2 +6570011001
+sessions
+capture SID re ^(\d+)  tdcli   0
+terminate $SID
+expect terminated
+sessions
+expect 1 session(s)
+echo --- recovery email: resend and cancel (no pending address)
+call resendRecoveryEmailAddressCode
+call cancelRecoveryEmailAddressVerification
+password set pw110 hint --email tdcli110@example.org
+call getPasswordState
+# AA12: a second resend within 60 s of the first mail is FLOOD_WAIT_60; TDLib waits it out, so the call is cut at 3 s
+timeout 3
+call resendRecoveryEmailAddressCode
+timeout 20
+call cancelRecoveryEmailAddressVerification
+call getPasswordState
+password remove pw110
+echo --- auto-download presets, emoji status (not Premium), web browser settings
+call getAutoDownloadSettingsPresets
+expect autoDownloadSettingsPresets
+call setEmojiStatus {"emoji_status":{"@type":"emojiStatus","type":{"@type":"emojiStatusTypeCustomEmoji","custom_emoji_id":"5368324170671202286"},"expiration_date":0}}
+call clearRecentEmojiStatuses
+call changeWebBrowserSettings {"open_external_browser":true,"display_close_button":true}
+call addWebBrowserSettingsException {"open_external_browser":false,"url":"example.org"}
+call removeWebBrowserSettingsException {"url":"example.org"}
+call removeAllWebBrowserSettingsExceptions
+echo --- imported contacts: change, clear (contacts.resetSaved), delete by phone
+call changeImportedContacts {"contacts":[{"@type":"contact","phone_number":"+6570011002","first_name":"Bobby","last_name":"","user_id":0}]}
+call changeImportedContacts {"contacts":[]}
+call clearImportedContacts
+echo --- removeChatActionBar, hideSuggestedAction
+call removeChatActionBar {"chat_id":$BID}
+call hideSuggestedAction {"action":{"@type":"suggestedActionCheckPassword"}}
+call hideSuggestedAction {"action":{"@type":"suggestedActionCheckPhoneNumber"}}
+echo --- phone number confirmation: sendPhoneNumberCode with the confirmation type, checkPhoneNumberCode
+call sendPhoneNumberCode {"phone_number":"+6570011001","settings":null,"type":{"@type":"phoneNumberCodeTypeConfirmOwnership","hash":"abc"}}
+call checkPhoneNumberCode {"code":"12345"}
+echo --- contact sign-up notifications (account.getContactSignUpNotification, setContactSignUpNotification)
+option disable_contact_registered_notifications true
+option disable_contact_registered_notifications
+expect option disable_contact_registered_notifications = true
+option disable_contact_registered_notifications false

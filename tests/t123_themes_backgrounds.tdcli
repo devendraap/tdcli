@@ -1,0 +1,24 @@
+# phone: +6570012301
+# Row 265 sweep 3: chat themes, chat backgrounds, wallpapers, the remaining appearance requests. The server may refuse each (Stub or
+# Refused tier) but must answer cleanly and keep the chat usable afterwards.
+account B +6570012302 --first Bob
+as B me > BID
+me > AID
+send +6570012302 hello bob
+as B wait hello bob 10
+echo --- themes
+# messages.setChatTheme and setChatWallPaper are Refused (I-5): METHOD_INVALID
+call setChatTheme {"chat_id":$BID,"theme_name":"🏠"}
+expect METHOD_INVALID
+call setChatTheme {"chat_id":$BID,"theme_name":""}
+call getInstalledBackgrounds {"for_dark_theme":false}
+call setChatBackground {"chat_id":$BID,"background":null,"type":null,"dark_theme_dimming":0,"only_for_self":true}
+call deleteChatBackground {"chat_id":$BID,"restore_previous":false}
+call searchBackground {"name":"x"}
+call getDefaultBackgroundCustomEmojiStickers
+call getForumTopicDefaultIcons
+call getThemeParametersJsonString {"theme":{"@type":"themeParameters"}}
+echo --- the chat still works
+send $BID after the theme calls
+expect sent: message id
+as B wait after the theme calls 10

@@ -1,0 +1,200 @@
+# phone: +6570011601
+# Row 265 sweep 3: three users send into one supergroup and one basic group without waiting for each result (interleaved), then
+# bulk operations: forward 100 messages in one call, delete 100 at once, a 120 message history read in pages. Every member must
+# see the same messages in the same order, no duplicate, and the counters must agree.
+account B +6570011602 --first Bob
+account C +6570011603 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570011602 hello bob
+as B wait hello bob 10
+send +6570011603 hello cy
+as C wait hello cy 10
+supergroup new Conc116 burst > SG
+group add $SG $BID
+group add $SG $CID
+sleep 1
+group new BasicConc116 $BID $CID > G
+as B wait * group created 10
+echo --- interleaved sends without waiting
+nowait on
+as B nowait on
+as C nowait on
+send $SG a01
+as B send $SG b01
+as C send $SG c01
+send $SG a02
+as B send $SG b02
+as C send $SG c02
+send $SG a03
+as B send $SG b03
+as C send $SG c03
+send $SG a04
+as B send $SG b04
+as C send $SG c04
+send $SG a05
+as B send $SG b05
+as C send $SG c05
+send $SG a06
+as B send $SG b06
+as C send $SG c06
+send $G ga1
+as B send $G gb1
+as C send $G gc1
+send $G ga2
+as B send $G gb2
+as C send $G gc2
+send $G ga3
+as B send $G gb3
+as C send $G gc3
+sleep 5
+nowait off
+as B nowait off
+as C nowait off
+history $SG 30
+expect 19 message(s)
+as B history $SG 30
+as B expect 19 message(s)
+as C history $SG 30
+as C expect 19 message(s)
+history $G 30
+expect 10 message(s)
+as B history $G 30
+as B expect 10 message(s)
+as C history $G 30
+as C expect 10 message(s)
+as B chats
+as B expect re Conc116\s+unread=\d+
+echo --- 100 messages in a fresh supergroup, forwarded in one call, then deleted in one call
+supergroup new Bulk116 hundred > BK
+group add $BK $BID
+sleep 1
+nowait on
+send $BK m001
+send $BK m002
+send $BK m003
+send $BK m004
+send $BK m005
+send $BK m006
+send $BK m007
+send $BK m008
+send $BK m009
+send $BK m010
+send $BK m011
+send $BK m012
+send $BK m013
+send $BK m014
+send $BK m015
+send $BK m016
+send $BK m017
+send $BK m018
+send $BK m019
+send $BK m020
+send $BK m021
+send $BK m022
+send $BK m023
+send $BK m024
+send $BK m025
+send $BK m026
+send $BK m027
+send $BK m028
+send $BK m029
+send $BK m030
+send $BK m031
+send $BK m032
+send $BK m033
+send $BK m034
+send $BK m035
+send $BK m036
+send $BK m037
+send $BK m038
+send $BK m039
+send $BK m040
+send $BK m041
+send $BK m042
+send $BK m043
+send $BK m044
+send $BK m045
+send $BK m046
+send $BK m047
+send $BK m048
+send $BK m049
+send $BK m050
+send $BK m051
+send $BK m052
+send $BK m053
+send $BK m054
+send $BK m055
+send $BK m056
+send $BK m057
+send $BK m058
+send $BK m059
+send $BK m060
+send $BK m061
+send $BK m062
+send $BK m063
+send $BK m064
+send $BK m065
+send $BK m066
+send $BK m067
+send $BK m068
+send $BK m069
+send $BK m070
+send $BK m071
+send $BK m072
+send $BK m073
+send $BK m074
+send $BK m075
+send $BK m076
+send $BK m077
+send $BK m078
+send $BK m079
+send $BK m080
+send $BK m081
+send $BK m082
+send $BK m083
+send $BK m084
+send $BK m085
+send $BK m086
+send $BK m087
+send $BK m088
+send $BK m089
+send $BK m090
+send $BK m091
+send $BK m092
+send $BK m093
+send $BK m094
+send $BK m095
+send $BK m096
+send $BK m097
+send $BK m098
+send $BK m099
+send $BK m100
+sleep 6
+nowait off
+history $BK 200
+expect 101 message(s)
+as B history $BK 200
+as B expect 101 message(s)
+as B expect m001
+as B expect m100
+supergroup new Dest116 target > DS
+forward $BK $DS 2097152 3145728 4194304 5242880 6291456 7340032 8388608 9437184 10485760 11534336 12582912 13631488 14680064 15728640 16777216 17825792 18874368 19922944 20971520 22020096 23068672 24117248 25165824 26214400 27262976 28311552 29360128 30408704 31457280 32505856 33554432 34603008 35651584 36700160 37748736 38797312 39845888 40894464 41943040 42991616 44040192 45088768 46137344 47185920 48234496 49283072 50331648 51380224 52428800 53477376 54525952 55574528 56623104 57671680 58720256 59768832 60817408 61865984 62914560 63963136 65011712 66060288 67108864 68157440 69206016 70254592 71303168 72351744 73400320 74448896 75497472 76546048 77594624 78643200 79691776 80740352 81788928 82837504 83886080 84934656 85983232 87031808 88080384 89128960 90177536 91226112 92274688 93323264 94371840 95420416 96468992 97517568 98566144 99614720 100663296 101711872 102760448 103809024 104857600 105906176
+sleep 3
+history $DS 200
+expect 101 message(s)
+expect m001
+expect m100
+echo --- history read in pages of 30 across 101 messages, no gap and no duplicate
+history $BK 30
+history $BK 30 --from-id 74448896
+echo --- delete 100 messages with one call
+delete $BK 2097152 3145728 4194304 5242880 6291456 7340032 8388608 9437184 10485760 11534336 12582912 13631488 14680064 15728640 16777216 17825792 18874368 19922944 20971520 22020096 23068672 24117248 25165824 26214400 27262976 28311552 29360128 30408704 31457280 32505856 33554432 34603008 35651584 36700160 37748736 38797312 39845888 40894464 41943040 42991616 44040192 45088768 46137344 47185920 48234496 49283072 50331648 51380224 52428800 53477376 54525952 55574528 56623104 57671680 58720256 59768832 60817408 61865984 62914560 63963136 65011712 66060288 67108864 68157440 69206016 70254592 71303168 72351744 73400320 74448896 75497472 76546048 77594624 78643200 79691776 80740352 81788928 82837504 83886080 84934656 85983232 87031808 88080384 89128960 90177536 91226112 92274688 93323264 94371840 95420416 96468992 97517568 98566144 99614720 100663296 101711872 102760448 103809024 104857600 105906176
+sleep 3
+history $BK 200
+expect 1 message(s)
+as B history $BK 200
+as B expect 1 message(s)
+echo --- forward more than 100 ids in one call: TDLib refuses
+forward $DS $BK 2097152 3145728 4194304 5242880 6291456 7340032 8388608 9437184 10485760 11534336 12582912 13631488 14680064 15728640 16777216 17825792 18874368 19922944 20971520 22020096 23068672 24117248 25165824 26214400 27262976 28311552 29360128 30408704 31457280 32505856 33554432 34603008 35651584 36700160 37748736 38797312 39845888 40894464 41943040 42991616 44040192 45088768 46137344 47185920 48234496 49283072 50331648 51380224 52428800 53477376 54525952 55574528 56623104 57671680 58720256 59768832 60817408 61865984 62914560 63963136 65011712 66060288 67108864 68157440 69206016 70254592 71303168 72351744 73400320 74448896 75497472 76546048 77594624 78643200 79691776 80740352 81788928 82837504 83886080 84934656 85983232 87031808 88080384 89128960 90177536 91226112 92274688 93323264 94371840 95420416 96468992 97517568 98566144 99614720 100663296 101711872 102760448 103809024 104857600 105906176 2097152

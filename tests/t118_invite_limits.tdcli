@@ -1,0 +1,71 @@
+# phone: +6570011801
+# Row 265 sweep 3: invite links with a member limit, an expiry, revoked, deleted, edited, in a supergroup, a basic group and a
+# channel; the joins of three users and what each one reads (member counts, link member lists, error names).
+account B +6570011802 --first Bob
+account C +6570011803 --first Cy
+account D +6570011804 --first Dee
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+supergroup new Links118 links > SG
+echo --- a link with a limit of 1: the second user is refused
+channel invite $SG 0 1
+capture L1 re invite link: (\S+)
+as B channel joinlink $L1
+as B expect joined
+as C channel joinlink $L1
+as C expect re error
+channel links $SG
+expect re joined=1
+echo --- a link that expires after 3 seconds
+channel invite $SG
+capture L2 re invite link: (\S+)
+channel editlink $SG $L2 --expire 3
+sleep 5
+as C channel joinlink $L2
+as C expect re error
+as C channel checklink $L2
+echo --- revoke a link, join with it, delete it
+channel invite $SG
+capture L3 re invite link: (\S+)
+channel revoke $SG $L3
+as C channel joinlink $L3
+as C expect re error
+channel links $SG revoked
+channel deletelink $SG $L3
+channel links $SG revoked
+echo --- a link with approval (TDLib refuses a limit on it)
+channel invite $SG approval 5
+expect error 400 Member limit can't be specified for links requiring administrator approval
+channel invite $SG approval
+capture L4 re invite link: (\S+)
+as C channel joinlink $L4
+channel requests $SG
+expect re request user
+channel approve $SG $CID
+sleep 1
+as C history $SG 5
+as C expect re message\(s\)
+echo --- members of one link
+channel linkmembers $SG $L1
+channel linkcounts $SG
+echo --- a basic group: link and the same refusals
+group new Basic118 $BID > G
+as D channel joinlink https://t.me/+nonexistent118
+as D expect re error
+channel invite $G 0 1
+capture GL re invite link: (\S+)
+as C channel joinlink $GL
+as D channel joinlink $GL
+as D expect re error
+echo --- a channel: a link with approval, edit the name and the limit
+channel new Chan118 > CH
+channel invite $CH approval
+capture CL re invite link: (\S+)
+channel editlink $CH $CL --name renamed --limit 3 --approval off
+channel links $CH
+expect renamed
+as D channel joinlink $CL
+as D expect joined
+as D history $CH 3

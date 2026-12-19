@@ -1,0 +1,106 @@
+# phone: +6570011201
+# Row 265 sweep 3 (coverage step): Native messaging and search methods that no earlier script reached: messages.getMessages (a
+# message a fresh device does not hold), getAllDrafts and getDialogUnreadMarks (a fresh device loads them), getSearchCounters
+# and getSearchResultsCalendar (a supergroup), getUnreadReactions and getUnreadPollVotes (searches with those filters),
+# readPollVotes, readDiscussion (a comment thread), deleteParticipantReactions, clearRecentReactions, toggleDialogFilterTags,
+# updateDialogFiltersOrder, getCustomEmojiDocuments, getMessagesReactions, langpack.getStrings, upload.saveBigFilePart (a file of
+# more than 10 MB), messages.getExtendedMedia.
+account B +6570011202 --first Bob
+account C +6570011203 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570011202 hello bob
+as B wait hello bob 10
+send +6570011203 hello cy
+as C wait hello cy 10
+supergroup new Sg112 messaging coverage > SG
+group add $SG $BID
+group add $SG $CID
+sleep 1
+send $SG a photo caption > T1
+sendphoto $SG tests/data/pic1.png a photo
+sendphoto $SG tests/data/pic2.png another photo
+sendvoice $SG tests/data/song.mp3 3
+send $SG see https://example.org/page > T2
+as B wait see https://example.org 10
+as B capture BSG chat
+as B capture BT2 message
+echo --- counts and calendar of a supergroup (messages.getSearchCounters, getSearchResultsCalendar)
+count $SG photo
+count $SG voice
+count $SG url
+calendar $SG photo
+calendar $SG url
+as B count $BSG photo
+as B calendar $BSG photo
+echo --- unread reactions and poll votes: filters, reads
+as B react $BSG $BT2 👍
+sleep 1
+poll $SG "Pick one?" A B > P1
+as B wait Pick one 10
+as B capture BP1 message
+as B vote $BSG $BP1 0
+sleep 1
+call searchChatMessages {"chat_id":$SG,"query":"","filter":{"@type":"searchMessagesFilterUnreadReaction"},"from_message_id":0,"offset":0,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"","filter":{"@type":"searchMessagesFilterUnreadPollVote"},"from_message_id":0,"offset":0,"limit":10}
+call readAllChatPollVotes {"chat_id":$SG}
+call readAllChatReactions {"chat_id":$SG}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":5,"only_local":false}
+echo --- delete the reactions of one member (messages.deleteParticipantReactions)
+as C react $SG $T2 👍
+sleep 1
+delreactions $SG $T2 $CID
+as C react $SG $T2 👍
+sleep 1
+call deleteAllRecentMessageReactionsFromSender {"chat_id":$SG,"sender_id":{"@type":"messageSenderUser","user_id":$CID}}
+echo --- recent reactions cleared, custom emoji documents, language pack strings
+call clearRecentReactions
+customemoji 5368324170671202286 5368324170671202287
+call getLanguagePackString {"language_pack_database_path":"","localization_target":"tdcli","language_pack_id":"en","key":"lng_menu"}
+lang strings en lng_not_there_112 lng_menu
+echo --- chat folders: tags and the order
+folder new One112 --add $SG
+capture F1 re folder (\d+) created
+folder new Two112 --add $SG
+capture F2 re folder (\d+) created
+folder tags on
+folder tags off
+folder list
+folder reorder $F2 $F1
+folder list
+echo --- a comment thread read (messages.readDiscussion)
+channel new News112 > CH
+channel username $CH news112pub
+supergroup new Disc112 > DG
+channel username $DG disc112pub
+discussion $CH $DG
+as B channel join @news112pub
+as B channel join @disc112pub
+send $CH the post > CP1
+sleep 2
+as B history @disc112pub 5
+as B capture BDG chat
+as B capture BDM message
+as B reply $BDG $BDM a comment > BC1
+as B call getChat {"chat_id":$BDG}
+call viewMessages {"chat_id":$DG,"message_ids":[$BDM],"source":{"@type":"messageSourceMessageThreadHistory"},"force_read":true}
+echo --- a fresh device holds nothing: messages.getMessages, getAllDrafts, getDialogUnreadMarks
+send +6570011202 second hello
+as B wait second hello 10
+as B markunread $BID
+as B draft $BID a draft from B
+sleep 1
+account B2 +6570011202
+as B2 chats
+sleep 2
+as B2 call getMessage {"chat_id":$AID,"message_id":0}
+as B2 call getMessages {"chat_id":$AID,"message_ids":[1048576,2097152]}
+as B2 history $AID 5
+echo --- a file of more than 10 MB (upload.saveBigFilePart)
+mkfile /tmp/tdcli-big-112.bin 11
+sendfile $BID /tmp/tdcli-big-112.bin a big file
+as B wait a big file 60
+as B capture BF message
+as B message $BID $BF --json
+expect not error

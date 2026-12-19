@@ -1,0 +1,24 @@
+# phone: +6570011301
+# env: TDCLI_NO_DB=1
+# Row 265 sweep 3 (coverage step): TDLib without its databases loads the drafts and the unread marks from the server on the first
+# chat list (messages.getAllDrafts, messages.getDialogUnreadMarks); a second device must see both.
+account B +6570011302 --first Bob
+me > AID
+as B me > BID
+send +6570011302 hello
+as B wait hello 10
+as B draft $AID a draft from B
+as B markunread $AID
+sleep 1
+echo --- a fresh device reads the draft and the mark from the server
+account B2 +6570011302
+as B2 chats
+sleep 2
+as B2 call getChat {"chat_id":$AID}
+as B2 expect "is_marked_as_unread": true
+as B2 expect a draft from B
+echo --- the same through the first device: clear all drafts, the mark goes with a read
+as B drafts clear
+sleep 1
+as B2 call getChat {"chat_id":$AID}
+as B2 expect not a draft from B

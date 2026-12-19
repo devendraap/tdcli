@@ -96,6 +96,9 @@ import sys
 import threading
 import time
 
+# TDCLI_NO_DB=1 starts TDLib without its databases (no message database: TDLib then loads drafts and unread marks from the server)
+NO_DB = os.environ.get("TDCLI_NO_DB") == "1"
+
 DEFAULT_LIB = os.environ.get("TDCLI_LIB", "/Users/dparhate/horn-work/k8/td/build/libtdjson.dylib")
 
 ap = argparse.ArgumentParser()
@@ -272,8 +275,8 @@ class Account:
             self.send({"@type": "setTdlibParameters", "use_test_dc": args.test_dc,
                        "database_directory": os.path.join(self.dir, "db"),
                        "files_directory": os.path.join(self.dir, "files"),
-                       "database_encryption_key": "", "use_file_database": True, "use_chat_info_database": True,
-                       "use_message_database": True, "use_secret_chats": os.environ.get("TDCLI_SECRET_CHATS") == "1", "api_id": args.api_id,
+                       "database_encryption_key": "", "use_file_database": not NO_DB, "use_chat_info_database": not NO_DB,
+                       "use_message_database": not NO_DB, "use_secret_chats": os.environ.get("TDCLI_SECRET_CHATS") == "1", "api_id": args.api_id,
                        "api_hash": args.api_hash, "system_language_code": "en", "device_model": "tdcli",
                        "system_version": "", "application_version": "0.2"})
         elif t == "authorizationStateWaitPhoneNumber":
@@ -7575,6 +7578,18 @@ def cmd_preparedbutton(rest):
         out(usage)
 
 
+def cmd_mkfile(rest):
+    """mkfile PATH MEGABYTES: write a file of pseudo-random bytes (a test helper: uploads of more than 10 MB use big file parts)."""
+    p = shlex.split(rest)
+    if len(p) != 2 or not p[1].isdigit() or not 0 < int(p[1]) <= 200:
+        return out("usage: mkfile PATH MEGABYTES   (1 to 200)")
+    with open(p[0], "wb") as fh:
+        for _ in range(int(p[1])):
+            fh.write(os.urandom(1024 * 1024))
+    out("wrote %s: %s MB" % (p[0], p[1]))
+
+
+COMMANDS["mkfile"] = cmd_mkfile
 COMMANDS.update({"shareusers": cmd_shareusers, "sharechat": cmd_sharechat, "preparedbutton": cmd_preparedbutton})
 SUBS["preparedbutton"] = {"save", "get"}
 HELP.update({
@@ -7582,6 +7597,7 @@ HELP.update({
                    "answer a request-users keyboard button of a bot (shareUsersWithBot); --check only tests the choice"),
     "sharechat": ("sharechat CHAT:MSGID|prepared:BOT:PREPARED_ID BUTTON_ID SHARED_CHAT [--check]",
                   "answer a request-chat keyboard button of a bot (shareChatWithBot)"),
+    "mkfile": ("mkfile PATH MEGABYTES", "write a file of random bytes (test helper for uploads of more than 10 MB)"),
     "preparedbutton": ("preparedbutton save USER_ID BUTTON_SPEC | get BOT_ID PREPARED_ID",
                        "a bot saves a request-users or request-chat button for a user; the user reads it back"),
 })
@@ -7657,7 +7673,8 @@ def run_line(acct, line):
         else:
             out("unknown command (try: help)")
     except (ValueError, KeyError, IndexError, json.JSONDecodeError) as e:
-        out("bad arguments: %s: %s" % (type(e).__name__, e))
+        h = HELP.get(word)
+        out("bad arguments: %s: %s%s" % (type(e).__name__, e, ("   (usage: %s)" % h[0]) if h else ""))
     if cap:
         if acct.published:
             VARS[cap] = str(acct.published[0][1])

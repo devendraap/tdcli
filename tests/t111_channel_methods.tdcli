@@ -1,0 +1,83 @@
+# phone: +6570011101
+# Row 265 sweep 3 (coverage step): Native channel and chat methods that no earlier script reached: messages.checkChatInvite
+# (channel checklink of a real link), getOnlines (the online member count of an open chat), messages.deleteChat (a basic group),
+# channels.deleteHistory (deleteChatHistory for everyone in a supergroup), channels.toggleUsername and reorderUsernames,
+# channels.toggleAntiSpam and toggleParticipantsHidden, channels.reportSpam, channels.updateColor, updateEmojiStatus,
+# channels.setMainProfileTab, channels.readMessageContents (a voice note of a supergroup), messages.getRecentLocations,
+# messages.hideAllChatJoinRequests, messages.saveDefaultSendAs.
+account B +6570011102 --first Bob
+account C +6570011103 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570011102 hello bob
+as B wait hello bob 10
+send +6570011103 hello cy
+as C wait hello cy 10
+supergroup new Sg111 coverage tests > SG
+channel username $SG sg111pub
+group add $SG $BID
+group add $SG $CID
+sleep 1
+echo --- invite link and its check (messages.checkChatInvite)
+channel invite $SG --plain
+capture L1 re invite link: (\S+)
+as C channel checklink $L1
+as C expect chatInviteLinkInfo
+as B channel checklink https://t.me/+zzzzzzzzzzzzzzzz
+echo --- usernames of the supergroup (toggle, reorder, off)
+channel usernames $SG toggle sg111pub off
+channel usernames $SG toggle sg111pub on
+channel usernames $SG reorder sg111pub
+channel usernames $SG toggle nonesuch111 on
+echo --- anti-spam, hidden members, history for new members
+channel antispam $SG on
+channel antispam $SG off
+channel hidemembers $SG on
+channel hidemembers $SG off
+channel info $SG
+echo --- report spam: A reports a message of B
+as B send $SG spam spam spam > S1
+wait spam spam spam 10
+channel reportspam $SG $S1
+echo --- colors and emoji status of the chat (needs boosts: refused by TDLib or by the server)
+color chat $SG 3
+color chat $SG 3 5368324170671202286
+call setChatEmojiStatus {"chat_id":$SG,"emoji_status":{"@type":"emojiStatus","type":{"@type":"emojiStatusTypeCustomEmoji","custom_emoji_id":"5368324170671202286"},"expiration_date":0}}
+call getChat {"chat_id":$SG}
+capture SGID re "supergroup_id": (\d+)
+call setSupergroupMainProfileTab {"supergroup_id":$SGID,"main_profile_tab":{"@type":"profileTabMedia"}}
+echo --- online member count of an open chat (messages.getOnlines)
+call openChat {"chat_id":$SG}
+waitfor updateChatOnlineMemberCount 10
+call closeChat {"chat_id":$SG}
+echo --- voice note read in a supergroup (channels.readMessageContents) and recent locations
+sendvoice $SG tests/data/song.mp3 3 > V1
+as B wait <VoiceNote> 10
+as B capture BSG chat
+as B capture BV1 message
+as B call openMessageContent {"chat_id":$BSG,"message_id":$BV1}
+sendlocation $SG 1.5 2.5
+sendlocation $SG 3.5 4.5
+call searchChatRecentLocationMessages {"chat_id":$SG,"limit":10}
+expect messages
+echo --- send as: the default sender (messages.saveDefaultSendAs)
+sendas $SG
+call setChatMessageSender {"chat_id":$SG,"message_sender_id":{"@type":"messageSenderUser","user_id":$AID}}
+call getVideoChatAvailableParticipants {"chat_id":$SG}
+echo --- join requests hidden at once (messages.hideAllChatJoinRequests)
+supergroup new Req111 requests > RG
+channel username $RG req111pub
+channel invite $RG approval --plain
+capture RL re invite link: (\S+)
+as B channel joinlink $RL
+as C channel joinlink $RL
+sleep 1
+channel requests $RG
+call processChatJoinRequests {"chat_id":$RG,"invite_link":"","approve":false}
+channel requests $RG
+echo --- delete history of a supergroup for everyone, delete a basic group
+call deleteChatHistory {"chat_id":$SG,"remove_from_chat_list":false,"revoke":true}
+group new Basic111 $BID $CID > G
+as B wait * group created 10
+call deleteChat {"chat_id":$G}
