@@ -1,0 +1,87 @@
+# phone: +6570012501
+# Row 265 sweep 3: B (a contact of A) and C (a chat partner, no contact) hold a chat with A and a common group, A changes his profile:
+# first name, username (set, changed, removed), profile photo (set, replaced, deleted), online and last-seen status with the
+# privacy key, the deleted account. B must learn each by a push, C only the status and the deletion.
+account B +6570012502 --first Bob
+account C +6570012503 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570012502 hello bob
+as B wait hello bob 10
+send +6570012503 hello cy
+as C wait hello cy 10
+group new Live125 $BID $CID > G
+as B wait * group created 10
+as B call getUser {"user_id":$AID}
+as C call getUser {"user_id":$AID}
+as B contact add +6570012501 Al
+sleep 1
+echo --- names: a contact (B) is told by a push, a chat partner who is no contact (C) is not (SET2-10)
+setname Alicia Liddell
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect re "is_contact": true
+as C call getUser {"user_id":$AID}
+# TC-51 (by design, SET2-10): profile changes reach the user's own sessions and the accounts that hold the user as a contact
+as C expect not Alicia
+echo --- username set, changed, removed
+setusername alicelive125
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect alicelive125
+as C call getUser {"user_id":$AID}
+as C expect not alicelive125
+setusername alicenew125
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect alicenew125
+as B expect not alicelive125
+setusername
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect not alicenew125
+echo --- profile photo set, replaced, deleted
+setphoto tests/data/pic1.png
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect re "profile_photo": \{
+as C call getUser {"user_id":$AID}
+as C expect not "profile_photo"
+setphoto tests/data/pic2.png
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect re "profile_photo": \{
+photos
+capture PID re ^photo (\d+)
+delphoto $PID
+photos
+capture PID2 re ^photo (\d+)
+delphoto $PID2
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect not "profile_photo"
+echo --- status: a flip is sent at once or on the trailing edge of the 10 s window (volume 45 P-9)
+sleep 11
+online off
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect userStatusOffline
+sleep 11
+online on
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect userStatusOnline
+echo --- hidden by privacy: B sees "recently"
+sleep 11
+privacy status nobody
+online off
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect userStatusRecently
+privacy status all
+echo --- the account is deleted
+deleteaccount --password none leaving
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect userTypeDeleted

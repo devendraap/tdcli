@@ -1,0 +1,94 @@
+# phone: +6570012401
+# Row 265 sweep 3: a second live device of the same account must learn every setting change of the first by a push, not by asking.
+# Each check reads the local state of A2 (getChat, getUserFullInfo, getOption, getUserPrivacySettingRules, getScopeNotificationSettings)
+# two seconds after A changed something.
+account B +6570012402 --first Bob
+account A2 +6570012401
+as B me > BID
+me > AID
+send +6570012402 hello bob
+as B wait hello bob 10
+as A2 chats
+as A2 wait hello bob 10
+echo --- chat state: mute, archive, pin, mark unread, draft
+mute $BID 3600
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect re "mute_for": (3[0-9]{3}|3600)
+mute $BID 0
+archive $BID
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect chatListArchive
+unarchive $BID
+chats
+as A2 chats
+pinchat $BID
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect "is_pinned": true
+unpinchat $BID
+markunread $BID
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect "is_marked_as_unread": true
+markread $BID
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect "is_marked_as_unread": false
+echo --- profile: name, bio, username, photo, birthdate, emoji status
+setname Alicia Changed
+setbio a new bio for the second device
+setusername alicia124own
+sleep 2
+as A2 call getUser {"user_id":$AID}
+as A2 expect Alicia
+as A2 expect alicia124own
+as A2 call getUserFullInfo {"user_id":$AID}
+as A2 expect a new bio for the second device
+setphoto tests/data/pic1.png
+sleep 2
+as A2 call getUser {"user_id":$AID}
+as A2 expect re "profile_photo": \{
+birthdate 1990-02-01
+sleep 2
+# the full info of the user is cached by TDLib for a minute: A2 learns the birthdate when it asks again, not by a push
+echo --- privacy rule and notification scope settings
+privacy status contacts
+sleep 2
+as A2 call getUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowStatus"}}
+as A2 expect userPrivacySettingRuleAllowContacts
+notify private mute=7200
+sleep 2
+as A2 call getScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopePrivateChats"}}
+as A2 expect re "mute_for": (7[0-9]{3}|7200)
+notify private mute=off
+echo --- folders
+folder new Sync124 --add $BID
+capture FID re folder (\d+) created
+sleep 2
+as A2 call getChatFolder {"chat_folder_id":$FID}
+as A2 expect Sync124
+folder del $FID
+sleep 2
+as A2 call getChatFolder {"chat_folder_id":$FID}
+as A2 expect re error|not found|Not Found
+echo --- two-step verification and the session list
+password set pw124 hint124
+sleep 2
+as A2 call getPasswordState
+as A2 expect "has_password": true
+password remove pw124
+echo --- blocks and contacts
+block $BID
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect blockListMain
+unblock $BID
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect not blockListMain
+contact add +6570012402 Bobby Contact
+sleep 2
+as A2 call getUser {"user_id":$BID}
+as A2 expect "is_contact": true

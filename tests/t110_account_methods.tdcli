@@ -62,9 +62,11 @@ call removeAllWebBrowserSettingsExceptions
 echo --- imported contacts: change, clear (contacts.resetSaved), delete by phone
 call changeImportedContacts {"contacts":[{"@type":"contact","phone_number":"+6570011002","first_name":"Bobby","last_name":"","user_id":0}]}
 call changeImportedContacts {"contacts":[]}
+call importContacts {"contacts":[{"@type":"contact","phone_number":"+6570011002","first_name":"Bobby","last_name":"","user_id":0}]}
 call clearImportedContacts
 echo --- removeChatActionBar, hideSuggestedAction
 call removeChatActionBar {"chat_id":$BID}
+as B call removeChatActionBar {"chat_id":$AID}
 call hideSuggestedAction {"action":{"@type":"suggestedActionCheckPassword"}}
 call hideSuggestedAction {"action":{"@type":"suggestedActionCheckPhoneNumber"}}
 echo --- phone number confirmation: sendPhoneNumberCode with the confirmation type, checkPhoneNumberCode

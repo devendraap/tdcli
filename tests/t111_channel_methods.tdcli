@@ -47,6 +47,12 @@ call setChatEmojiStatus {"chat_id":$SG,"emoji_status":{"@type":"emojiStatus","ty
 call getChat {"chat_id":$SG}
 capture SGID re "supergroup_id": (\d+)
 call setSupergroupMainProfileTab {"supergroup_id":$SGID,"main_profile_tab":{"@type":"profileTabMedia"}}
+channel new Color111 > CC
+color chat $CC 3
+call setChatEmojiStatus {"chat_id":$CC,"emoji_status":{"@type":"emojiStatus","type":{"@type":"emojiStatusTypeCustomEmoji","custom_emoji_id":"5368324170671202286"},"expiration_date":0}}
+call getChat {"chat_id":$CC}
+capture CCID re "supergroup_id": (\d+)
+call setSupergroupMainProfileTab {"supergroup_id":$CCID,"main_profile_tab":{"@type":"profileTabMedia"}}
 echo --- online member count of an open chat (messages.getOnlines)
 call openChat {"chat_id":$SG}
 waitfor updateChatOnlineMemberCount 10
