@@ -56,7 +56,7 @@ sleep 2
 history $BID 5
 expect not bob wrote this
 echo --- a scheduled send is refused (Horn has no scheduled messages)
-call sendMessage {"chat_id":$BID,"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":4102444800}},"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled"}}}
+call sendMessage {"chat_id":$BID,"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":1800000000}},"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled"}}}
 expect error
 call getChatScheduledMessages {"chat_id":$BID}
 echo --- auto-delete periods: a private chat takes 86400 (6 s) and off; other values are refused

@@ -214,3 +214,12 @@ of voice notes). No TDLib request without a command was found among the reachabl
 no command (`checkChatUsername`, `terminateSession`, `resendRecoveryEmailAddressCode`, `getAutoDownloadSettingsPresets`,
 `removeChatActionBar`, `changeImportedContacts`, `processChatJoinRequests`, `deleteChatHistory`, `setChatAccentColor`,
 `readAllChatPollVotes`, `deleteAllRecentMessageReactionsFromSender`, `getMenuButton`). Counts: 95 scripts, 227 commands, 55 findings (TC-1 to TC-55).
+
+## Row 265 sweep 4 (2026-12-19): six helper commands, no new TDLib request
+
+`ctl`, `calls`, `cmpfiles`, `barrier`, `share` and `await` were added (test helpers: a node restart in the middle of a script, the node's call
+log, a file compare, two processes in step). The sweep drove all 233 commands and reached 330 of the 378 Native methods; the 48 that no script calls
+are listed with their reason in `docs/review/tdcli-coverage.md` of the Horn tree (24 unreachable by TDLib, 16 answered or refused by TDLib before
+the server, 2 edge wrappers, 6 that no run produced, none of them a server gap now). No TDLib request without a command was found among the reachable
+ones: the new scripts use `call` for `getMessageThreadHistory`, `getChatPinnedMessage`, `createForumTopic`, `getUserFullInfo`, `viewMessages`,
+`openChat`, `setNetworkType`, `registerDevice`, `sendMessage` with a scheduling state. Counts: 121 scripts, 233 commands, 65 findings (TC-1 to TC-65).

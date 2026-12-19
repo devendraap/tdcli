@@ -341,6 +341,29 @@ Example (two accounts):
     as B waitfor updateMessageContent 10
     as B expect -t 5 re ~ content .*hello again
 
+## Row 265 sweep 4 (2026-12-19)
+
+A full sweep of the suite and of every command (233 commands, 121 scripts and 4 partner scripts) against a fresh node built from the tree
+after fix round 4 (TC-49, TC-50 FIXED, TC-52 by design: `t115`, `t122` follow); `FINDINGS.md` has the table (TC-56 to TC-65). New scripts
+t126 to t150 test what the first three sweeps did not: the three observations of fix round 4 (t126 reactions made while offline, t127
+`getChatPinnedMessage` of a group, t128 a storm of 15 clients that reconnect at once), a restart of the node in the middle of a script (t129),
+a history of 300 messages (t130), 100 chats (t131), files of 50 MB, 300 MB and 1 GB (t132), two processes that act at the same instant
+(t133, t145 to t147), a poll with ten answers and 16 voters (t134), the error each refusal gives (t135), a forum with 12 topics and a 10-item
+album (t136), privacy rule combinations (t137, t148), a bot with 15 users (t138), special stickers and animations (t139), the global search (t140),
+flood waits (t141), edits and deletes across two devices (t142), file references that expire (t143, reaches `getExtendedMedia`,
+`unregisterDevice`, `getSavedMusicByID`), a channel with 20 members (t144), a profile without a message database (t149a, t149b, reach
+`getDialogUnreadMarks`), who sees the counts of a poll (t150).
+
+* `ctl restart|kill9 [SECONDS_DOWN] [--async]` and `ctl wait` stop the node (SIGTERM or SIGKILL), leave it down and start it again on the same
+  database in the middle of a script; `tests/run.sh` does it (the script and the node run side by side).
+* `calls METHOD [--since COUNT]` counts the node's logged calls of a method; `calls error:PREFIX` counts the calls answered with an error that
+  starts with PREFIX (for example `error:FLOOD_WAIT`).
+* `# second: FILE PHONE` in the header of a script starts a second tdcli process (`tests/p*.tdcli`) beside it; `barrier NAME COUNT`, `share NAME VALUE`
+  and `await NAME` synchronise the two so that two users really act at the same instant. `# timeout: SECONDS` sets the time a script may run.
+* `cmpfiles A B` compares two files by sha256; `download` captures the path (`download ID > PATH`); `mkfile` takes up to 2048 MB.
+* One node allows about 20 logins per IP per hour and 20 new connections per 10 s per IP (TC-63): a script with more than 18 accounts fails to log
+  in; `run_all.sh` batches the scripts by the number of logins.
+
 ## Row 265 sweep 3 (2026-12-19)
 
 A full sweep of the suite and of every command (227 commands, 95 scripts) against a fresh node built from the tree after fix
