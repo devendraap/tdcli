@@ -1,0 +1,79 @@
+# phone: +6570021801
+# timeout: 600
+# Row 265 sweep 6B (found by t207): `send --protect` (sendMessage with `protect_content`, the message-level `noforwards` flag) in a private chat, a basic group, a
+# supergroup and a channel: what the SENDER's TDLib and the RECEIVER's TDLib read as `can_be_forwarded` and `can_be_copied` (`props`), after an edit, on a fresh device, and
+# for an album, a photo and a poll. The chat-level setting (`protect CHAT on`) is the control. t207 saw `can_be_forwarded=yes` for a member in a supergroup.
+account B +6570021802 --first Bob
+account C +6570021803 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570021802
+open +6570021803
+group new Basic218 $BID $CID > BG
+supergroup new Super218 super > SG
+channel username $SG super218pub
+channel new Chan218 channel > CH
+channel username $CH chan218pub
+as B channel join @super218pub
+as C channel join @super218pub
+as B channel join @chan218pub
+as B open $BG
+as B open +6570021801
+echo --- 1: a private chat
+send +6570021802 --protect protected private text > PP
+as B wait protected private text 10
+as B capture BPP message
+as B capture BPPC chat
+props +6570021802 $PP
+as B props $BPPC $BPP
+echo --- 2: a basic group
+send $BG --protect protected basic text > BP
+as B wait protected basic text 10
+as B capture BBP message
+props $BG $BP
+as B props $BG $BBP
+echo --- 3: a supergroup, the owner and a member send
+send $SG --protect protected super text > SP
+as B wait protected super text 10
+as B capture BSP message
+props $SG $SP
+as B props $SG $BSP
+as B send $SG --protect protected by a member > BMP
+as C wait protected by a member 10
+as C capture CMP message
+as B props $SG $BMP
+as C props $SG $CMP
+echo --- 4: a channel
+send $CH --protect protected channel text > CP
+as B wait protected channel text 10
+as B capture BCP message
+props $CH $CP
+as B props $CH $BCP
+echo --- 5: after an edit, on a fresh device, an unprotected message of the same chat as the control
+edit $SG $SP protected super text edited
+sleep 1
+props $SG $SP
+send $SG not protected control > UP
+as B wait not protected control 10
+as B capture BUP message
+as B props $SG $BUP
+account B2 +6570021802
+as B2 chats
+as B2 history $SG 5
+as B2 capture B2SP message
+as B2 props $SG $BSP
+echo --- 6: a photo, an album and a poll with --protect
+sendphoto $SG tests/data/pic1.png --protect protected photo
+album $SG tests/data/pic1.png tests/data/pic2.png --protect
+poll $SG "Protected poll?" a b
+sleep 2
+as B history $SG 6
+echo --- 7: the chat-level setting as the control
+protect $SG on
+send $SG chat level protect > CL
+as B wait chat level protect 10
+as B capture BCL message
+as B props $SG $BCL
+as B forward $SG $BID $BCL
+as B expect error

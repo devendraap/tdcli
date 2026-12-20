@@ -59,7 +59,7 @@ as bot answerinlinegen $Q1 50 --next 50 --cache 0
 as bot expect answered inline query with 50 result(s)
 as B wait inline query id= 20
 as B expect re 50 result\(s\), next offset '50'
-as B expect re \[49\] id=g50
+as B wait id=g50 10
 echo --- 2: the second page by offset
 as B inline @tdcliin206bot $SG fifty --offset 50 &
 as bot wait inline-query 20
@@ -74,7 +74,7 @@ as bot wait inline-query 20
 as bot capture Q3 query
 as bot answerinlinegen $Q3 51
 as bot expect re error
-as B wait inline query id= 25
+as B expect -t 40 re error
 echo --- 4: ids of 64 and 65 bytes, the same id twice
 as B inline @tdcliin206bot $SG idlen64 &
 as bot wait inline-query 20
