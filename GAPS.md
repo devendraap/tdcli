@@ -224,13 +224,13 @@ the server, 2 edge wrappers, 6 that no run produced, none of them a server gap n
 ones: the new scripts use `call` for `getMessageThreadHistory`, `getChatPinnedMessage`, `createForumTopic`, `getUserFullInfo`, `viewMessages`,
 `openChat`, `setNetworkType`, `registerDevice`, `sendMessage` with a scheduling state. Counts: 121 scripts, 233 commands, 65 findings (TC-1 to TC-65).
 
-## Row 265 sweep 5 (2026-12-20): five helper commands, no new TDLib request
+## Row 265 sweep 5 (2026-12-20): six helper commands, no new TDLib request
 
-`repeat`/`endrepeat` (script blocks), `copyfile`, `mkzero`, `seqcheck` and `tdlog` were added (test helpers: unrolled accounts, odd file names, files that compress,
-the soak check, the TDLib log). The sweep drove all 238 commands and reached 331 of the 378 Native methods in the node's call log, 333 counting the two that only
+`repeat`/`endrepeat` (script blocks, two names), `copyfile`, `mkzero`, `seqcheck` and `tdlog` were added (test helpers: unrolled accounts, odd file names, files that compress,
+the soak check, the TDLib log). The sweep drove all 239 commands and reached 331 of the 378 Native methods in the node's call log, 333 counting the two that only
 the TDLib log shows (`help.getConfig` and `help.getNearestDc`, answered before the dispatcher); `account.confirmPhone` was reached by a waiting deletion (`t165`: the
 hash is the `confirmphone` link that Horn posts from 777000 for an account with a young two-step password). The 45 that no script calls are listed with their
 reason in `docs/review/tdcli-coverage.md` of the Horn tree. No TDLib request without a command was found among the reachable ones: the new scripts use `call` for
 `getChatHistory` and `searchChatMessages` with odd numbers, `sendMessage` with an external reply, `sendPhoneNumberCode` with `phoneNumberCodeTypeConfirmOwnership`,
-`checkPhoneNumberCode`, `getCountryCode`, `loadChats`, `answerInlineQuery`, `setMenuButton`, `setCommands`, `pinChatMessage`. Counts: 138 scripts, 238 commands, 80 findings
+`checkPhoneNumberCode`, `getCountryCode`, `loadChats`, `answerInlineQuery`, `setMenuButton`, `setCommands`, `pinChatMessage`. Counts: 138 scripts, 239 commands, 80 findings
 (TC-1 to TC-80).

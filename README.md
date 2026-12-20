@@ -343,7 +343,7 @@ Example (two accounts):
 
 ## Row 265 sweep 5 (2026-12-20)
 
-A full sweep of the suite and of every command (238 commands, 138 scripts and 4 partner scripts) against a fresh node built from the tree after
+A full sweep of the suite and of every command (239 commands, 138 scripts and 4 partner scripts) against a fresh node built from the tree after
 fix round 5 (TC-57 to TC-62 and TC-65 FIXED, TC-64 by design: `t127`, `t132`, `t140`, `t141`, `t145`, `t148`, `t150` and `p145` follow);
 `FINDINGS.md` has the table (TC-66 to TC-80: 6 server findings open, 5 by design, 4 client bugs fixed). New scripts: `t151` a channel, a supergroup and a forum with 105 members, a bot with 100 users, 30 votes at
 one instant, 10 folders (the limit), a chat list of 300 and a mass forward to 100 chats; `t152` a basic group filled to 200 members and the error name

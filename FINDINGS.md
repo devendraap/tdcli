@@ -173,7 +173,7 @@ full user for 60 s).
 # Horn behaviour found by tdcli (row 265, sweep 5, worker w273a, 2026-12-20)
 
 Seen against a fresh dev node built from the Horn tree at `8543c38a` (fix rounds 1 to 5 merged, gate g165) with TDLib 1.8.68. The whole suite
-(`tests/run_all.sh`, 138 scripts and 4 partner scripts) and every command (238) were run again; scripts t151 to t167 are new: a channel, a supergroup and a
+(`tests/run_all.sh`, 138 scripts and 4 partner scripts) and every command (239) were run again; scripts t151 to t167 are new: a channel, a supergroup and a
 forum with 106, 106 and 31 members, a bot with 100 users, 30 votes at one instant, a chat list of 300, a mass forward to 100 groups (t151), a basic group of 200
 members (t152), unicode and entity edges (t153), media edges (t154), pagination edges (t155), privacy rules that act at once and a blocked user (t156), every
 permission and every administrator right (t157), account edges (t158), compressible uploads (t159), search after a burst (t160), BotFather and bot buttons (t161),
