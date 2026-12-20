@@ -29,8 +29,12 @@ as B channel join @scope209pub
 as C channel join @scope209pub
 channel promote $SG $BID restrict pin delete
 sleep 1
+echo --- 0: the bot is a member before chat scopes can name the group
+group add $SG $BOTID
+sleep 2
+as bot open $SG
 echo --- 1: commands per scope
-as bot botcommands set d1=default one d2=default two
+as bot botcommands set "d1=default one" "d2=default two"
 as bot botcommands set p1=private --scope private
 as bot botcommands set g1=group --scope group
 as bot botcommands set a1=admins --scope admins
@@ -54,7 +58,7 @@ as bot expect /m1 - for_cy
 as bot botcommands get --scope member:$SG:$BID
 as bot expect 0 command(s)
 echo --- 2: languages, reset
-as bot botcommands set ru1=po russki --lang ru
+as bot botcommands set "ru1=po russki" --lang ru
 as bot botcommands get --lang ru
 as bot expect /ru1
 as bot botcommands get --lang de
@@ -65,28 +69,26 @@ as bot expect 0 command(s)
 as bot botcommands get
 as bot expect 2 command(s)
 echo --- 3: limits and bad names
-as bot botcommands set UPPER=upper case
-as bot expect re error|FAILED|set
-as bot botcommands set abcdefghijklmnopqrstuvwxyz012345=thirty two characters
+as bot botcommands set "UPPER=upper case"
+as bot expect re error
+as bot botcommands set abcdefghijklmnopqrstuvwxyz012345="thirty two characters"
 as bot expect re commands set
-as bot botcommands set abcdefghijklmnopqrstuvwxyz0123456=thirty three characters
+as bot botcommands set abcdefghijklmnopqrstuvwxyz0123456="thirty three characters"
 as bot expect re error
 as bot botcommands set empty=
 as bot expect re error
 as bot botcommands set a-b=dash
-as bot expect re error|set
+as bot expect re error
 as bot botcommands set dup=one dup=two
-as bot expect re error|set
+as bot expect re error|commands set
 as bot botcommandsgen 100
 as bot expect commands set: 100
 as bot botcommandsgen 101
 as bot expect re error
 as bot botcommandsgen 0
 as bot expect re commands set: 0|error
-as bot botcommands set d1=default one d2=default two
+as bot botcommands set "d1=default one" "d2=default two"
 echo --- 4: the members see the default list of the bot
-group add $SG $BOTID
-sleep 2
 as B commands $BOTID
 as C commands $BOTID
 echo --- 5: the bot is an administrator of a channel: posts, edits, deletes; no post right, no post
