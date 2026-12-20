@@ -1,7 +1,7 @@
 # phone: +6570020001
 # timeout: 900
 # Row 265 sweep 6B: who may act on whom. Admin hierarchy (an admin with only `restrict` or only `promote`, an admin cannot touch the owner or another
-# admin it did not make, rights an admin does not hold cannot be given), a restriction of a user who is not a member (applies when he joins), a restriction
+# admin it did not make, rights an admin does not hold cannot be given), a restriction that survives a leave and a join, a restriction
 # that expires (the server's clock), a ban that expires, and every way back in for a banned user (public name, a link made before the ban, being added
 # by a member, a new link). Server answers are named with `error ...` lines; what TDLib refuses itself is not a server answer.
 account B +6570020002 --first Bob
@@ -22,6 +22,16 @@ channel username $SG hier200pub
 as B channel join @hier200pub
 as C channel join @hier200pub
 as D channel join @hier200pub
+as E channel join @hier200pub
+as B send $SG hello from Bob
+as C send $SG hello from Cy
+as D send $SG hello from Dan
+as E send $SG hello from Eve
+sleep 2
+as B history $SG 10
+as C history $SG 10
+as D history $SG 10
+as E history $SG 10
 echo --- 1: B is an admin with the right to restrict only, D with the right to promote only
 channel promote $SG $BID restrict
 channel promote $SG $DID promote
@@ -46,12 +56,13 @@ as B expect re error|can't|cannot
 as B channel restrict $SG $CID send=on
 as C send $SG talking again
 as C expect sent: message id
-echo --- 3: D (promote only) makes C an admin with pin and then tries rights D does not hold
+echo --- 3: D (promote only) tries a right it does not hold (refused), then the right it holds
 as D channel promote $SG $CID pin
+as D expect re RIGHT_FORBIDDEN|error
+as D channel promote $SG $CID promote
 as D expect promoted
-as D channel promote $SG $CID pin delete invite restrict
 as D member $SG $CID
-as D expect re rights:
+as D expect re promote_members
 echo --- 4: D tries to demote B (made by the owner, not by D) and the owner
 as D channel demote $SG $BID
 as D expect re error|can't|cannot
@@ -66,15 +77,18 @@ as D channel promote $SG $CID info
 as D expect re error|can't|cannot
 as D channel restrict $SG $CID send=off
 as D expect re error|can't|cannot
-echo --- 6: restriction of E before E is a member, then E joins and is still restricted
+echo --- 6: a restriction survives a leave and a new join
 channel restrict $SG $EID send=off photos=off
-expect re restricted|updated
-as E channel join @hier200pub
-as E expect joined
-sleep 1
+expect re restricted
 as E send $SG am i muted
 as E expect error 400
 as E sendphoto $SG tests/data/pic1.png no photo
+as E expect error 400
+as E group leave $SG
+as E channel join @hier200pub
+as E expect joined
+sleep 1
+as E send $SG muted after the rejoin
 as E expect error 400
 member $SG $EID
 expect re restricted

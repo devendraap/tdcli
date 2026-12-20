@@ -61,7 +61,7 @@ as C expect re error
 as B channel invite $SG approval
 capture BL re invite link: (\S+)
 as B channel links $SG
-as B expect re invite
+as B expect re joined=
 echo --- 3: approval link; the accounts that did not get into the first link all ask (the ones already in are refused)
 channel invite $SG approval
 capture L2 re invite link: (\S+)
@@ -74,7 +74,7 @@ as I channel joinlink $L2 &
 sleep 5
 joinrequests $SG
 expect re request
-capture RQ re user (\d+)
+capture RQ re request user=(\d+)
 joinrequests $SG decline $RQ
 joinrequests $SG
 echo --- 4: B (invite right) lists and approves the rest, C (restrict only) may not
@@ -96,7 +96,7 @@ repeat N 1 30
 channel invite $SG 0 5
 endrepeat
 channel links $SG
-expect re link
+expect re joined=
 channel linkcounts $SG
 echo --- 7: revoke 10, delete all the revoked ones
 channel links $SG revoked
