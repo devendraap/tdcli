@@ -101,14 +101,25 @@ open @tdcli161bot
 start $NBID
 as newbot wait /start 15
 as newbot send $AID --kb 'A=0123456789012345678901234567890123456789012345678901234567890123' sixty four > KB64
+# TC-78 (client, fixed): a quoted `--kb '...'` kept its quote marks (the closing one made 64 bytes of data 65: BUTTON_DATA_INVALID) and could not hold a space
+as newbot expect sent: message id
 as newbot send $AID --kb 'A=01234567890123456789012345678901234567890123456789012345678901234' sixty five > KB65
+as newbot expect re FAILED sent: message id \d+: 400 BUTTON_DATA_INVALID
 as newbot send $AID --kb 'A=a,B=b,C=c,D=d,E=e,F=f,G=g,H=h' eight in a row > KB8
+as newbot expect sent: message id
 as newbot send $AID --kb 'A=a,B=b,C=c,D=d,E=e,F=f,G=g,H=h,I=i' nine in a row > KB9
+as newbot expect re FAILED sent: message id \d+: 400 REPLY_MARKUP_TOO_LONG
 as newbot send $AID --kb 'A=a;B=b;C=c;D=d;E=e;F=f;G=g;H=h;I=i;J=j;K=k;L=l;M=m;N=n;O=o;P=p;Q=q;R=r;S=s;T=t;U=u;V=v;W=w;X=x;Y=y;Z=z' many rows > KBM
+# TC-79 (server, open, confidence low): 26 rows of one button are refused, `MARKUP_ROWS_MAX` is 12 (the Bot API documents 100 buttons and 8 per row, no limit of rows)
+as newbot expect re FAILED sent: message id \d+: 400 REPLY_MARKUP_TOO_LONG
+as newbot send $AID --kb 'Label with spaces=d' a label with spaces > KBS
+as newbot expect sent: message id
 as newbot send $AID --kb '=empty' empty label > KBE
 as newbot send $AID --kb 'Wide button with a very long label that goes on and on and on and on and on and on and on=x' long label > KBL
+as newbot expect sent: message id
 echo --- requests that Horn refuses: an invoice, a game, a payment form, a bot menu button with a bad url, commands with bad names
-as newbot call sendMessage {"chat_id":$AID,"input_message_content":{"@type":"inputMessageInvoice","invoice":{"@type":"invoice","currency":"XTR","price_parts":[{"@type":"labeledPricePart","label":"x","amount":1}]},"title":"t","description":"d","payload":"cD==","provider_token":"","start_parameter":"s"}}
+as newbot call sendMessage {"chat_id":$AID,"input_message_content":{"@type":"inputMessageInvoice","invoice":{"@type":"invoice","currency":"XTR","price_parts":[{"@type":"labeledPricePart","label":"x","amount":1}]},"title":"t","description":"d","payload":"cA==","provider_token":"","start_parameter":"s"}}
+sleep 2
 as newbot call sendMessage {"chat_id":$AID,"input_message_content":{"@type":"inputMessageGame","bot_user_id":$NBID,"game_short_name":"nogame"}}
 as newbot call getPaymentForm {"input_invoice":{"@type":"inputInvoiceMessage","chat_id":$AID,"message_id":1048576},"theme":null}
 as newbot call setMenuButton {"user_id":0,"menu_button":{"@type":"botMenuButton","text":"Open","url":"javascript:alert(1)"}}
@@ -118,11 +129,26 @@ as newbot call setCommands {"scope":null,"language_code":"","commands":[{"@type"
 as newbot call setCommands {"scope":null,"language_code":"","commands":[{"@type":"botCommand","command":"a","description":"1"},{"@type":"botCommand","command":"a","description":"2"}]}
 echo --- inline: 0 results, 51 results with a next offset
 send @BotFather /setinline @tdcli161bot
+wait placeholder 15
 send @BotFather Search things
-sleep 1
+wait Success 15
+# TC-77 (by design, TDLib's cache of the user): A's live device keeps `is_inline: false` for the bot although BotFather said "Inline settings updated" after A had
+# opened the bot; a second device of A that signs in now reads `is_inline: true` (the server is right) and asks the inline query
+call getUser {"user_id":$NBID}
+expect re "is_inline": false
+account A2 +6570016101
+as A2 call searchPublicChat {"username":"tdcli161bot"}
+as A2 call getUser {"user_id":$NBID}
+as A2 expect re "is_inline": true
 as newbot me
-inline @tdcli161bot $AID things &
+as A2 inline @tdcli161bot $AID things &
 as newbot wait inline-query 20
 as newbot capture IQ query
-as newbot answerinline $IQ --cache 0
-as newbot answered inline query with 0
+as newbot call answerInlineQuery {"inline_query_id":"$IQ","is_personal":false,"results":[],"cache_time":0,"next_offset":"","button":null}
+as newbot expect ok
+as A2 inline @tdcli161bot $AID more things &
+as newbot wait inline-query 20
+as newbot capture IQ2 query
+as newbot answerinline $IQ2 --cache 0 --next 2 r1 One one r2 Two two
+as newbot expect answered inline query with 2
+as A2 wait inline query id= 20

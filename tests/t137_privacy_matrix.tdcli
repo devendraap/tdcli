@@ -97,7 +97,7 @@ as D call getUserFullInfo {"user_id":$AID}
 as D expect bio of A 137
 as E call getUserFullInfo {"user_id":$AID}
 as E expect bio of A 137
-# TC-62 (open, server): the chat-members exception is stored but never matches: C is a member of FAN and should see; today C does not (see t148)
+# TC-62 (FIXED, fix round 5 part B): the chat-members exception matches a viewer who is in the listed chat while A is too: C is a member of FAN and sees the bio (it was `not` before the fix; see t148)
 echo --- round 5: photo and bio contacts allow $FAN
 privacy photo contacts allow $FAN
 privacy bio contacts allow $FAN
@@ -110,7 +110,7 @@ sleep 2
 as B call getUserFullInfo {"user_id":$AID}
 as B expect bio of A 137
 as C call getUserFullInfo {"user_id":$AID}
-as C expect not bio of A 137
+as C expect bio of A 137
 as D call getUserFullInfo {"user_id":$AID}
 as D expect bio of A 137
 as E call getUserFullInfo {"user_id":$AID}

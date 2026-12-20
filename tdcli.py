@@ -73,13 +73,13 @@ Row 263       block|unblock --chat CHAT (a sender chat) | channel invite CHAT --
               --smallpreview --previewabove | operator answerguest managedbot botverify verified ephemeral welcome shareusers sharechat preparedbutton
               send --rkb (bot side and operator grants); more `~` lines: reactions, poll answers, join requests, block lists, chat settings, guest queries
 Presence      online on|off   (default on while tdcli is open; TDLib refreshes it at the server-set online_update_period_ms)
-Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P] | accounts | as NAME COMMAND...
+Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P] [--retries N] | accounts | as NAME COMMAND...
               (several accounts in one process, each with its own directory under DIR/account-NAME; `as B send ...`)
 Scripts       set NAME VALUE | vars | capture NAME [message|chat|user|file] | COMMAND ... > NAME | flush
               wait TEXT [SECONDS] | waitfor TYPE [SECONDS] | expect [-t SECONDS] [not|re] TEXT
               $NAME and ${NAME} expand in every later line ($$ is a dollar sign); a trailing ` &` runs a command in the
               background (`press ... &`, then answer as the bot)
-Testing       repeat NAME FROM TO ... endrepeat (script lines only; @NAME@, @NAME:3@, @NAME+10@) | probe [write] | mkfile PATH MB | copyfile SRC DST | mkzero PATH BYTES [KIND] | seqcheck CHAT PREFIXES COUNT | cmpfiles A B | barrier N COUNT | share N V | await N | calls METHOD | ctl restart|kill9 [SECONDS] [--async] | ctl wait | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
+Testing       repeat NAME FROM TO ... endrepeat (script lines only; @NAME@, @NAME:3@, @NAME+10@) | probe [write] | mkfile PATH MB | copyfile SRC DST | mkzero PATH BYTES [KIND] | seqcheck CHAT PREFIXES COUNT | tdlog REGEX | cmpfiles A B | barrier N COUNT | share N V | await N | calls METHOD | ctl restart|kill9 [SECONDS] [--async] | ctl wait | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
               nowait on|off | sleep SECONDS | echo TEXT | help [COMMAND|all] | quit
               (`expect` checks the last command's output of the account; a failed expect makes the exit status 1)
 """
@@ -2191,7 +2191,7 @@ def wait_manual_state(a, phone_sent):
 
 def cmd_account(rest):
     p = shlex.split(rest)
-    usage = "usage: account NAME PHONE [--first F] [--last L] [--code C] [--password P] | account NAME --bot-token TOKEN"
+    usage = "usage: account NAME PHONE [--first F] [--last L] [--code C] [--password P] [--retries N] | account NAME --bot-token TOKEN"
     if len(p) < 2 or p[0].startswith("-") or not re.fullmatch(r"[A-Za-z0-9_-]+", p[0]):
         return out(usage)
     if p[1] == "--bot-token":
@@ -2208,10 +2208,11 @@ def cmd_account(rest):
             a.publish("user", me.get("id"), False)
             publish("user", me.get("id"))
         else:
+            a.send({"@type": "close"})
             del accounts[p[0]]
         return
     name, phone, opts = p[0], p[1], {"--first": name_default(p[0]), "--last": "User", "--code": args.code,
-                                      "--password": "", "--email": None}
+                                      "--password": "", "--email": None, "--retries": "1"}
     rest_args = p[2:]
     manual = phone == "-" or "--manual" in rest_args     # PHONE `-` is a login by QR code or by hand
     rest_args = [x for x in rest_args if x != "--manual"]
@@ -2222,22 +2223,31 @@ def cmd_account(rest):
         rest_args = rest_args[2:]
     if name in accounts:
         return out("account %s exists" % name)
-    a = Account(name, os.path.join(args.dir, "account-" + name), phone, opts["--first"], opts["--last"],
-                opts["--password"], opts["--code"])
-    a.manual, a.email = manual, opts["--email"]
-    accounts[name] = a
-    a.start()
-    if manual:
-        wait_manual_state(a, phone != "-")
-        return out("account %s: manual login, state %s (drive it with `as %s auth ...`)" % (name, a.state["auth"], name))
-    if login_wait(a):
-        me = a.state["me"]
-        out("account %s: logged in as %s (id %s, %s)" % (name, me.get("first_name"), me.get("id"),
-                                                         me.get("phone_number")))
-        a.publish("user", me.get("id"), False)
-        publish("user", me.get("id"))
-    else:
+    tries = max(1, int(opts["--retries"]))      # --retries N: start again (up to N times) when the client cannot connect in time (a busy node)
+    for attempt in range(tries):
+        a = Account(name, os.path.join(args.dir, "account-" + name), phone, opts["--first"], opts["--last"],
+                    opts["--password"], opts["--code"])
+        a.manual, a.email = manual, opts["--email"]
+        accounts[name] = a
+        a.start()
+        if manual:
+            wait_manual_state(a, phone != "-")
+            return out("account %s: manual login, state %s (drive it with `as %s auth ...`)" % (name, a.state["auth"], name))
+        if login_wait(a):
+            me = a.state["me"]
+            out("account %s: logged in as %s (id %s, %s)" % (name, me.get("first_name"), me.get("id"),
+                                                             me.get("phone_number")))
+            a.publish("user", me.get("id"), False)
+            publish("user", me.get("id"))
+            return
+        a.send({"@type": "close"})     # a client left running after a failed login makes TDLib crash at the exit of the process
         del accounts[name]
+        if attempt + 1 < tries:
+            for _ in range(100):       # the closed client must be gone before the same directory is opened again
+                if a.state["closed"]:
+                    break
+                time.sleep(0.1)
+            out("account %s: login failed, try %d of %d" % (name, attempt + 2, tries))
 
 
 def name_default(name):
@@ -2289,7 +2299,11 @@ def lead_opts(text, spec, repeat=("--entity",)):
         after = after.lstrip()
         vals = []
         for _ in range(n):
-            v, _, after = after.partition(" ")
+            if after[:1] in ("'", '"') and after[:1] in after[1:]:     # a quoted value may hold spaces: --kb 'Hello world=data'
+                q = after[0]
+                v, _, after = after[1:].partition(q)
+            else:
+                v, _, after = after.partition(" ")
             if not v:
                 raise ValueError("option %s needs %d value(s)" % (name, n))
             vals.append(v)
@@ -7685,6 +7699,27 @@ def cmd_seqcheck(rest):
 
 
 COMMANDS["seqcheck"] = cmd_seqcheck
+
+
+def cmd_tdlog(rest):
+    """tdlog REGEX: how many lines of the TDLib log of this run (DIR/tdlib.log, needs `--verbosity 4`) match REGEX (a test helper: it shows
+    queries that TDLib sent although the node's call log has no line for them, such as the first ones on a new connection)."""
+    pat = rest.strip()
+    if not pat:
+        return out("usage: tdlog REGEX   (the TDLib log has lines only with --verbosity 4)")
+    f = os.path.join(args.dir, "tdlib.log")
+    if not os.path.isfile(f):
+        return out("tdlog: no %s" % f)
+    rx = re.compile(pat)
+    n = 0
+    with open(f, errors="replace") as fh:
+        for ln in fh:
+            if rx.search(ln):
+                n += 1
+    out("tdlog %s: %d line(s)" % (pat, n))
+
+
+COMMANDS["tdlog"] = cmd_tdlog
 COMMANDS["repeat"] = COMMANDS["endrepeat"] = lambda rest: out("repeat NAME FROM TO ... endrepeat works in script files only")
 
 
@@ -7874,6 +7909,7 @@ HELP.update({
                    "answer a request-users keyboard button of a bot (shareUsersWithBot); --check only tests the choice"),
     "sharechat": ("sharechat CHAT:MSGID|prepared:BOT:PREPARED_ID BUTTON_ID SHARED_CHAT [--check]",
                   "answer a request-chat keyboard button of a bot (shareChatWithBot)"),
+    "tdlog": ("tdlog REGEX", "count the lines of the TDLib log (--verbosity 4) that match REGEX (test helper)"),
     "seqcheck": ("seqcheck CHAT PREFIX[,PREFIX...] COUNT", "check that texts `PREFIX NNN` (1 to COUNT) are all there, once, in order (soak test)"),
     "mkzero": ("mkzero PATH BYTES [zeros|line|csv]", "write a highly compressible file (test helper for uploads)"),
     "copyfile": ("copyfile SRC DST", "copy a file, making the directory of DST (test helper for odd file names)"),
@@ -8152,7 +8188,8 @@ def main():
         if online_on and a.state["me"] and not a.bot_token:
             with as_account(a):
                 go_online(False)
-        a.send({"@type": "close"})
+        if not a.state["closed"]:      # a client closed by the script (`call close`) is gone: TDLib crashes on a second close
+            a.send({"@type": "close"})
     for _ in range(50):
         if all(a.state["closed"] for a in accounts.values()):
             break

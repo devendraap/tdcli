@@ -341,6 +341,31 @@ Example (two accounts):
     as B waitfor updateMessageContent 10
     as B expect -t 5 re ~ content .*hello again
 
+## Row 265 sweep 5 (2026-12-20)
+
+A full sweep of the suite and of every command (238 commands, 138 scripts and 4 partner scripts) against a fresh node built from the tree after
+fix round 5 (TC-57 to TC-62 and TC-65 FIXED, TC-64 by design: `t127`, `t132`, `t140`, `t141`, `t145`, `t148`, `t150` and `p145` follow);
+`FINDINGS.md` has the table (TC-66 to TC-80: 6 server findings open, 5 by design, 4 client bugs fixed). New scripts: `t151` a channel, a supergroup and a forum with 105 members, a bot with 100 users, 30 votes at
+one instant, 10 folders (the limit), a chat list of 300 and a mass forward to 100 chats; `t152` a basic group filled to 200 members and the error name
+past it; `t153` unicode and entity edges (RTL, zero-width, ZWJ emoji, surrogate pairs, texts of 1 and 4096 characters, 100 and 101 entities, overlapping and
+invalid entities); `t154` media edges (0 and 1 byte, wrong extension, huge dimensions, animated WebP, truncated MP4, a 100 MB document, odd file names);
+`t155` pagination edges with raw requests; `t156` privacy rules that act at once and a blocked user doing everything; `t157` every chat permission and every
+administrator right; `t158` account edges (usernames, phone change, two-step passwords, sessions, deletion twice); `t159` compressible uploads (TC-66);
+`t160` search after a burst; `t161` BotFather with every command and wrong input, bot buttons and refused payments; `t162` channel features (slow mode,
+signatures, discussion, join requests, invite links, forum topics, admin log); `t163` forwards of every kind with the forward privacy, replies across chats,
+pins, edits and deletes of other people's messages; `t164` the soak (5 users, 1000 messages in 10 minutes, SIGKILL and SIGTERM of the node, 7 devices
+check every message once and in order); `t165` the confirmation of a phone number (`account.confirmPhone`); `t166` coverage probe; `t167` time edges.
+New helper commands: `repeat NAME FROM TO` ... `endrepeat` in script files (the accounts of `t151` and `t152` are unrolled with it; in the body `@NAME@`,
+`@NAME:3@` and `@NAME+10@`), `copyfile`, `mkzero`, `seqcheck`. `run_all.sh` reads `# logins: N` from a script that unrolls accounts itself. Client bugs
+fixed: `info` of a channel with a username crashed (TDLib 1.8.68 lists active usernames as strings), `sendcontact` needed a last name although the
+usage says it is optional, a client left running after a failed login or closed twice made libtdjson crash at the exit, a quoted `--kb '...'` kept its quote marks.
+
+The sign-up limit: `run.sh` sets `HORN_NODE_SIGNUP_PER_IP=1000` (the setting `run_r4_r6.sh` uses; 100000 there for flows with many accounts). It lifts the
+counter of sign-ups only. The other limits of one IP stay and no setting moves them: 20 login codes per hour (`auth.sendCode`, in memory: a node restart clears it),
+30 handshakes per minute and 20 new connections per 10 s (a new client needs several), and per-IP read classes (FLOOD_WAIT_1 on the start-up reads of 20 clients at once).
+So the big scripts log in 15 accounts, close them (`call close`), restart the node (`ctl restart`) and go on; after a restart with 15 clients still connected a new
+client waited up to 5 minutes (TC-75).
+
 ## Row 265 sweep 4 (2026-12-19)
 
 A full sweep of the suite and of every command (233 commands, 121 scripts and 4 partner scripts) against a fresh node built from the tree
@@ -361,8 +386,11 @@ flood waits (t141), edits and deletes across two devices (t142), file references
 * `# second: FILE PHONE` in the header of a script starts a second tdcli process (`tests/p*.tdcli`) beside it; `barrier NAME COUNT`, `share NAME VALUE`
   and `await NAME` synchronise the two so that two users really act at the same instant. `# timeout: SECONDS` sets the time a script may run.
 * `cmpfiles A B` compares two files by sha256; `download` captures the path (`download ID > PATH`); `mkfile` takes up to 2048 MB.
-* One node allows about 20 logins per IP per hour and 20 new connections per 10 s per IP (TC-63): a script with more than 18 accounts fails to log
-  in; `run_all.sh` batches the scripts by the number of logins.
+* `repeat NAME FROM TO` ... `endrepeat` unrolls the lines between them in a script file (`@NAME@`, `@NAME:3@` zero-padded, `@NAME+10@`; no nesting); `copyfile SRC DST`, `mkzero PATH BYTES [zeros|line|csv]` (a file that compresses well),
+  `seqcheck CHAT PREFIX,PREFIX COUNT` (texts `PREFIX NNN` all there, once, in order) and `tdlog REGEX` (lines of the TDLib log, `--verbosity 4`) are test helpers; `account NAME PHONE --retries N` tries a login again when the node is busy;
+  `# logins: N` in a script header tells `run_all.sh` how many logins the script makes when it unrolls them itself.
+* One node allows about 20 logins per IP per hour and 20 new connections per 10 s per IP (TC-63, TC-75): a script with more than 18 accounts fails to log
+  in unless it closes its clients and restarts the node (`t151`, `t152`); `run_all.sh` batches the scripts by the number of logins.
 
 ## Row 265 sweep 3 (2026-12-19)
 

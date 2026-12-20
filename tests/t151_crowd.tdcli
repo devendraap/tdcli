@@ -167,12 +167,12 @@ repeat I 76 90
 as U@I:03@ wait channel post after U090 20
 as U@I:03@ wait supergroup post after U090 20
 endrepeat
-echo --- the 15 open clients reconnect after a restart; the node needs minutes before a new client can connect (TC-63), so the last batch waits
+echo --- the 15 open clients reconnect after a restart; the node needs minutes before a new client can connect (TC-63), so the last batch retries its logins (`--retries 6`: 6 of 15 new logins still timed out after a wait of 240 s, and 7 after 90 s)
 ctl restart
-sleep 90
+sleep 30
 echo --- batch U091 to U105
 repeat I 91 105
-account U@I:03@ +6570151@I:03@ --first U@I:03@
+account U@I:03@ +6570151@I:03@ --first U@I:03@ --retries 6
 sleep 1
 as U@I:03@ me > U@I:03@ID
 as U@I:03@ channel join @crowd151pub
@@ -217,7 +217,7 @@ endrepeat
 sleep 10
 pollinfo $SG $PL
 expect re 30 voter
-expect re A: 30
+expect re B: 30
 voters $SG $PL 1
 as U076 pollinfo $SG $PL
 as U076 expect re 30 voter

@@ -1,10 +1,12 @@
 # phone: +6570016601
 # timeout: 200
-# node: HORN_NODE_ENVIRONMENT=dev
+# args: --verbosity 4
 # Row 265 sweep 5, coverage step: the last never-called Native methods, tried again with the TDLib source (`td/telegram`) open: `help.getNearestDc` is
 # what `getCountryCode` sends (CountryInfoManager::get_current_country_code), `messages.getAllDrafts` what the first load of the main chat list sends
 # when the folder has never loaded (MessagesManager::load_folder_dialog_list), `help.getConfig` what ConfigManager sends when it recovers its
-# configuration. The lines print how many calls the node logged for each method.
+# configuration. TDLib does send `help.getConfig` and `help.getNearestDc` at every start and the node answers them (the TDLib log has the queries and
+# their results), but the node's call log has no line for either (the first queries of a new connection are answered before the dispatcher): reached, not
+# counted by the call log. `messages.getAllDrafts` is not sent (the log shows getPinnedDialogs and getDialogs only). The lines print how many calls the node logged for each method.
 call getCountryCode {}
 call getCountryCode {}
 call loadChats {"chat_list":{"@type":"chatListMain"},"limit":100}
@@ -17,3 +19,11 @@ calls help.getNearestDc
 calls messages.getAllDrafts
 calls help.getConfig
 calls messages.getDialogs
+echo --- the TDLib log (verbosity 4) shows what TDLib sent although the node's call log has no line for it
+tdlog Create query help.getConfig
+expect re help.getConfig: [1-9]
+tdlog Create query help.getNearestDc
+expect re help.getNearestDc: [1-9]
+tdlog Receive result of \[Query:\[id:65536\]\[tl:0x1fb33026\]\[result_tl:0x8e1a1775\]
+tdlog Create query messages.getAllDrafts
+expect re getAllDrafts: 0
