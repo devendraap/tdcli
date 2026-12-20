@@ -1,0 +1,82 @@
+# phone: +6570022001
+# timeout: 600
+# Row 265 sweep 6B (found by t211): a message of an innocent member failed with `400 RIGHTS_EPOCH_MOVED` while the owner changed the rights of OTHER members at the
+# same moment (t211: "b 003" of a member who was never restricted stayed `failed` in his client, in nobody else's). The send path decides under the chat's
+# `rights_epoch` and tries once more when the epoch moved (`service_chat.rs`, `submit_gated`): a second move in the same window reaches the client as a final 400.
+# Here three members send 60 messages each into a supergroup without waiting (`nowait on`) while the owner flips the restriction of a fourth member 60 times at the
+# same time (background lines); seqcheck then lists every message that stayed `failed`, lost or doubled, and the node's call log counts the error.
+account B +6570022002 --first Bob
+account C +6570022003 --first Cy
+account D +6570022004 --first Dan
+account E +6570022005 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+open +6570022002
+open +6570022003
+open +6570022004
+open +6570022005
+supergroup new Epoch220 flips > SG
+channel username $SG epoch220pub
+as B channel join @epoch220pub
+as C channel join @epoch220pub
+as D channel join @epoch220pub
+as E channel join @epoch220pub
+as B send $SG hello from Bob
+as C send $SG hello from Cy
+as D send $SG hello from Dan
+as E send $SG hello from Eve
+sleep 2
+as B history $SG 10
+as C history $SG 10
+as D history $SG 10
+as E history $SG 10
+history $SG 10
+sleep 1
+nowait on
+as B nowait on
+as C nowait on
+as D nowait on
+calls error:RIGHTS_EPOCH_MOVED > E0
+echo --- round 1: 60 restrictions and lifts at once, 60 sends of each member
+repeat I 1 30
+channel restrict $SG $EID send=off &
+channel restrict $SG $EID send=on &
+as B send $SG b @I:03@
+as C send $SG c @I:03@
+as D send $SG d @I:03@
+endrepeat
+repeat I 31 60
+channel restrict $SG $EID send=off &
+channel restrict $SG $EID send=on &
+as B send $SG b @I:03@
+as C send $SG c @I:03@
+as D send $SG d @I:03@
+endrepeat
+sleep 30
+seqcheck $SG b,c,d 60
+as B seqcheck $SG b,c,d 60
+as C seqcheck $SG b,c,d 60
+as D seqcheck $SG b,c,d 60
+calls error:RIGHTS_EPOCH_MOVED --since $E0
+echo --- round 2: bans and unbans of E instead (an admin op that also moves the epoch), 40 sends of each
+repeat I 1 20
+channel restrict $SG $EID send=off &
+unban $SG $EID &
+as B send $SG bb @I:03@
+as C send $SG cc @I:03@
+as D send $SG dd @I:03@
+endrepeat
+repeat I 21 40
+channel restrict $SG $EID send=off &
+unban $SG $EID &
+as B send $SG bb @I:03@
+as C send $SG cc @I:03@
+as D send $SG dd @I:03@
+endrepeat
+sleep 30
+seqcheck $SG bb,cc,dd 40
+as B seqcheck $SG bb,cc,dd 40
+calls error:RIGHTS_EPOCH_MOVED --since $E0
