@@ -20,6 +20,8 @@ channel username $CH rights215pub
 as B channel join @rights215pub
 as C channel join @rights215pub
 as D channel join @rights215pub
+as B open +6570021503
+as B open +6570021504
 send $CH owner post one > OP1
 send $CH owner post two > OP2
 send $CH owner post three > OP3

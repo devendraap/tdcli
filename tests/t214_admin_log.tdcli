@@ -43,11 +43,13 @@ channel demote $SG $DID
 endrepeat
 repeat I 1 5
 as C send $SG msg to pin @I@ > CM@I@
+sleep 1
 pin $SG $CM@I@
 unpin $SG $CM@I@
 endrepeat
 repeat I 1 5
 as C send $SG msg to delete @I@ > CD@I@
+sleep 1
 as B delete $SG $CD@I@
 endrepeat
 echo --- 4: leaves and joins, invite links, slow mode, a username, topics
