@@ -1,0 +1,158 @@
+# phone: +6570015801
+# timeout: 900
+# node: HORN_NODE_PASSWORD_RESET_WAIT_SECS=8 HORN_NODE_FRESH_RESET_GUARD_SECS=0 HORN_NODE_NEW_LOGIN_NOTICE=1
+# Row 265 sweep 5: account edge cases that earlier sweeps did not use: username shapes (length 4 and 32, digits first, underscores, a name given up and
+# taken at once by another user, case), two-step passwords of edge shape (unicode, 128 characters, a hint of 300 characters), wrong old
+# passwords, a second device that signs in with the password and then sees it changed, sessions (`terminate all`, the inactive-session
+# period at its edges), a phone change to an invalid, an occupied and the same number, an account deleted twice and its number registered again.
+# A user may change the username 5 times a day (TC-61): the shapes below use B and C for the changes and A only for the claims.
+account B +6570015802 --first Bob
+account C +6570015803 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+echo --- usernames: shapes (B)
+as B setusername ab
+as B expect error 400 Username is invalid
+as B setusername 1abcd
+as B expect error 400 Username is invalid
+as B setusername _abcd
+as B expect error 400 Username is invalid
+as B setusername abcd_
+as B expect error 400 Username is invalid
+as B setusername ab__cd
+as B expect error 400 Username is invalid
+as B setusername abcdefghijklmnopqrstuvwxyz0123456
+as B expect error 400 Username is invalid
+as B setusername абвгд
+as B expect error 400 Username is invalid
+as B setusername tdcli-b158
+as B expect error 400 Username is invalid
+as B setusername tdcli_b158
+as B expect username set
+as B setusername tdcli_b158
+as B setusername Tdcli_B158
+as B whois @tdcli_b158
+as B setusername abcdefghijklmnopqrstuvwxyz012345
+as B expect username set
+as B setusername
+echo --- usernames: claims between two users (A, C)
+setusername tdcli_a158x
+expect username set
+as C setusername tdcli_a158x
+as C expect error 400 USERNAME_OCCUPIED
+as C setusername TDCLI_A158X
+as C expect error 400 USERNAME_OCCUPIED
+setusername
+as C setusername tdcli_a158x
+as C expect username set
+call searchPublicChat {"username":"tdcli_a158x"}
+expect re "user_id": $CID
+call searchPublicChat {"username":"TDCLI_A158X"}
+expect re "user_id": $CID
+setusername tdcli_a158x
+expect error 400 USERNAME_OCCUPIED
+as C setusername
+echo --- TC-67: failed claims count towards the 5 changes a day (a valid claim after 5 failed ones is refused with 429; E is a fresh account)
+account E +6570015806 --first Eve
+as E me > EID
+setusername tdcli_a158x
+as E setusername tdcli_a158x
+as E expect error 400 USERNAME_OCCUPIED
+as E setusername tdcli_a158x
+as E setusername tdcli_a158x
+as E setusername tdcli_a158x
+as E setusername tdcli_a158x
+as E setusername tdcli_e158
+as E expect error 429
+echo --- usernames: the name of a chat and the name of a user (F is a fresh account)
+account F +6570015807 --first Fay
+as F me > FID
+supergroup new Name158 chatname > SG
+channel username $SG tdcli_a158sg
+as F setusername tdcli_a158sg
+as F expect error 400 USERNAME_OCCUPIED
+channel username $SG -
+echo --- a name that a chat gave up is held for 30 days (design, volume 15 AD3): another user or chat gets USERNAME_OCCUPIED, the same chat takes it back
+as F setusername tdcli_a158sg
+as F expect error 400 USERNAME_OCCUPIED
+call searchPublicChat {"username":"tdcli_a158sg"}
+expect re USERNAME_NOT_OCCUPIED
+channel username $SG tdcli_a158sg
+expect username set
+echo --- phone number edges: invalid, occupied, own
+changephone abc
+changephone +
+changephone +123
+changephone +6570015803
+expect error 400 PHONE_NUMBER_OCCUPIED
+changephone +6570015801
+echo --- two-step passwords of edge shape
+password set пароль-密码-🔑 подсказка
+expect has_password=True
+password show
+expect re hint='подсказка'
+password change wrong pw3
+expect error 400 PASSWORD_HASH_INVALID
+password change пароль-密码-🔑 pw2
+password show
+password remove wrong
+expect error 400 PASSWORD_HASH_INVALID
+password remove pw2
+expect has_password=False
+password set aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa h
+password show
+password remove aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+password set longhint hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+password show
+password remove longhint
+password show
+password remove longhint
+echo --- a second device signs in with the password and sees it removed
+password set second158 hint
+account A2 +6570015801 --password second158
+as A2 me > A2ID
+as A2 expect re "id": $AID
+as A2 sessions
+password remove second158
+as A2 password show
+as A2 expect has_password=False
+echo --- sessions
+sessions
+terminate all
+sessions
+expect 1 session(s)
+as A2 me
+as A2 sessions
+sessions ttl 0
+expect error 400 TTL_DAYS_INVALID
+sessions ttl 1
+sessions ttl 366
+sessions ttl 367
+expect error 400 TTL_DAYS_INVALID
+sessions ttl 7
+ttl 0
+ttl 1
+ttl 29
+ttl 30
+ttl 366
+ttl 367
+ttl 730
+ttl 731
+ttl 30
+echo --- deletion twice and the number registered again
+as C deleteaccount leaving for good
+as C expect account deleted
+sleep 2
+as C me
+as C deleteaccount again
+account C2 +6570015803 --first Again
+as C2 me > C2ID
+as C2 expect re "first_name": "Again"
+whois +6570015803
+echo --- phone change to a fresh number, then the old number is free
+changephone +6570015809 --code 12345
+expect phone number now 6570015809
+account A5 +6570015801 --first Fresh
+as A5 me > A5ID
+as A5 expect re "first_name": "Fresh"

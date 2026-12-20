@@ -1,22 +1,29 @@
 # phone: +6570014801
 # Row 265 sweep 4: privacy rules about the members of a chat ("allow/deny chat members"), isolated from t137 (that one waits 61 s a round).
-# TC-62 (open, server): the rule is stored and read back (AllowChatMembers[-N]) but the viewer is not recognised as a member of the chat:
-# a stranger C1 in a basic group with A and C2 in a supergroup with A do NOT see A's bio under `contacts + allow chats`, while a user named
-# in `allow ID` (E) does. Each viewer reads the full user for the first time after the rule is set, so TDLib's 60 s cache does not matter.
+# TC-62 (fixed, fix round 5 part B): the rule "members of these chats" matches a viewer who is in one of the listed chats when the owner is too:
+# C1 in a basic group with A and C2 in a supergroup with A see A's bio under `nobody + allow chats`, a stranger C3 does not, and a user named
+# in `allow ID` (E) does. `deny chats` hides the bio from a member of the listed chat (C4) and not from others (C5). Each viewer reads the
+# full user for the first time after the rule is set, so TDLib's 60 s cache does not matter.
 account C1 +6570014802 --first Ann
 account C2 +6570014803 --first Ben
 account C3 +6570014804 --first Cat
 account E +6570014805 --first Eve
+account C4 +6570014806 --first Dan
+account C5 +6570014807 --first Fay
 as C1 me > C1ID
 as C2 me > C2ID
 as C3 me > C3ID
 as E me > EID
+as C4 me > C4ID
+as C5 me > C5ID
 me > AID
 setbio bio of A 148
 as C1 contact add +6570014801 Alice
 as C2 contact add +6570014801 Alice
 as C3 contact add +6570014801 Alice
 as E contact add +6570014801 Alice
+as C4 contact add +6570014801 Alice
+as C5 contact add +6570014801 Alice
 as C1 group new Fan148 $AID > FB
 wait * group created 10
 as C2 supergroup new Fan148s x > FS
@@ -26,11 +33,20 @@ wait * group created 10
 echo --- A: nobody, but the members of the basic group and the supergroup, and E by name
 privacy bio nobody allow $FB $FS $EID
 as C1 call getUserFullInfo {"user_id":$AID}
-as C1 expect not bio of A 148
+as C1 expect bio of A 148
 as C2 call getUserFullInfo {"user_id":$AID}
-as C2 expect not bio of A 148
+as C2 expect bio of A 148
 as C3 call getUserFullInfo {"user_id":$AID}
 as C3 expect not bio of A 148
 as E call getUserFullInfo {"user_id":$AID}
 as E expect bio of A 148
+privacy bio all
+echo --- A: everybody except the members of one more basic group (C4 is in it, C5 is not)
+as C4 group new Deny148 $AID > FD
+wait * group created 10
+privacy bio all deny $FD
+as C4 call getUserFullInfo {"user_id":$AID}
+as C4 expect not bio of A 148
+as C5 call getUserFullInfo {"user_id":$AID}
+as C5 expect bio of A 148
 privacy bio all

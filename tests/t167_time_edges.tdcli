@@ -1,0 +1,99 @@
+# phone: +6570016701
+# timeout: 400
+# Row 265 sweep 5: time edges. The node has no clock setting, so the edges are the dates a client can name: poll close dates at +0, +1, in the past, on the
+# year change (2026-12-31T23:59 and 2027-01-01T00:00), in 2038 and 2100, an impossible day, both `--period` and `--close`; birthdates on 29 February (with and
+# without a year, in a leap and a non-leap year) and at the year edges; mute and auto-delete times at their limits; searches and `bydate` with dates on the
+# edge (0, 1, the year change, 2038, 2100, negative); the timezone list; the date of a message against the clock of this machine; scheduled sends refused.
+account B +6570016702 --first Bob
+as B me > BID
+me > AID
+supergroup new Time167 time > SG
+open +6570016702
+group add $SG $BID
+sleep 1
+echo --- the date of a message against the clock of this machine
+send $SG date check > M1
+message $SG $M1 --json
+capture MD re (?<="date": )\d+
+echo --- poll close dates
+poll $SG Close at plus 0? a b --close +0
+poll $SG Close at plus 1? a b --close +1
+poll $SG Close in the past? a b --close 1000
+poll $SG Close at the epoch? a b --close 1970-01-01T00:00
+poll $SG Close at year change before? a b --close 2026-12-31T23:59
+poll $SG Close at year change after? a b --close 2027-01-01T00:00
+poll $SG Close in 2038? a b --close 2038-01-19T03:14
+poll $SG Close in 2100? a b --close 2100-01-01T00:00
+poll $SG Close on a missing day? a b --close 2026-02-30T10:00
+poll $SG Close on 29 February? a b --close 2028-02-29T12:00
+poll $SG Close and period? a b --close +60 --period 30
+poll $SG Period 1? a b --period 1
+poll $SG Period 600? a b --period 600
+poll $SG Period 601? a b --period 601
+poll $SG Period 0? a b --period 0
+poll $SG Period negative? a b --period -5
+echo --- birthdates
+birthdate 02-29
+birthdate 2024-02-29
+birthdate 2023-02-29
+birthdate 1900-01-01
+birthdate 1899-12-31
+birthdate 0000-01-01
+birthdate 9999-12-31
+birthdate 2026-12-31
+birthdate 2100-01-01
+birthdate 12-32
+birthdate 13-01
+birthdate 00-10
+birthdate 04-31
+birthdate
+birthdate -
+birthdate
+echo --- mute and auto-delete at the limits
+mute $SG 0
+mute $SG 1
+mute $SG 31622400
+mute $SG 31622401
+mute $SG 2147483647
+mute $SG off
+autodelete $SG 0
+autodelete $SG 1
+autodelete $SG 60
+autodelete $SG 86400
+autodelete $SG 604800
+autodelete $SG 2678400
+autodelete $SG 31536000
+autodelete $SG 31536001
+autodelete $SG -1
+autodelete $SG 2147483647
+autodelete $SG off
+echo --- search by date and bydate
+searchall date --date 0 0
+searchall date --date 1 2147483647
+searchall date --date 2147483647 2147483647
+searchall date --date 4102444800 0
+searchall date --date -5 10
+searchall date --date 100 50
+bydate $SG 0
+bydate $SG 1
+bydate $SG 1798675200
+bydate $SG 1798761600
+bydate $SG 2147483647
+bydate $SG -1
+calendar $SG photo
+echo --- timezones and options
+timezones
+call getTimeZones {}
+call getOption {"name":"unix_time"}
+call getOption {"name":"online_update_period_ms"}
+call getOption {"name":"offline_online_period_ms"}
+echo --- scheduled sends and schedule-looking requests are refused or ignored
+call sendMessage {"chat_id":$SG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled at midnight"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":1798675200}}}
+call sendMessage {"chat_id":$SG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"scheduled when online"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendWhenOnline"}}}
+call getChatScheduledMessages {"chat_id":$SG}
+call sendMessage {"chat_id":$SG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"date edge"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":1}}}
+call getChatScheduledMessages {"chat_id":$SG}
+search $SG scheduled
+search $SG midnight
+echo --- messages after all of it are in order
+history $SG 5

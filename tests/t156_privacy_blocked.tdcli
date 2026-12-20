@@ -1,0 +1,114 @@
+# phone: +6570015601
+# timeout: 900
+# Row 265 sweep 5: privacy rules that act at once, for every viewer: who may add A to a group (key invites) under all, contacts, nobody, nobody + allow a user,
+# all + deny a user, nobody + allow the members of a shared group, and who finds A by phone (key findbyphone); every key set with allow and deny
+# lists of users AND chats and read back (a fresh device reads them again: the lists of chats are TC-62's residual); and a blocked user doing
+# everything: message, group add, forward, reaction, call, find by phone, profile (A blocks D).
+account B +6570015602 --first Bob
+account C +6570015603 --first Cy
+account D +6570015604 --first Dan
+account E +6570015605 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+contact add +6570015602 Bob
+as B contact add +6570015601 Alice
+as C contact add +6570015601 Alice
+as D contact add +6570015601 Alice
+as E contact add +6570015601 Alice
+as C group new Shared156 $AID > SH
+sleep 1
+echo --- invites: all
+privacy invites all
+as B group new GB1 $AID
+as B expect re group created|chat
+as C group new GC1 $AID
+as D group new GD1 $AID
+as E group new GE1 $AID
+echo --- invites: contacts (B is A's contact; C, D, E are not)
+privacy invites contacts
+as B group new GB2 $AID
+as B expect re group created|chat
+as C group new GC2 $AID
+as C expect re error
+as E group new GE2 $AID
+as E expect re error
+echo --- invites: nobody
+privacy invites nobody
+as B group new GB3 $AID
+as B expect re error
+echo --- invites: nobody, allow E
+privacy invites nobody allow $EID
+as E group new GE3 $AID
+as E expect re group created|chat
+as B group new GB4 $AID
+as B expect re error
+echo --- invites: all, deny C
+privacy invites all deny $CID
+as C group new GC3 $AID
+as C expect re error
+as B group new GB5 $AID
+as B expect re group created|chat
+echo --- invites: nobody, allow the members of a shared group (C and A are in Shared156)
+privacy invites nobody allow $SH
+as C group new GC4 $AID
+as C expect re group created|chat
+as E group new GE4 $AID
+as E expect re error
+echo --- the rule read back, then read by a fresh device of A
+privacy invites
+privacy show
+account A2 +6570015601
+as A2 privacy show
+echo --- find by phone: all, contacts, nobody
+as C findphone +6570015601
+privacy findbyphone nobody
+expect error 400 PRIVACY_VALUE_INVALID
+as C findphone +6570015601
+as E findphone +6570015601
+privacy findbyphone contacts
+as B findphone +6570015601
+as C findphone +6570015601
+privacy findbyphone all
+as C findphone +6570015601
+echo --- every key with users and chats in allow and deny lists, read back
+privacy status contacts allow $EID deny $CID
+privacy photo nobody allow $BID $EID $SH
+privacy phone contacts deny $DID $SH
+privacy forwards all deny $CID $SH
+privacy calls contacts allow $EID
+privacy p2p nobody allow $BID
+privacy voicemessages all deny $DID
+privacy bio contacts allow $SH deny $DID
+privacy birthdate nobody allow $BID
+privacy readdate on
+privacy newchats on
+privacy show
+as A2 privacy show
+echo --- a rule that lists the same user in allow and deny is refused
+privacy bio all allow $BID deny $BID
+expect error 400 PRIVACY_VALUE_INVALID
+privacy bio all allow $BID $CID $DID $EID deny $DID
+privacy show
+echo --- A blocks D: D does everything
+block $DID
+blocked
+as D send $AID hello from a blocked user
+as D expect re FAILED|error
+as D group new GD2 $AID
+as D expect re error
+as D call getUserFullInfo {"user_id":$AID}
+as D findphone +6570015601
+send $DID hello to the blocked one
+expect FAILED sent
+expect YOU_BLOCKED_USER
+send $DID --md *formatted* to the blocked one
+as D call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":10}
+as D call createCall {"user_id":$AID,"protocol":{"@type":"callProtocol","udp_p2p":true,"udp_reflector":true,"min_layer":65,"max_layer":92,"library_versions":["2.4.4"]},"is_video":false}
+as D call sendChatAction {"chat_id":$AID,"action":{"@type":"chatActionTyping"}}
+unblock $DID
+as D send $AID hello after the unblock
+as D expect re sent
+blocked

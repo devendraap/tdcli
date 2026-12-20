@@ -25,23 +25,23 @@ as C wait <poll> Q basic? 10
 as B vote $SG $P1 1
 as B vote $G $P2 1
 sleep 4
-echo --- A (the creator) sees the vote of B, C (a member who did not vote) does not
+echo --- A (the creator) sees the vote of B, C (a member who did not vote) sees the number of voters
 pollinfo $SG $P1
 expect re 1 voter\(s\)
 pollinfo $G $P2
 expect re 1 voter\(s\)
 as C pollinfo $SG $P1
-as C expect re 0 voter\(s\)
+as C expect re 1 voter\(s\)
 as C pollinfo $G $P2
-as C expect re 0 voter\(s\)
-echo --- A votes as well: B sees 2, C still 0
+as C expect re 1 voter\(s\)
+echo --- A votes as well: B and C see 2
 vote $SG $P1 0
 vote $G $P2 0
 sleep 4
 as B pollinfo $SG $P1
 as B expect re 2 voter\(s\)
 as C pollinfo $SG $P1
-as C expect re 0 voter\(s\)
+as C expect re 2 voter\(s\)
 echo --- C votes: the count is right at once
 as C vote $SG $P1 0
 sleep 2

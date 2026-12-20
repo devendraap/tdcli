@@ -1,0 +1,34 @@
+# phone: +6570015901
+# timeout: 400
+# Row 265 sweep 5, TC-66: a file whose upload parts compress more than 100 times cannot be uploaded. TDLib packs every query of 128 bytes or more
+# with gzip when that saves 10 percent (NetQueryCreator.cpp); the edge refuses a `gzip_packed` message that inflates to more than
+# `max_gzip_ratio` (100) times its packed size (horn-mtproto session.rs `inflate`) and the part is answered with INPUT_METHOD_INVALID, so TDLib
+# fails the message. A zero-filled file, a file of one repeated line and a PNG of one flat colour (8000x8000) all fail; a file that
+# compresses less (a CSV of 1 MB, a random file) is fine. These lines assert today's failure; when TC-66 is fixed they must say `sent`.
+account B +6570015902 --first Bob
+as B me > BID
+me > AID
+send +6570015902 hi
+as B wait hi 10
+mkzero /tmp/w273a-compress/zeros5k.bin 5000
+mkzero /tmp/w273a-compress/zeros100k.bin 100000
+mkzero /tmp/w273a-compress/zeros1m.bin 1000000
+mkzero /tmp/w273a-compress/lines2m.txt 2200000 line
+mkzero /tmp/w273a-compress/csv.csv 1000000 csv
+sendfile $BID /tmp/w273a-compress/zeros5k.bin zeros 5 KB
+expect sent document
+sendfile $BID /tmp/w273a-compress/csv.csv csv 1 MB
+expect sent document
+sendfile $BID /tmp/w273a-compress/zeros100k.bin zeros 100 KB
+expect FAILED sent document
+expect 400 INPUT_METHOD_INVALID
+sendfile $BID /tmp/w273a-compress/zeros1m.bin zeros 1 MB
+expect FAILED sent document
+sendfile $BID /tmp/w273a-compress/lines2m.txt one repeated line, 2 MB
+expect FAILED sent document
+sendfile $BID tests/data/huge8000.png flat png 8000x8000
+expect FAILED sent document
+sendphoto $BID tests/data/huge8000.png flat png as photo
+expect error 400 Dimensions of the photo are too big
+echo --- the node log shows the dropped parts
+calls upload.saveFilePart

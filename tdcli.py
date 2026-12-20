@@ -79,7 +79,7 @@ Scripts       set NAME VALUE | vars | capture NAME [message|chat|user|file] | CO
               wait TEXT [SECONDS] | waitfor TYPE [SECONDS] | expect [-t SECONDS] [not|re] TEXT
               $NAME and ${NAME} expand in every later line ($$ is a dollar sign); a trailing ` &` runs a command in the
               background (`press ... &`, then answer as the bot)
-Testing       probe [write] | mkfile PATH MB | cmpfiles A B | barrier N COUNT | share N V | await N | calls METHOD | ctl restart|kill9 [SECONDS] [--async] | ctl wait | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
+Testing       repeat NAME FROM TO ... endrepeat (script lines only; @NAME@, @NAME:3@, @NAME+10@) | probe [write] | mkfile PATH MB | copyfile SRC DST | mkzero PATH BYTES [KIND] | seqcheck CHAT PREFIXES COUNT | cmpfiles A B | barrier N COUNT | share N V | await N | calls METHOD | ctl restart|kill9 [SECONDS] [--async] | ctl wait | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
               nowait on|off | sleep SECONDS | echo TEXT | help [COMMAND|all] | quit
               (`expect` checks the last command's output of the account; a failed expect makes the exit status 1)
 """
@@ -2727,7 +2727,7 @@ def cmd_sendvenue(rest):
 
 def cmd_sendcontact(rest):
     p, o = split_opts(shlex.split(rest), {"--silent": 0, "--protect": 0, "--reply": 1})
-    if len(p) < 4:
+    if len(p) < 3:
         return out("usage: sendcontact CHAT +PHONE FIRST [LAST]")
     chat = resolve_chat(p[0])
     if chat is not None:
@@ -4173,7 +4173,7 @@ def cmd_info(rest):
         u = request({"@type": "getUser", "user_id": uid})
         f = request({"@type": "getUserFullInfo", "user_id": uid})
         if check(u):
-            names = [x.get("username") for x in (u.get("usernames") or {}).get("active_usernames", [])]
+            names = [x.get("username") if isinstance(x, dict) else x for x in (u.get("usernames") or {}).get("active_usernames", [])]
             out("user %s  name=%r  username=%s  phone=%s  type=%s  contact=%s  status=%s" % (
                 uid, ("%s %s" % (u.get("first_name"), u.get("last_name"))).strip(), ",".join(names) or "-",
                 u.get("phone_number") or "-", u.get("type", {}).get("@type", "")[len("userType"):].lower(),
@@ -4207,7 +4207,7 @@ def cmd_info(rest):
         g = request({"@type": "getSupergroup", "supergroup_id": sg})
         f = request({"@type": "getSupergroupFullInfo", "supergroup_id": sg})
         if check(g):
-            un = [x.get("username") for x in (g.get("usernames") or {}).get("active_usernames", [])]
+            un = [x.get("username") if isinstance(x, dict) else x for x in (g.get("usernames") or {}).get("active_usernames", [])]
             out("%s %s  username=%s  members=%s  status=%s  forum=%s  join-requests=%s" % (
                 "channel" if g.get("is_channel") else "supergroup", sg, ",".join(un) or "-", g.get("member_count"),
                 g.get("status", {}).get("@type", "")[len("chatMemberStatus"):], g.get("is_forum"),
@@ -7594,6 +7594,100 @@ def cmd_mkfile(rest):
 COMMANDS["mkfile"] = cmd_mkfile
 
 
+def cmd_copyfile(rest):
+    """copyfile SRC DST: copy a file, making the directory of DST (a test helper: odd file names, copies for uploads)."""
+    import shutil
+    p = shlex.split(rest)
+    if len(p) != 2:
+        return out("usage: copyfile SRC DST")
+    if not os.path.isfile(p[0]):
+        return out("no such file: %s" % p[0])
+    os.makedirs(os.path.dirname(os.path.abspath(p[1])), exist_ok=True)
+    shutil.copyfile(p[0], p[1])
+    out("copied %s to %s" % (p[0], p[1]))
+
+
+COMMANDS["copyfile"] = cmd_copyfile
+
+
+def cmd_mkzero(rest):
+    """mkzero PATH BYTES [zeros|line|csv]: write a highly compressible file (zero bytes, one repeated text line, or CSV rows)."""
+    p = shlex.split(rest)
+    if len(p) not in (2, 3) or not p[1].isdigit() or int(p[1]) > 2 ** 31 or (len(p) == 3 and p[2] not in ("zeros", "line", "csv")):
+        return out("usage: mkzero PATH BYTES [zeros|line|csv]")
+    n, kind = int(p[1]), p[2] if len(p) == 3 else "zeros"
+    os.makedirs(os.path.dirname(os.path.abspath(p[0])), exist_ok=True)
+    if kind == "zeros":
+        unit = b"\0" * 65536
+    elif kind == "line":
+        unit = b"the quick brown fox jumps over the lazy dog\n" * 1000
+    else:
+        unit = None
+    with open(p[0], "wb") as fh:
+        left, i = n, 0
+        while left > 0:
+            if unit is None:     # csv: rows with a growing number, as a real export has
+                chunk = b"".join(b"%d,name%d,2026-01-01,active,100.00\n" % (j, j % 7) for j in range(i, i + 1000))
+                i += 1000
+            else:
+                chunk = unit
+            fh.write(chunk[:left])
+            left -= min(left, len(chunk))
+    out("wrote %s: %d bytes of %s" % (p[0], n, kind))
+
+
+COMMANDS["mkzero"] = cmd_mkzero
+
+
+def cmd_seqcheck(rest):
+    """seqcheck CHAT PREFIX[,PREFIX...] COUNT: read the whole history and check that each sender PREFIX (texts `PREFIX NNN`, NNN from 1 to COUNT)
+    has every number once and in increasing message-id order: nothing lost, nothing doubled, nothing out of order (the soak test)."""
+    p = shlex.split(rest)
+    if len(p) != 3 or not p[2].isdigit():
+        return out("usage: seqcheck CHAT PREFIX[,PREFIX...] COUNT")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    prefixes, count = p[1].split(","), int(p[2])
+    msgs, from_id, seen = [], 0, set()
+    while True:
+        r = request({"@type": "getChatHistory", "chat_id": chat, "from_message_id": from_id, "offset": 0, "limit": 100,
+                     "only_local": False})
+        if not check(r):
+            return
+        batch = [m for m in (r.get("messages") or []) if m["id"] not in seen]
+        if not batch:
+            break
+        seen.update(m["id"] for m in batch)
+        msgs += batch
+        from_id = min(m["id"] for m in batch)
+    msgs.sort(key=lambda m: m["id"])
+    bad = []
+    for pre in prefixes:
+        nums = []
+        for m in msgs:
+            t = ((m.get("content") or {}).get("text") or {}).get("text", "")
+            mm = re.fullmatch(re.escape(pre) + r" (\d+)", t)
+            if mm:
+                nums.append(int(mm.group(1)))
+        want = list(range(1, count + 1))
+        if nums != want:
+            missing = sorted(set(want) - set(nums))
+            dup = sorted({n for n in nums if nums.count(n) > 1})
+            order = [n for a, n in zip(nums, nums[1:]) if n < a]
+            bad.append("%s: %d found, missing %s, doubled %s, out of order after %s" % (pre, len(nums), missing[:8], dup[:8], order[:8]))
+    if bad:
+        for b in bad:
+            out("seqcheck FAILED " + b)
+    else:
+        out("seqcheck OK: %d sender(s) x %d messages each, in order, none lost or doubled (%d messages in the chat)" % (
+            len(prefixes), count, len(msgs)))
+
+
+COMMANDS["seqcheck"] = cmd_seqcheck
+COMMANDS["repeat"] = COMMANDS["endrepeat"] = lambda rest: out("repeat NAME FROM TO ... endrepeat works in script files only")
+
+
 def call_log_files():
     d = os.environ.get("TDCLI_RUN_DIR")
     return sorted(glob.glob(os.path.join(d, "calls.*.jsonl"))) if d else []
@@ -7780,6 +7874,10 @@ HELP.update({
                    "answer a request-users keyboard button of a bot (shareUsersWithBot); --check only tests the choice"),
     "sharechat": ("sharechat CHAT:MSGID|prepared:BOT:PREPARED_ID BUTTON_ID SHARED_CHAT [--check]",
                   "answer a request-chat keyboard button of a bot (shareChatWithBot)"),
+    "seqcheck": ("seqcheck CHAT PREFIX[,PREFIX...] COUNT", "check that texts `PREFIX NNN` (1 to COUNT) are all there, once, in order (soak test)"),
+    "mkzero": ("mkzero PATH BYTES [zeros|line|csv]", "write a highly compressible file (test helper for uploads)"),
+    "copyfile": ("copyfile SRC DST", "copy a file, making the directory of DST (test helper for odd file names)"),
+    "repeat": ("repeat NAME FROM TO ... endrepeat", "script lines only: the lines up to `endrepeat` run for each number; @NAME@, @NAME:3@ (zero-padded), @NAME+10@"),
     "mkfile": ("mkfile PATH MEGABYTES", "write a file of random bytes (test helper for uploads of more than 10 MB)"),
     "preparedbutton": ("preparedbutton save USER_ID BUTTON_SPEC | get BOT_ID PREPARED_ID",
                        "a bot saves a request-users or request-chat button for a user; the user reads it back"),
@@ -7866,6 +7964,32 @@ def run_line(acct, line):
             FAILS["error"] += 1
             acct.out("CAPTURE FAILED: the command produced no id for > %s" % cap, "x")
     return result is not False
+
+
+LOOP_RE = re.compile(r"@(\w+)(?::(\d+))?(?:\+(\d+))?@")
+
+
+def script_lines(src):
+    """The lines of a script, with `repeat NAME FROM TO` ... `endrepeat` blocks unrolled: in the body, `@NAME@` is the number,
+    `@NAME:W@` the number padded with zeros to W digits, `@NAME+K@` and `@NAME:W+K@` the number plus K (blocks do not nest)."""
+    lines = iter(src)
+    for line in lines:
+        w = line.split()
+        if len(w) == 4 and w[0] == "repeat" and w[2].lstrip("-").isdigit() and w[3].lstrip("-").isdigit():
+            body = []
+            for b in lines:
+                if b.strip() == "endrepeat":
+                    break
+                body.append(b)
+            for i in range(int(w[2]), int(w[3]) + 1):
+                def sub(m, i=i):
+                    if m.group(1) != w[1]:
+                        return m.group(0)
+                    return str(i + int(m.group(3) or 0)).zfill(int(m.group(2) or 0))
+                for b in body:
+                    yield LOOP_RE.sub(sub, b)
+        else:
+            yield line
 
 
 def run_background(acct, word, rest):
@@ -8015,7 +8139,7 @@ def main():
                         break
             else:
                 src = open(args.script) if args.script else sys.stdin
-                for line in src:
+                for line in script_lines(src):
                     if not command(line):
                         break
                 else:

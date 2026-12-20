@@ -1,0 +1,190 @@
+# phone: +6570016301
+# timeout: 900
+# node: HORN_NODE_MEDIA_STICKER_ASSETS=1
+# Row 265 sweep 5: forwards of every message kind (text with entities, photo, video, audio, voice, video note, document, sticker, animation, location, venue,
+# contact, dice) from B (who holds A's message) to C, with the origin shown (messageOriginUser) while A's forwards privacy is all, hidden
+# (messageOriginHiddenUser) while it is nobody, shown again with an allowed user (C), and still hidden for a forward of the forward (C to D);
+# `--copy` and `--nocaption`; then replies across chats, pins with notifications off, and edits and deletes of other people's messages.
+account B +6570016302 --first Bob
+account C +6570016303 --first Cy
+account D +6570016304 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+send +6570016302 hello bob
+as B wait hello bob 10
+send +6570016303 hello cy
+as C wait hello cy 10
+as B contact add +6570016303 Cy
+as B send $CID hello cy from bob
+as C wait hello cy from bob 10
+as C contact add +6570016304 Dan
+as C send $DID hello dan from cy
+as D wait hello dan from cy 10
+as B capture BCH chat
+echo --- A sends every kind to B
+
+send $BID --md *bold* _it_ ||spoiler|| `code` text with entities > K1
+as B wait text with entities 15
+as B capture BK1 message
+sendphoto $BID tests/data/pic1.png photo caption > K2
+as B wait photo caption 15
+as B capture BK2 message
+sendvideo $BID tests/data/clip.mp4 video caption > K3
+as B wait video caption 15
+as B capture BK3 message
+sendaudio $BID tests/data/song.mp3 --title T --performer P audio caption > K4
+as B wait audio caption 15
+as B capture BK4 message
+sendvoice $BID tests/data/song.mp3 3 > K5
+as B wait <VoiceNote> 15
+as B capture BK5 message
+sendvideonote $BID tests/data/clip.mp4 > K6
+as B wait <VideoNote> 15
+as B capture BK6 message
+sendfile $BID tests/data/note.txt document caption > K7
+as B wait document caption 15
+as B capture BK7 message
+sendsticker $BID tests/data/sticker.webp --emoji 😀 > K8
+as B wait <Sticker> 15
+as B capture BK8 message
+sendanimation $BID tests/data/silent.mp4 animation caption > K9
+as B wait animation caption 15
+as B capture BK9 message
+sendlocation $BID 1.5 103.8 > K10
+as B wait <Location> 15
+as B capture BK10 message
+sendvenue $BID 1.5 103.8 Venue Address > K11
+as B wait <Venue> 15
+as B capture BK11 message
+sendcontact $BID +6570016304 Dan > K12
+as B wait <Contact> 15
+as B capture BK12 message
+senddice $BID > K13
+as B wait <Dice> 15
+as B capture BK13 message
+echo --- privacy forwards: all. B forwards each to C, then C to D
+as B forward $AID $CID $BK1
+as B forward $AID $CID $BK2
+as B forward $AID $CID $BK3
+as B forward $AID $CID $BK4
+as B forward $AID $CID $BK5
+as B forward $AID $CID $BK6
+as B forward $AID $CID $BK7
+as B forward $AID $CID $BK8
+as B forward $AID $CID $BK9
+as B forward $AID $CID $BK10
+as B forward $AID $CID $BK11
+as B forward $AID $CID $BK12
+as B forward $AID $CID $BK13
+sleep 2
+as C history $BID 30
+as C capture CB chat
+as C message $CB 0
+as C chats 5
+as B forward $AID $CID $BK2 --copy
+as B forward $AID $CID $BK2 --nocaption
+as B forward $AID $CID $BK2 $BK3 $BK4
+as B forward $AID $CID $BK1 $BK13
+echo --- privacy forwards: nobody
+privacy forwards nobody
+sleep 1
+send $BID after the rule nobody > N1
+as B wait after the rule nobody 10
+as B capture BN1 message
+as B forward $AID $CID $BN1
+as C wait after the rule nobody 10
+as C capture CN1 message
+as C capture CCH chat
+as C message $CCH $CN1 --json
+as C expect messageOriginHiddenUser
+echo --- a forward of the hidden forward, C to D, then B to C of every kind with the rule on
+as C forward $CCH $DID $CN1
+as D wait after the rule nobody 10
+as D capture DN1 message
+as D capture DCH chat
+as D message $DCH $DN1 --json
+as D expect messageOriginHiddenUser
+as B forward $AID $CID $BK2
+as B forward $AID $CID $BK3
+as B forward $AID $CID $BK4
+as B forward $AID $CID $BK5
+as B forward $AID $CID $BK6
+as B forward $AID $CID $BK7
+as B forward $AID $CID $BK8
+as B forward $AID $CID $BK9
+as B forward $AID $CID $BK10
+as B forward $AID $CID $BK11
+as B forward $AID $CID $BK12
+as B forward $AID $CID $BK13
+echo --- nobody, but B (the forwarder) allowed: B's forward shows the origin, C's forward of it keeps what B's showed
+privacy forwards nobody allow $BID
+sleep 1
+send $BID after the rule allow C > N2
+as B wait after the rule allow C 10
+as B capture BN2 message
+as B forward $AID $CID $BN2
+as C wait after the rule allow C 10
+as C capture CN2 message
+as C message $CCH $CN2 --json
+as C expect messageOriginUser
+as B forward $AID $DID $BN2
+as D wait after the rule allow C 10
+as D capture DN2 message
+as D capture DBCH chat
+as D message $DBCH $DN2 --json
+as D expect messageOriginUser
+echo --- nobody, a group of C and A allowed (chat rule)
+as C group new Fw163 $AID $DID > FG
+sleep 1
+privacy forwards nobody allow $FG
+sleep 1
+send $BID after the rule chat allow > N3
+as B wait after the rule chat allow 10
+as B capture BN3 message
+as B forward $AID $CID $BN3
+as C wait after the rule chat allow 10
+as C capture CN3 message
+as C message $CCH $CN3 --json
+privacy forwards all
+echo --- replies across chats (inputMessageReplyToExternalMessage), to a deleted message, to oneself
+as C send $BID a message in the chat with B > RB
+as B wait a message in the chat with B 10
+as B capture BRB message
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply from another chat"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$BID,"message_id":$RB}}
+sleep 2
+# a reply to a message of another chat: the server refuses it (REPLY_TO_INVALID); the cross-chat reply is row 236 of the queue, not built yet (TC-71, by design)
+calls error:REPLY_TO_INVALID
+expect re [1-9][0-9]* call
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply to nothing"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$BID,"message_id":999999999}}
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply in a chat C is not in"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$AID,"message_id":1048576}}
+as C reply $DID 999999999 reply to a missing message
+echo --- a group: pins with notifications off, pin by a member who may not, edits and deletes of other people's messages
+group new Pin163 $BID $CID $DID > PG
+as B open $PG
+as C open $PG
+as D open $PG
+sleep 2
+send $PG owner message > PM
+as B send $PG b message > PB
+as C send $PG c message > PC
+as B pin $PG $PB
+as C edit $PG $PB edited by C
+as C expect re error
+as B edit $PG $PM edited by B
+as B expect re error
+edit $PG $PB edited by the owner
+as D delete $PG $PB
+as D delete $PG $PM
+delete $PG $PC
+as C delete $PG $PC
+pin $PG $PM
+as B unpin $PG $PM
+call pinChatMessage {"chat_id":$PG,"message_id":$PM,"disable_notification":true,"only_for_self":false}
+as C call pinChatMessage {"chat_id":$PG,"message_id":$PM,"disable_notification":true,"only_for_self":true}
+as C call getChatPinnedMessage {"chat_id":$PG}
+call getChatPinnedMessage {"chat_id":$PG}
+as B call getChatPinnedMessage {"chat_id":$PG}
+unpinall $PG
+pinned $PG

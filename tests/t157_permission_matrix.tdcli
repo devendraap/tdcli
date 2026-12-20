@@ -1,0 +1,202 @@
+# phone: +6570015701
+# timeout: 900
+# node: HORN_NODE_MEDIA_STICKER_ASSETS=1
+# Row 265 sweep 5: every chat permission toggled off and then used by a plain member, every administrator right granted alone and then used (and
+# the actions of the other rights refused), on a supergroup and a basic group. Failures print as `FAILED sent: ...` or `error ...`.
+account B +6570015702 --first Bob
+account C +6570015703 --first Cy
+account D +6570015704 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570015702
+open +6570015703
+open +6570015704
+supergroup new Perm157 perms > SG
+group add $SG $BID
+group add $SG $CID
+group add $SG $DID
+as B open $SG
+as C open $SG
+as D open $SG
+sleep 2
+echo --- 1: all permissions on, B uses each
+as B send $SG text ok > T0
+as B sendphoto $SG tests/data/pic1.png photo ok
+as B sendvideo $SG tests/data/clip.mp4 video ok
+as B sendaudio $SG tests/data/song.mp3 audio ok
+as B sendfile $SG tests/data/note.txt document ok
+as B sendvideonote $SG tests/data/clip.mp4
+as B sendvoice $SG tests/data/song.mp3 3
+as B poll $SG Q157? a b
+as B sendsticker $SG tests/data/sticker.webp --emoji 😀
+as B senddice $SG
+echo --- 2: send=off
+permissions $SG send=off
+as B send $SG text refused 1
+as B expect re error|FAILED
+as B sendphoto $SG tests/data/pic1.png a photo is not text: TDLib sends only send_plain, so it goes through
+as B react $SG $T0 👍
+permissions $SG send=on
+echo --- 3: each media permission off
+permissions $SG photos=off
+as B sendphoto $SG tests/data/pic1.png no photo
+as B expect re error|FAILED
+as B send $SG text still ok after photos off
+as B expect re sent
+as B sendvideo $SG tests/data/clip.mp4 video still ok
+permissions $SG photos=on videos=off
+as B sendvideo $SG tests/data/clip.mp4 no video
+as B expect re error|FAILED
+as B sendphoto $SG tests/data/pic1.png photo ok again
+# TC-68 (server, open): a silent MP4 sent as an animation is classed as a video by the permission gate (the input flag nosound_video is not read),
+# so it is refused under videos=off although animations are the `send_gifs` right; a GIF file below passes
+as B sendanimation $SG tests/data/silent.mp4 animation under videos off
+as B expect re FAILED sent animation.*CHAT_SEND_VIDEOS_FORBIDDEN
+as B sendanimation $SG tests/data/anim.gif gif animation under videos off
+permissions $SG videos=on audios=off
+as B sendaudio $SG tests/data/song.mp3 no audio
+as B expect re error|FAILED
+permissions $SG audios=on documents=off
+as B sendfile $SG tests/data/note.txt no document
+as B expect re error|FAILED
+permissions $SG documents=on videonotes=off
+as B sendvideonote $SG tests/data/clip.mp4
+as B expect re error|FAILED
+permissions $SG videonotes=on voicenotes=off
+as B sendvoice $SG tests/data/song.mp3 3
+as B expect re error|FAILED
+permissions $SG voicenotes=on polls=off
+as B poll $SG Q157b? c d
+as B expect error
+permissions $SG polls=on other=off
+as B sendsticker $SG tests/data/sticker.webp --emoji 😀
+as B expect re error|FAILED
+as B senddice $SG
+as B expect re error|FAILED
+permissions $SG other=on links=off
+as B send $SG https://example.com/157 link with preview off
+permissions $SG links=on reactions=off
+as B react $SG $T0 👎
+permissions $SG reactions=on
+echo --- 4: info, invite, pin, topics off
+permissions $SG info=off
+as B group rename $SG B renamed it
+as B expect error
+permissions $SG info=on invite=off
+as B channel invite $SG
+as B group add $SG $BID
+permissions $SG invite=on pin=off
+as B pin $SG $T0
+as B expect error
+permissions $SG pin=on topics=off
+as B pin $SG $T0
+as B expect re pinned
+permissions $SG
+echo --- 5: a restricted member keeps his own set while the chat default changes
+channel restrict $SG $CID photos=off
+as C sendphoto $SG tests/data/pic1.png restricted photo
+as C expect re error|FAILED
+permissions $SG photos=off
+channel restrict $SG $CID photos=on
+as C sendphoto $SG tests/data/pic1.png chat default still off
+permissions $SG photos=on
+as C sendphoto $SG tests/data/pic1.png both on
+echo --- 6: the owner is never limited
+permissions $SG send=off photos=off
+send $SG owner text while all off
+sendphoto $SG tests/data/pic1.png owner photo while all off
+permissions $SG send=on photos=on
+echo --- 7: administrator rights alone: D with one right each (the members may not change info, invite or pin here)
+permissions $SG info=off invite=off pin=off
+as B send $SG victim message > V1
+as B send $SG victim message two > V2
+channel promote $SG $DID delete
+sleep 1
+as D delete $SG $V1
+as D expect re deleted
+as D pin $SG $V2
+as D expect error
+as D group rename $SG D renamed it
+as D expect error
+as D ban $SG $BID
+as D expect error
+as D channel invite $SG
+channel promote $SG $DID pin
+sleep 1
+as D pin $SG $V2
+as D expect re pinned
+as D delete $SG $V2
+channel promote $SG $DID info
+sleep 1
+as D group rename $SG D renamed it
+as D describe $SG D describes
+as D pin $SG $T0
+channel promote $SG $DID invite
+sleep 1
+as D channel invite $SG
+as D expect re t.me|link
+as D group add $SG $BID
+channel promote $SG $DID restrict
+sleep 1
+as D channel restrict $SG $CID send=off
+as D channel restrict $SG $CID send=on
+as D ban $SG $CID
+as D unban $SG $CID
+as D channel promote $SG $BID delete
+as D expect error
+channel promote $SG $DID promote
+sleep 1
+as D channel promote $SG $BID delete
+as D channel promote $SG $BID all
+as D channel promote $SG $AID delete
+as D expect error
+as D channel demote $SG $BID
+channel promote $SG $DID manage
+sleep 1
+as D channel log $SG
+channel promote $SG $DID
+sleep 1
+as D channel log $SG
+as D delete $SG $T0
+as D expect error
+channel demote $SG $DID
+as D delete $SG $T0
+as D expect error
+echo --- 8: the same in a basic group
+group new Basic157 $BID $CID $DID > BG
+as B open $BG
+as C open $BG
+as D open $BG
+permissions $BG send=off
+as B send $BG basic refused
+as B expect re error|FAILED
+permissions $BG send=on photos=off
+as B sendphoto $BG tests/data/pic1.png basic no photo
+as B expect re error|FAILED
+permissions $BG photos=on pin=off
+as B pin $BG 1
+channel promote $BG $DID delete
+sleep 1
+as D delete $BG 1
+group rename $BG Basic157 renamed
+as B group rename $BG Basic157 by B
+permissions $BG info=off
+as B group rename $BG Basic157 by B again
+permissions $BG info=on
+echo --- 9: slow mode and a member with no rights asking for rights
+channel slow $SG 10
+as B send $SG slow one
+as B send $SG slow two
+sleep 12
+calls error:SLOWMODE_WAIT
+expect re [1-9][0-9]* call
+channel slow $SG 0
+as B channel promote $SG $BID all
+as B expect error
+as B channel promote $SG $CID all
+as B expect error
+as B ban $SG $CID
+as B expect error
+as B delete $SG $V1

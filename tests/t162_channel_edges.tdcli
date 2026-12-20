@@ -1,0 +1,207 @@
+# phone: +6570016201
+# timeout: 900
+# Row 265 sweep 5: channel features at their edges. Slow mode at every allowed value and at refused ones (admins and the owner exempt, a member waits),
+# a signature on and off, a discussion group linked, a second channel refused on the same group, a basic group refused, the link removed and the
+# copies kept, join by request (approve, decline, approve all), invite links with a limit of 1, an expiry of 3 s, a name, a revoked link, a link
+# used by a banned user, and the admin log after each of these actions.
+account B +6570016202 --first Bob
+account C +6570016203 --first Cy
+account D +6570016204 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570016202
+open +6570016203
+open +6570016204
+channel new Chan162 edges > CH
+channel username $CH chan162pub
+supergroup new Disc162 discussion > DG
+channel username $DG disc162pub
+group new Basic162 $BID > BG
+as B channel join @chan162pub
+as C channel join @chan162pub
+as D channel join @chan162pub
+channel promote $CH $DID post edit delete invite
+sleep 1
+echo --- slow mode in the discussion group
+channel slow $DG 7
+channel slow $DG 10
+expect re slow mode 10
+as B channel join @disc162pub
+as C channel join @disc162pub
+as D channel join @disc162pub
+channel promote $DG $DID delete restrict pin invite
+sleep 1
+as B send $DG slow one
+as B send $DG slow two > BS2
+sleep 12
+calls error:SLOWMODE_WAIT
+expect re [1-9][0-9]* call
+as D send $DG admin one
+as D send $DG admin two
+send $DG owner one
+send $DG owner two
+channel slow $DG 30
+channel slow $DG 60
+channel slow $DG 300
+channel slow $DG 900
+channel slow $DG 3600
+channel slow $DG 3601
+channel slow $DG -1
+channel slow $DG 0
+echo --- signatures
+channel sign $CH on
+send $CH signed post > SP
+as B wait signed post 10
+as B capture BSP message
+as B message $CH $BSP --json
+as B expect re author_signature
+as D send $CH admin signed post
+channel sign $CH off
+send $CH unsigned post > UP
+as B wait unsigned post 10
+as B capture BUP message
+as B message $CH $BUP --json
+echo --- discussion group
+channel new Chan162b second > CH2
+discussion groups
+discussion $CH $DG
+expect re discussion group set
+discussion $CH2 $DG
+expect re discussion group set
+echo --- TC-72: the server dropped the old link (a fresh device of A sees linked-chat=0 for CH) but the live device of A still shows the old link
+info $CH
+expect re linked-chat=-1000000000002
+account A2 +6570016201
+as A2 chats
+sleep 2
+as A2 info $CH
+as A2 expect re linked-chat=0
+discussion $CH $DG
+discussion $CH $BG
+expect re error
+send $CH post with comments > CP
+sleep 2
+as B history $DG 5
+as B expect post with comments
+as B thread $CH $BSP
+edit $CH $CP post with comments edited
+sleep 1
+as B history $DG 5
+delete $CH $CP
+sleep 1
+as B history $DG 5
+discussion $CH off
+expect re removed
+send $CH post without the group
+sleep 1
+as B history $DG 5
+discussion $CH2 $DG
+discussion $CH2 off
+discussion $CH $DG
+echo --- join requests
+channel joinrequest $DG on
+account E +6570016205 --first Eve
+account F +6570016206 --first Fay
+account G +6570016207 --first Gus
+as E me > EID
+as F me > FID
+as G me > GID
+as E channel join @disc162pub
+as F channel join @disc162pub
+as G channel join @disc162pub
+sleep 1
+channel requests $DG
+expect re 3 request
+joinrequests $DG approve $EID
+joinrequests $DG decline $FID
+joinrequests $DG
+expect re 1 request
+joinrequests $DG approve all
+joinrequests $DG
+expect re 0 request
+as E channel join @disc162pub
+as F channel join @disc162pub
+channel joinrequest $DG off
+echo --- invite links: limit 1, expiry 3 s, name, revoke, banned user
+account H +6570016208 --first Hal
+account I +6570016209 --first Ida
+account J +6570016210 --first Jon
+as H me > HID
+as I me > IID
+as J me > JID
+channel invite $CH plain 1
+capture L1 re https://t\.me/\+\S+
+as H channel joinlink $L1
+as I channel joinlink $L1
+as I expect re error
+channel invite $CH plain 0 --name tdcli-named
+capture L2 re https://t\.me/\+\S+
+channel editlink $CH $L2 --expire 3
+sleep 5
+as J channel joinlink $L2
+as J expect re error
+channel invite $CH plain
+capture L3 re https://t\.me/\+\S+
+channel revoke $CH $L3
+as J channel joinlink $L3
+as J expect re error
+channel invite $CH plain
+capture L4 re https://t\.me/\+\S+
+as J channel joinlink $L4
+ban $CH $JID
+as J channel joinlink $L4
+as J expect re error
+unban $CH $JID
+as J channel joinlink $L4
+channel links $CH
+channel links $CH revoked
+echo --- the admin log after all of it
+channel log $CH 100
+channel log $DG 100
+echo --- a forum: topics, rights of members, closing, pinning, hiding the general topic
+supergroup new Forum162 topics > FO
+channel username $FO forum162pub
+channel forum $FO on
+as B channel join @forum162pub
+as C channel join @forum162pub
+as D channel join @forum162pub
+channel promote $FO $DID topics pin delete
+sleep 1
+topic new $FO One > T1
+topic new $FO Two > T2
+topic new $FO Three > T3
+as B topic new $FO ByMember
+permissions $FO topics=off
+as B topic new $FO ByMemberAgain
+as D topic new $FO ByAdmin > T4
+topic edit $FO $T1 One renamed
+as B topic edit $FO $T2 Renamed by B
+as D topic edit $FO $T2 Renamed by D
+topic close $FO $T3
+as B send $FO --topic $T3 into a closed topic
+as B expect re FAILED|error
+send $FO --topic $T3 owner into a closed topic
+as D send $FO --topic $T3 admin into a closed topic
+topic reopen $FO $T3
+as B send $FO --topic $T3 into a reopened topic
+topic pin $FO $T2
+topic pin $FO $T1
+topic hidegeneral $FO on
+topic hidegeneral $FO off
+topic list $FO
+topic del $FO $T4
+topic list $FO
+topic list $FO Renamed
+send $FO general topic message
+as B send $FO --topic 1 member in general
+topic close $FO 1
+as B send $FO --topic 1 member in closed general
+topic reopen $FO 1
+channel forum $FO off
+as B send $FO after the forum was switched off
+channel forum $FO on
+topic list $FO
+echo --- the admin log of the forum
+channel log $FO 100

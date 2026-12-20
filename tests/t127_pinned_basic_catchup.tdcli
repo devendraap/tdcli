@@ -40,19 +40,18 @@ pin $G2 $H1
 as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
 as B waitfor updateConnectionState 20
 sleep 4
-# TC-57 (open, server): the chatFull of a basic group never carries pinned_msg_id (horn-channels basic.rs assemble_full_chat sets None and no
-# enrich_full fills it), so a TDLib that did not hold the pinned id (never asked before, or a fresh device) reads "Not Found"; the live
-# update (updateMessageIsPinned) and the Pinned search filter are right. V1 above passes only because B asked before it went offline.
+# TC-57 (fixed, fix round 5 part B): the chatFull of a basic group carries pinned_msg_id (the newest pinned message of the viewer's own box),
+# so a TDLib that does not hold the pinned id (never asked before, or a fresh device) reads the pinned message instead of "Not Found".
 as B call getChatPinnedMessage {"chat_id":$G2}
-as B expect re "code": 404
+as B expect h1 to pin later
 echo --- V3: a fresh second device of B asks for the pinned message of the groups
 account B2 +6570012702
 as B2 chats
 sleep 2
 as B2 call getChatPinnedMessage {"chat_id":$G}
-as B2 expect re "code": 404
+as B2 expect g1 to pin
 as B2 call getChatPinnedMessage {"chat_id":$G2}
-as B2 expect re "code": 404
+as B2 expect h1 to pin later
 as B2 pinned $G
 as B2 expect g1 to pin
 echo --- V4: a private chat
@@ -76,10 +75,10 @@ echo --- V6: a third device that signs in after all the pins: private chat, supe
 account B3 +6570012702
 as B3 chats
 sleep 2
-# TC-57 also for a private chat: userFull.pinned_msg_id is None too (horn-account tlmap.rs), so a fresh device reads "Not Found"
+# TC-57 also for a private chat: userFull.pinned_msg_id carries the pin now, so a fresh device reads the message
 as B3 call getChatPinnedMessage {"chat_id":$AID}
-as B3 expect re "code": 404
+as B3 expect hi for pin
 as B3 call getChatPinnedMessage {"chat_id":$SG}
 as B3 expect re "id": $SP
 as B3 call getChatPinnedMessage {"chat_id":$G2}
-as B3 expect re "code": 404
+as B3 expect h1 to pin later

@@ -1,0 +1,156 @@
+# phone: +6570015200
+# timeout: 3300
+# logins: 14
+# Row 265 sweep 5: a basic group at its member limit (200 members with the creator) and the error name past it. 199 accounts (V001 to V199) log in in
+# batches of 15 (the login-code limit of one IP and the connection limit allow no more: TC-63; the node is restarted after each batch, which clears
+# its in-memory limiter), each batch is closed (`call close`) after it has said who it is; A then imports them as contacts and makes a basic group
+# with all 199 at once, tries to add a 200th person, tries a group of 200 invitees, adds one member to the full group through the other route
+# (`group add`) and sees the error name (USERS_TOO_MUCH); one member leaves and another is added; the full group's member list is read in full.
+me > AID
+echo --- batch V001 to V015
+repeat I 1 15
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V016 to V030
+repeat I 16 30
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V031 to V045
+repeat I 31 45
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V046 to V060
+repeat I 46 60
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V061 to V075
+repeat I 61 75
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V076 to V090
+repeat I 76 90
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V091 to V105
+repeat I 91 105
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V106 to V120
+repeat I 106 120
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V121 to V135
+repeat I 121 135
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V136 to V150
+repeat I 136 150
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V151 to V165
+repeat I 151 165
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V166 to V180
+repeat I 166 180
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V181 to V195
+repeat I 181 195
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V196 to V199
+repeat I 196 199
+account V@I:03@ +6570152@I:03@ --first V@I:03@
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+account W200 +6570152300 --first W200
+as W200 me > W200ID
+echo --- A imports the contacts
+repeat I 1 199
+open +6570152@I:03@
+endrepeat
+open +6570152300
+echo --- a group of 199 invitees and the creator makes 200
+group new Full152 $V001ID $V002ID $V003ID $V004ID $V005ID $V006ID $V007ID $V008ID $V009ID $V010ID $V011ID $V012ID $V013ID $V014ID $V015ID $V016ID $V017ID $V018ID $V019ID $V020ID $V021ID $V022ID $V023ID $V024ID $V025ID $V026ID $V027ID $V028ID $V029ID $V030ID $V031ID $V032ID $V033ID $V034ID $V035ID $V036ID $V037ID $V038ID $V039ID $V040ID $V041ID $V042ID $V043ID $V044ID $V045ID $V046ID $V047ID $V048ID $V049ID $V050ID $V051ID $V052ID $V053ID $V054ID $V055ID $V056ID $V057ID $V058ID $V059ID $V060ID $V061ID $V062ID $V063ID $V064ID $V065ID $V066ID $V067ID $V068ID $V069ID $V070ID $V071ID $V072ID $V073ID $V074ID $V075ID $V076ID $V077ID $V078ID $V079ID $V080ID $V081ID $V082ID $V083ID $V084ID $V085ID $V086ID $V087ID $V088ID $V089ID $V090ID $V091ID $V092ID $V093ID $V094ID $V095ID $V096ID $V097ID $V098ID $V099ID $V100ID $V101ID $V102ID $V103ID $V104ID $V105ID $V106ID $V107ID $V108ID $V109ID $V110ID $V111ID $V112ID $V113ID $V114ID $V115ID $V116ID $V117ID $V118ID $V119ID $V120ID $V121ID $V122ID $V123ID $V124ID $V125ID $V126ID $V127ID $V128ID $V129ID $V130ID $V131ID $V132ID $V133ID $V134ID $V135ID $V136ID $V137ID $V138ID $V139ID $V140ID $V141ID $V142ID $V143ID $V144ID $V145ID $V146ID $V147ID $V148ID $V149ID $V150ID $V151ID $V152ID $V153ID $V154ID $V155ID $V156ID $V157ID $V158ID $V159ID $V160ID $V161ID $V162ID $V163ID $V164ID $V165ID $V166ID $V167ID $V168ID $V169ID $V170ID $V171ID $V172ID $V173ID $V174ID $V175ID $V176ID $V177ID $V178ID $V179ID $V180ID $V181ID $V182ID $V183ID $V184ID $V185ID $V186ID $V187ID $V188ID $V189ID $V190ID $V191ID $V192ID $V193ID $V194ID $V195ID $V196ID $V197ID $V198ID $V199ID > FG
+info $FG
+members $FG
+echo --- the 201st member is refused
+group add $FG $W200ID
+expect re USERS_TOO_MUCH|error
+echo --- one leaves, the 201st takes the place
+group kick $FG $V199ID
+group add $FG $W200ID
+info $FG
+echo --- a group made of 200 invitees (201 with the creator) is refused at once
+group new TooBig152 $V001ID $V002ID $V003ID $V004ID $V005ID $V006ID $V007ID $V008ID $V009ID $V010ID $V011ID $V012ID $V013ID $V014ID $V015ID $V016ID $V017ID $V018ID $V019ID $V020ID $V021ID $V022ID $V023ID $V024ID $V025ID $V026ID $V027ID $V028ID $V029ID $V030ID $V031ID $V032ID $V033ID $V034ID $V035ID $V036ID $V037ID $V038ID $V039ID $V040ID $V041ID $V042ID $V043ID $V044ID $V045ID $V046ID $V047ID $V048ID $V049ID $V050ID $V051ID $V052ID $V053ID $V054ID $V055ID $V056ID $V057ID $V058ID $V059ID $V060ID $V061ID $V062ID $V063ID $V064ID $V065ID $V066ID $V067ID $V068ID $V069ID $V070ID $V071ID $V072ID $V073ID $V074ID $V075ID $V076ID $V077ID $V078ID $V079ID $V080ID $V081ID $V082ID $V083ID $V084ID $V085ID $V086ID $V087ID $V088ID $V089ID $V090ID $V091ID $V092ID $V093ID $V094ID $V095ID $V096ID $V097ID $V098ID $V099ID $V100ID $V101ID $V102ID $V103ID $V104ID $V105ID $V106ID $V107ID $V108ID $V109ID $V110ID $V111ID $V112ID $V113ID $V114ID $V115ID $V116ID $V117ID $V118ID $V119ID $V120ID $V121ID $V122ID $V123ID $V124ID $V125ID $V126ID $V127ID $V128ID $V129ID $V130ID $V131ID $V132ID $V133ID $V134ID $V135ID $V136ID $V137ID $V138ID $V139ID $V140ID $V141ID $V142ID $V143ID $V144ID $V145ID $V146ID $V147ID $V148ID $V149ID $V150ID $V151ID $V152ID $V153ID $V154ID $V155ID $V156ID $V157ID $V158ID $V159ID $V160ID $V161ID $V162ID $V163ID $V164ID $V165ID $V166ID $V167ID $V168ID $V169ID $V170ID $V171ID $V172ID $V173ID $V174ID $V175ID $V176ID $V177ID $V178ID $V179ID $V180ID $V181ID $V182ID $V183ID $V184ID $V185ID $V186ID $V187ID $V188ID $V189ID $V190ID $V191ID $V192ID $V193ID $V194ID $V195ID $V196ID $V197ID $V198ID $V199ID $W200ID > BIGG
+echo --- upgrade the full group to a supergroup, add one more
+group upgrade $FG
+info $FG

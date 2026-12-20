@@ -12,7 +12,7 @@ sleep 6
 voters $SG $PL1 0
 voters $SG $PL1 1
 pollinfo $SG $PL1
-expect re [12] voter\(s\)
+expect re 2 voter\(s\)
 await PL2 > PL2
 sleep 2
 barrier v2 2
@@ -21,7 +21,7 @@ sleep 6
 voters $SG $PL2 0
 voters $SG $PL2 1
 pollinfo $SG $PL2
-expect re [12] voter\(s\)
+expect re 2 voter\(s\)
 await PL3 > PL3
 sleep 2
 barrier v3 2
@@ -30,7 +30,7 @@ sleep 6
 voters $SG $PL3 0
 voters $SG $PL3 1
 pollinfo $SG $PL3
-expect re [12] voter\(s\)
+expect re 2 voter\(s\)
 await PL4 > PL4
 sleep 2
 barrier v4 2
@@ -66,4 +66,4 @@ sleep 6
 voters $SG $PL7 0
 voters $SG $PL7 1
 pollinfo $SG $PL7
-expect re [12] voter\(s\)
+expect re 2 voter\(s\)

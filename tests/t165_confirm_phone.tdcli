@@ -1,0 +1,35 @@
+# phone: +6570016501
+# timeout: 300
+# node: HORN_NODE_FRESH_RESET_GUARD_SECS=0 HORN_NODE_DELETION_PASSWORD_AGE_SECS=0
+# Row 265 sweep 5, coverage step (the node settings are those of TDLib flow 128 without the in-app code): `account.sendConfirmPhoneCode` and `account.confirmPhone`, which sweeps 3 and 4 called unreachable ("the hash comes from a link
+# of the phone operator"). Horn mints the hash itself: an account with a young two-step password that asks for its deletion gets a WAITING
+# deletion and a message from 777000 with `tg://confirmphone?phone=...&hash=...`. A second device of the same number reads the link, asks for
+# the code (`sendPhoneNumberCode` with `phoneNumberCodeTypeConfirmOwnership`) and confirms it (`checkPhoneNumberCode`): the deletion is cancelled and
+# the session that asked for it is signed out. Wrong and empty codes are refused.
+account B +6570016502 --first Bob
+me > AID
+as B me > BID
+account B2 +6570016502
+as B password set pw165 hint
+timeout 8
+as B deleteaccount leaving for good
+as B expect re retry after 604800
+timeout 20
+sleep 2
+as B history 777000 10
+as B2 history 777000 10
+as B2 expect confirmphone
+as B2 capture HASH re (?<=hash=)[A-Za-z0-9_-]+
+as B2 call sendPhoneNumberCode {"phone_number":"+6570016502","settings":null,"type":{"@type":"phoneNumberCodeTypeConfirmOwnership","hash":"$HASH"}}
+as B2 expect authenticationCodeInfo
+as B2 call checkPhoneNumberCode {"code":"00000"}
+as B2 expect re error 400|PHONE_CODE_INVALID|Invalid
+as B2 call checkPhoneNumberCode {"code":"12345"}
+as B2 expect ok
+as B2 call getMe {}
+as B2 expect re "id": $BID
+as B call getMe {}
+sleep 2
+as B2 call sendPhoneNumberCode {"phone_number":"+6570016502","settings":null,"type":{"@type":"phoneNumberCodeTypeConfirmOwnership","hash":"nothing"}}
+as B2 expect re HASH_INVALID|error
+as B2 call getAccountTtl {}

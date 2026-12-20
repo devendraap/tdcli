@@ -2,15 +2,15 @@
 # timeout: 400
 # Row 265 sweep 4: flood waits. A burst of calls of one rate class is answered 420 FLOOD_WAIT_n after the bucket (30 per minute, class
 # ContactLookup) is empty; TDLib (NetQueryDelayer) waits n seconds and sends the call again, so the command only takes longer. The error names are
-# read in the node's call log (`calls error:FLOOD_WAIT`). TC-61 (open, server, low): the sub-scopes of that class (10 checkUsername per minute,
-# 5 updateUsername per day, 200 unknown names per day; volume 21 line 984) are never selected by the edge, so only the 30 per minute apply and a
-# 6th and 7th username change in a minute are accepted.
+# read in the node's call log (`calls error:FLOOD_WAIT`). TC-61 (fixed, fix round 5 part B): the sub-scopes of that class (10 checkUsername per
+# minute, 5 updateUsername per day; volume 21 line 984) are selected by the method: the 11th check of a minute waits (TDLib sends it again) and
+# the 6th username change of a day is refused with a long FLOOD_WAIT (the 200 unknown names per day need the answer of the lookup and stay open).
 account B +6570014102 --first Bob
 as B me > BID
 open +6570014102
 calls error:FLOOD_WAIT > F0
 timeout 120
-echo --- 45 checkusername in a burst: the first 30 pass, the rest wait
+echo --- 14 checkusername in a burst: the first 10 pass, the rest wait (TDLib waits n seconds and sends them again)
 checkusername tdclifw141n1
 checkusername tdclifw141n2
 checkusername tdclifw141n3
@@ -25,42 +25,11 @@ checkusername tdclifw141n11
 checkusername tdclifw141n12
 checkusername tdclifw141n13
 checkusername tdclifw141n14
-checkusername tdclifw141n15
-checkusername tdclifw141n16
-checkusername tdclifw141n17
-checkusername tdclifw141n18
-checkusername tdclifw141n19
-checkusername tdclifw141n20
-checkusername tdclifw141n21
-checkusername tdclifw141n22
-checkusername tdclifw141n23
-checkusername tdclifw141n24
-checkusername tdclifw141n25
-checkusername tdclifw141n26
-checkusername tdclifw141n27
-checkusername tdclifw141n28
-checkusername tdclifw141n29
-checkusername tdclifw141n30
-checkusername tdclifw141n31
-checkusername tdclifw141n32
-checkusername tdclifw141n33
-checkusername tdclifw141n34
-checkusername tdclifw141n35
-checkusername tdclifw141n36
-checkusername tdclifw141n37
-checkusername tdclifw141n38
-checkusername tdclifw141n39
-checkusername tdclifw141n40
-checkusername tdclifw141n41
-checkusername tdclifw141n42
-checkusername tdclifw141n43
-checkusername tdclifw141n44
-checkusername tdclifw141n45
 calls error:FLOOD_WAIT --since $F0
-expect re \+(1[0-9]|[2-9][0-9]) since
+expect re \+([4-9]|1[0-9]) since
 calls error:FLOOD_WAIT_2 > F2
 calls channels.checkUsername
-echo --- the bucket refills in a minute; then 7 username changes in a row: no sub-scope (TC-61)
+echo --- the bucket refills in a minute; then 6 username changes in a row: the 6th is over the 5 of a day (TC-61)
 sleep 65
 calls error:FLOOD_WAIT > F3
 setusername tdclifwu141x1
@@ -69,7 +38,7 @@ setusername tdclifwu141x3
 setusername tdclifwu141x4
 setusername tdclifwu141x5
 setusername tdclifwu141x6
-setusername tdclifwu141x7
+expect re 429|retry after
 calls error:FLOOD_WAIT --since $F3
-expect re \+0 since
+expect re \+1 since
 calls account.updateUsername

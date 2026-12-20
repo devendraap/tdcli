@@ -17,13 +17,13 @@ send $G rareword three
 send +6570014002 rareword four
 sleep 2
 searchall rareword
-expect error 400 CHANNEL_INVALID
+expect re 4 match\(es\)
 searchall rareword --type private
 expect re 1 match\(es\)
 searchall rareword --type group
-expect error 400 CHANNEL_INVALID
+expect re 2 match\(es\)
 searchall rareword --type channel
-expect error 400 CHANNEL_INVALID
+expect re 1 match\(es\)
 echo --- a page of one result at a time
 searchall rareword --limit 1
 expect re 1 match\(es\)
@@ -33,4 +33,4 @@ expect re 1 match\(es\)
 search $CH rareword
 expect re 1 match\(es\)
 as B searchall rareword
-as B expect error 400 CHANNEL_INVALID
+as B expect re 3 match\(es\)

@@ -1,0 +1,417 @@
+# phone: +6570015501
+# timeout: 600
+# Row 265 sweep 5: pagination edges, with raw TDLib requests so that the numbers reach the server unchanged: getChatHistory with an offset beyond the
+# end, a negative offset (TDLib allows -99 to 0 with a from_message_id), limit 0, 1, 100 and 101, from_message_id 0 and beyond the newest;
+# searchChatMessages and searchMessages with an empty query, an offset beyond the end and a limit of 100; getChats with limits 0, 1 and 1000;
+# getSupergroupMembers and getChatMessageCalendar edges; getMessageThreadHistory and getChatPinnedMessage; a basic group, a supergroup and a private
+# chat. 130 messages are sent first.
+account B +6570015502 --first Bob
+as B me > BID
+me > AID
+send +6570015502 hello bob
+as B wait hello bob 10
+as B capture BCH chat
+capture ACH chat
+supergroup new Page155 pages > SG
+group add $SG $BID
+group new Basic155 $BID > BG
+nowait on
+
+send $SG page message 001
+send $BID private message 001
+send $BG basic message 001
+send $SG page message 002
+send $BID private message 002
+send $BG basic message 002
+send $SG page message 003
+send $BID private message 003
+send $BG basic message 003
+send $SG page message 004
+send $BID private message 004
+send $BG basic message 004
+send $SG page message 005
+send $BID private message 005
+send $BG basic message 005
+send $SG page message 006
+send $BID private message 006
+send $BG basic message 006
+send $SG page message 007
+send $BID private message 007
+send $BG basic message 007
+send $SG page message 008
+send $BID private message 008
+send $BG basic message 008
+send $SG page message 009
+send $BID private message 009
+send $BG basic message 009
+send $SG page message 010
+send $BID private message 010
+send $BG basic message 010
+send $SG page message 011
+send $BID private message 011
+send $BG basic message 011
+send $SG page message 012
+send $BID private message 012
+send $BG basic message 012
+send $SG page message 013
+send $BID private message 013
+send $BG basic message 013
+send $SG page message 014
+send $BID private message 014
+send $BG basic message 014
+send $SG page message 015
+send $BID private message 015
+send $BG basic message 015
+send $SG page message 016
+send $BID private message 016
+send $BG basic message 016
+send $SG page message 017
+send $BID private message 017
+send $BG basic message 017
+send $SG page message 018
+send $BID private message 018
+send $BG basic message 018
+send $SG page message 019
+send $BID private message 019
+send $BG basic message 019
+send $SG page message 020
+send $BID private message 020
+send $BG basic message 020
+send $SG page message 021
+send $BID private message 021
+send $BG basic message 021
+send $SG page message 022
+send $BID private message 022
+send $BG basic message 022
+send $SG page message 023
+send $BID private message 023
+send $BG basic message 023
+send $SG page message 024
+send $BID private message 024
+send $BG basic message 024
+send $SG page message 025
+send $BID private message 025
+send $BG basic message 025
+send $SG page message 026
+send $BID private message 026
+send $BG basic message 026
+send $SG page message 027
+send $BID private message 027
+send $BG basic message 027
+send $SG page message 028
+send $BID private message 028
+send $BG basic message 028
+send $SG page message 029
+send $BID private message 029
+send $BG basic message 029
+send $SG page message 030
+send $BID private message 030
+send $BG basic message 030
+send $SG page message 031
+send $BID private message 031
+send $BG basic message 031
+send $SG page message 032
+send $BID private message 032
+send $BG basic message 032
+send $SG page message 033
+send $BID private message 033
+send $BG basic message 033
+send $SG page message 034
+send $BID private message 034
+send $BG basic message 034
+send $SG page message 035
+send $BID private message 035
+send $BG basic message 035
+send $SG page message 036
+send $BID private message 036
+send $BG basic message 036
+send $SG page message 037
+send $BID private message 037
+send $BG basic message 037
+send $SG page message 038
+send $BID private message 038
+send $BG basic message 038
+send $SG page message 039
+send $BID private message 039
+send $BG basic message 039
+send $SG page message 040
+send $BID private message 040
+send $BG basic message 040
+send $SG page message 041
+send $BID private message 041
+send $BG basic message 041
+send $SG page message 042
+send $BID private message 042
+send $BG basic message 042
+send $SG page message 043
+send $BID private message 043
+send $BG basic message 043
+send $SG page message 044
+send $BID private message 044
+send $BG basic message 044
+send $SG page message 045
+send $BID private message 045
+send $BG basic message 045
+send $SG page message 046
+send $BID private message 046
+send $BG basic message 046
+send $SG page message 047
+send $BID private message 047
+send $BG basic message 047
+send $SG page message 048
+send $BID private message 048
+send $BG basic message 048
+send $SG page message 049
+send $BID private message 049
+send $BG basic message 049
+send $SG page message 050
+send $BID private message 050
+send $BG basic message 050
+send $SG page message 051
+send $BID private message 051
+send $BG basic message 051
+send $SG page message 052
+send $BID private message 052
+send $BG basic message 052
+send $SG page message 053
+send $BID private message 053
+send $BG basic message 053
+send $SG page message 054
+send $BID private message 054
+send $BG basic message 054
+send $SG page message 055
+send $BID private message 055
+send $BG basic message 055
+send $SG page message 056
+send $BID private message 056
+send $BG basic message 056
+send $SG page message 057
+send $BID private message 057
+send $BG basic message 057
+send $SG page message 058
+send $BID private message 058
+send $BG basic message 058
+send $SG page message 059
+send $BID private message 059
+send $BG basic message 059
+send $SG page message 060
+send $BID private message 060
+send $BG basic message 060
+send $SG page message 061
+send $SG page message 062
+send $SG page message 063
+send $SG page message 064
+send $SG page message 065
+send $SG page message 066
+send $SG page message 067
+send $SG page message 068
+send $SG page message 069
+send $SG page message 070
+send $SG page message 071
+send $SG page message 072
+send $SG page message 073
+send $SG page message 074
+send $SG page message 075
+send $SG page message 076
+send $SG page message 077
+send $SG page message 078
+send $SG page message 079
+send $SG page message 080
+send $SG page message 081
+send $SG page message 082
+send $SG page message 083
+send $SG page message 084
+send $SG page message 085
+send $SG page message 086
+send $SG page message 087
+send $SG page message 088
+send $SG page message 089
+send $SG page message 090
+send $SG page message 091
+send $SG page message 092
+send $SG page message 093
+send $SG page message 094
+send $SG page message 095
+send $SG page message 096
+send $SG page message 097
+send $SG page message 098
+send $SG page message 099
+send $SG page message 100
+send $SG page message 101
+send $SG page message 102
+send $SG page message 103
+send $SG page message 104
+send $SG page message 105
+send $SG page message 106
+send $SG page message 107
+send $SG page message 108
+send $SG page message 109
+send $SG page message 110
+send $SG page message 111
+send $SG page message 112
+send $SG page message 113
+send $SG page message 114
+send $SG page message 115
+send $SG page message 116
+send $SG page message 117
+send $SG page message 118
+send $SG page message 119
+send $SG page message 120
+send $SG page message 121
+send $SG page message 122
+send $SG page message 123
+send $SG page message 124
+send $SG page message 125
+send $SG page message 126
+send $SG page message 127
+send $SG page message 128
+send $SG page message 129
+send $SG page message 130
+nowait off
+sleep 5
+echo --- getChatHistory: the newest page and its edges
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":100}
+expect re "total_count": 100
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":0}
+expect re Parameter limit must be positive
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":101}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":0}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":1}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":-1,"limit":1}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":-5,"limit":5}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":5,"limit":5}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":1000,"limit":10}
+expect re Parameter offset must be non-positive
+call getChatHistory {"chat_id":$SG,"from_message_id":1048576,"offset":-5000,"limit":10}
+expect re Parameter offset must be greater than -100
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":2147483647,"limit":10}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":-2147483648,"limit":10}
+call getChatHistory {"chat_id":$SG,"from_message_id":9223372036854775807,"offset":0,"limit":10}
+call getChatHistory {"chat_id":$SG,"from_message_id":-1,"offset":0,"limit":10}
+call getChatHistory {"chat_id":$SG,"from_message_id":1,"offset":0,"limit":10}
+call getChatHistory {"chat_id":$SG,"from_message_id":1,"offset":-9,"limit":10}
+call getChatHistory {"chat_id":$SG,"from_message_id":1048576,"offset":-99,"limit":100}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":-1}
+call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":100000}
+echo --- the same in the basic group and the private chat
+call getChatHistory {"chat_id":$BG,"from_message_id":0,"offset":0,"limit":100}
+call getChatHistory {"chat_id":$BG,"from_message_id":0,"offset":500,"limit":10}
+call getChatHistory {"chat_id":$BG,"from_message_id":0,"offset":-3,"limit":10}
+call getChatHistory {"chat_id":$BID,"from_message_id":0,"offset":0,"limit":100}
+call getChatHistory {"chat_id":$BID,"from_message_id":0,"offset":500,"limit":10}
+call getChatHistory {"chat_id":$BID,"from_message_id":0,"offset":-3,"limit":10}
+call getChatHistory {"chat_id":$BID,"from_message_id":1,"offset":-99,"limit":100}
+echo --- the tdcli history command: counts and limits
+history $SG 130
+expect re page message 001
+history $SG 0
+history $SG 1000
+history $SG 5 --offset 200
+history $SG 5 --offset -3
+history $SG 5 --from-id 0
+history $SG 5 --from-id 99999999999
+history $SG 10 --all
+echo --- searchChatMessages
+call searchChatMessages {"chat_id":$SG,"query":"","from_message_id":0,"offset":0,"limit":100,"filter":null}
+call searchChatMessages {"chat_id":$SG,"query":"page","from_message_id":0,"offset":0,"limit":100}
+call searchChatMessages {"chat_id":$SG,"query":"page","from_message_id":0,"offset":0,"limit":101}
+call searchChatMessages {"chat_id":$SG,"query":"page","from_message_id":0,"offset":0,"limit":0}
+call searchChatMessages {"chat_id":$SG,"query":"page","from_message_id":0,"offset":500,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"page","from_message_id":0,"offset":-5,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"page","from_message_id":0,"offset":-99,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"page message 077","from_message_id":0,"offset":0,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"%","from_message_id":0,"offset":0,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"_","from_message_id":0,"offset":0,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"' OR 1=1 --","from_message_id":0,"offset":0,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"page\u0000x","from_message_id":0,"offset":0,"limit":10}
+call searchChatMessages {"chat_id":$SG,"query":"","from_message_id":0,"offset":0,"limit":10,"filter":{"@type":"searchMessagesFilterPhoto"}}
+call searchChatMessages {"chat_id":$SG,"query":"","from_message_id":0,"offset":0,"limit":10,"filter":{"@type":"searchMessagesFilterPinned"}}
+call searchChatMessages {"chat_id":$SG,"query":"","from_message_id":0,"offset":0,"limit":10,"filter":{"@type":"searchMessagesFilterEmpty"},"sender_id":{"@type":"messageSenderUser","user_id":$BID}}
+call searchChatMessages {"chat_id":$SG,"query":"","from_message_id":0,"offset":0,"limit":10,"sender_id":{"@type":"messageSenderUser","user_id":$AID}}
+call searchChatMessages {"chat_id":$SG,"query":"","from_message_id":0,"offset":0,"limit":10,"sender_id":{"@type":"messageSenderUser","user_id":99999999}}
+echo --- searchMessages (all chats) with empty query and offsets
+call searchMessages {"chat_list":null,"query":"","offset":"","limit":100,"filter":null,"min_date":0,"max_date":0}
+call searchMessages {"chat_list":null,"query":"page","offset":"","limit":5,"min_date":0,"max_date":0}
+call searchMessages {"chat_list":null,"query":"page","offset":"garbage","limit":5,"min_date":0,"max_date":0}
+call searchMessages {"chat_list":null,"query":"page","offset":"","limit":5,"min_date":4102444800,"max_date":0}
+call searchMessages {"chat_list":null,"query":"page","offset":"","limit":5,"min_date":0,"max_date":1}
+call searchMessages {"chat_list":null,"query":"page","offset":"","limit":5,"min_date":100,"max_date":50}
+searchall page --limit 250
+searchall
+searchall page --limit 0
+echo --- the chat list
+call getChats {"chat_list":{"@type":"chatListMain"},"limit":0}
+call getChats {"chat_list":{"@type":"chatListMain"},"limit":1}
+call getChats {"chat_list":{"@type":"chatListMain"},"limit":1000}
+call getChats {"chat_list":{"@type":"chatListArchive"},"limit":10}
+call loadChats {"chat_list":{"@type":"chatListMain"},"limit":0}
+call loadChats {"chat_list":{"@type":"chatListMain"},"limit":-5}
+call loadChats {"chat_list":{"@type":"chatListFolder","chat_folder_id":12345},"limit":10}
+call getChatListsToAddChat {"chat_id":$SG}
+chats 0
+chats 1
+chats 100000
+echo --- members
+call getSupergroupMembers {"supergroup_id":0,"filter":{"@type":"supergroupMembersFilterRecent"},"offset":0,"limit":10}
+members $SG recent
+call getChatMember {"chat_id":$SG,"member_id":{"@type":"messageSenderUser","user_id":$BID}}
+members $BG
+echo --- calendar, count and positions
+call getChatMessageCalendar {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"from_message_id":0}
+call getChatMessageCalendar {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"from_message_id":99999999999}
+call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"return_local":false}
+call getChatMessagePosition {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"message_id":1048576}
+call getChatMessagePosition {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"message_id":999}
+call getChatMessageByDate {"chat_id":$SG,"date":0}
+call getChatMessageByDate {"chat_id":$SG,"date":4102444800}
+call getChatMessageByDate {"chat_id":$SG,"date":1}
+call getChatMessageByDate {"chat_id":$SG,"date":-1}
+call getChatMessageByDate {"chat_id":$SG,"date":2147483647}
+call getChatMessageByDate {"chat_id":$SG,"date":99999999999}
+echo --- threads and replies
+call getMessageThreadHistory {"chat_id":$SG,"message_id":1048576,"from_message_id":0,"offset":0,"limit":100}
+call getMessageThreadHistory {"chat_id":$SG,"message_id":1048576,"from_message_id":0,"offset":500,"limit":100}
+call getMessageThread {"chat_id":$SG,"message_id":1048576}
+echo --- contacts and users
+call getContacts {}
+call searchContacts {"query":"","limit":0}
+call searchContacts {"query":"","limit":100}
+call searchContacts {"query":"Bob","limit":1000}
+call searchChats {"query":"","limit":100}
+call searchChats {"query":"Page155","limit":1}
+call searchChatsOnServer {"query":"","limit":100}
+call searchChatsOnServer {"query":"Page155","limit":0}
+call getTopChats {"category":{"@type":"topChatCategoryUsers"},"limit":100}
+call getTopChats {"category":{"@type":"topChatCategoryUsers"},"limit":0}
+call getRecentlyOpenedChats {"limit":100}
+call getRecentlyOpenedChats {"limit":0}
+call getInactiveSupergroupChats {}
+call getChatsForChatFolderInviteLink {"chat_folder_id":1}
+call getUserProfilePhotos {"user_id":$BID,"offset":0,"limit":100}
+call getUserProfilePhotos {"user_id":$BID,"offset":50,"limit":100}
+call getUserProfilePhotos {"user_id":$BID,"offset":-1,"limit":100}
+call getUserProfilePhotos {"user_id":$BID,"offset":0,"limit":0}
+call getBlockedMessageSenders {"block_list":{"@type":"blockListMain"},"offset":0,"limit":100}
+call getBlockedMessageSenders {"block_list":{"@type":"blockListMain"},"offset":1000,"limit":100}
+call getBlockedMessageSenders {"block_list":{"@type":"blockListMain"},"offset":-1,"limit":100}
+call getBlockedMessageSenders {"block_list":{"@type":"blockListMain"},"offset":0,"limit":0}
+call getActiveSessions {}
+call getChatEventLog {"chat_id":$SG,"query":"","from_event_id":0,"limit":100,"filters":null,"user_ids":[]}
+call getChatEventLog {"chat_id":$SG,"query":"","from_event_id":0,"limit":0}
+call getChatEventLog {"chat_id":$SG,"query":"","from_event_id":99999999,"limit":10}
+call getChatEventLog {"chat_id":$SG,"query":"","from_event_id":-1,"limit":10}
+call getChatEventLog {"chat_id":$BG,"query":"","from_event_id":0,"limit":10}
+echo --- saved messages and topics
+call loadSavedMessagesTopics {"limit":0}
+call loadSavedMessagesTopics {"limit":100}
+call getSavedMessagesTopicHistory {"saved_messages_topic":{"@type":"savedMessagesTopicMyNotes"},"from_message_id":0,"offset":0,"limit":10}
+call getSavedMessagesTopicHistory {"saved_messages_topic":{"@type":"savedMessagesTopicMyNotes"},"from_message_id":0,"offset":500,"limit":10}
+call searchSavedMessages {"query":"","from_message_id":0,"offset":0,"limit":100}
+call searchSavedMessages {"query":"","from_message_id":0,"offset":-5,"limit":100}
+echo --- a user who left: history of the supergroup as a non-member
+account C +6570015503 --first Cy
+as C me > CID
+as C call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":10}
+as C call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"return_local":false}
+as C call searchChatMessages {"chat_id":$SG,"query":"page","from_message_id":0,"offset":0,"limit":10}
+

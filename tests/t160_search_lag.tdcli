@@ -1,0 +1,173 @@
+# phone: +6570016001
+# timeout: 400
+# Row 265 sweep 5: how long a burst of messages takes to be found. 130 messages go into a supergroup, a basic group and a private chat in a
+# burst (`nowait`), then the in-chat search for a word that every message carries is repeated at once, after 1, 2, 4 and 8 seconds, with the
+# count of matches printed each time. Design volume 22 S4 says a message just sent is findable at once (the HotTail is scanned for the
+# gap); the number of matches must equal 130 (the supergroup) at every step. `getChatMessageCount` is read the same way.
+account B +6570016002 --first Bob
+as B me > BID
+me > AID
+send +6570016002 hello bob
+as B wait hello bob 10
+supergroup new Lag160 lag > SG
+group add $SG $BID
+nowait on
+send $SG lagword burst 001
+send $SG lagword burst 002
+send $SG lagword burst 003
+send $SG lagword burst 004
+send $SG lagword burst 005
+send $SG lagword burst 006
+send $SG lagword burst 007
+send $SG lagword burst 008
+send $SG lagword burst 009
+send $SG lagword burst 010
+send $SG lagword burst 011
+send $SG lagword burst 012
+send $SG lagword burst 013
+send $SG lagword burst 014
+send $SG lagword burst 015
+send $SG lagword burst 016
+send $SG lagword burst 017
+send $SG lagword burst 018
+send $SG lagword burst 019
+send $SG lagword burst 020
+send $SG lagword burst 021
+send $SG lagword burst 022
+send $SG lagword burst 023
+send $SG lagword burst 024
+send $SG lagword burst 025
+send $SG lagword burst 026
+send $SG lagword burst 027
+send $SG lagword burst 028
+send $SG lagword burst 029
+send $SG lagword burst 030
+send $SG lagword burst 031
+send $SG lagword burst 032
+send $SG lagword burst 033
+send $SG lagword burst 034
+send $SG lagword burst 035
+send $SG lagword burst 036
+send $SG lagword burst 037
+send $SG lagword burst 038
+send $SG lagword burst 039
+send $SG lagword burst 040
+send $SG lagword burst 041
+send $SG lagword burst 042
+send $SG lagword burst 043
+send $SG lagword burst 044
+send $SG lagword burst 045
+send $SG lagword burst 046
+send $SG lagword burst 047
+send $SG lagword burst 048
+send $SG lagword burst 049
+send $SG lagword burst 050
+send $SG lagword burst 051
+send $SG lagword burst 052
+send $SG lagword burst 053
+send $SG lagword burst 054
+send $SG lagword burst 055
+send $SG lagword burst 056
+send $SG lagword burst 057
+send $SG lagword burst 058
+send $SG lagword burst 059
+send $SG lagword burst 060
+send $SG lagword burst 061
+send $SG lagword burst 062
+send $SG lagword burst 063
+send $SG lagword burst 064
+send $SG lagword burst 065
+send $SG lagword burst 066
+send $SG lagword burst 067
+send $SG lagword burst 068
+send $SG lagword burst 069
+send $SG lagword burst 070
+send $SG lagword burst 071
+send $SG lagword burst 072
+send $SG lagword burst 073
+send $SG lagword burst 074
+send $SG lagword burst 075
+send $SG lagword burst 076
+send $SG lagword burst 077
+send $SG lagword burst 078
+send $SG lagword burst 079
+send $SG lagword burst 080
+send $SG lagword burst 081
+send $SG lagword burst 082
+send $SG lagword burst 083
+send $SG lagword burst 084
+send $SG lagword burst 085
+send $SG lagword burst 086
+send $SG lagword burst 087
+send $SG lagword burst 088
+send $SG lagword burst 089
+send $SG lagword burst 090
+send $SG lagword burst 091
+send $SG lagword burst 092
+send $SG lagword burst 093
+send $SG lagword burst 094
+send $SG lagword burst 095
+send $SG lagword burst 096
+send $SG lagword burst 097
+send $SG lagword burst 098
+send $SG lagword burst 099
+send $SG lagword burst 100
+send $SG lagword burst 101
+send $SG lagword burst 102
+send $SG lagword burst 103
+send $SG lagword burst 104
+send $SG lagword burst 105
+send $SG lagword burst 106
+send $SG lagword burst 107
+send $SG lagword burst 108
+send $SG lagword burst 109
+send $SG lagword burst 110
+send $SG lagword burst 111
+send $SG lagword burst 112
+send $SG lagword burst 113
+send $SG lagword burst 114
+send $SG lagword burst 115
+send $SG lagword burst 116
+send $SG lagword burst 117
+send $SG lagword burst 118
+send $SG lagword burst 119
+send $SG lagword burst 120
+send $SG lagword burst 121
+send $SG lagword burst 122
+send $SG lagword burst 123
+send $SG lagword burst 124
+send $SG lagword burst 125
+send $SG lagword burst 126
+send $SG lagword burst 127
+send $SG lagword burst 128
+send $SG lagword burst 129
+send $SG lagword burst 130
+nowait off
+echo --- right after the burst
+search $SG lagword --limit 200
+call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"return_local":false}
+sleep 1
+search $SG lagword --limit 200
+sleep 1
+search $SG lagword --limit 200
+sleep 2
+search $SG lagword --limit 200
+sleep 4
+search $SG lagword --limit 200
+expect 130 match(es)
+call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"return_local":false}
+echo --- B searches the same words
+as B search $SG lagword --limit 200
+as B expect 130 match(es)
+echo --- one message at a time: found at once
+send $SG singleword alone > ONE
+search $SG singleword
+expect 1 match(es)
+edit $SG $ONE editedword alone
+search $SG editedword
+expect 1 match(es)
+search $SG singleword
+expect 0 match(es)
+delete $SG $ONE
+search $SG editedword
+expect 0 match(es)

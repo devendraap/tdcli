@@ -1,0 +1,80 @@
+# phone: +6570016401
+# timeout: 1800
+# Row 265 sweep 5: the SOAK. Five users (S1 to S5) send 20 messages a minute each (one every 3 s, `&` background sends) into one supergroup for 10 minutes
+# (200 messages each, 1000 in all); S1 has a second device (S1b), A only watches. After 100 rounds the node is killed with SIGKILL and left down 4 s,
+# after 150 rounds it is restarted with SIGTERM (2 s down); the clients keep sending in the meantime (TDLib holds the sends and repeats them).
+# At the end every device reads the whole history and `seqcheck` demands each sender's 200 messages once each and in order: nothing lost, doubled or reordered.
+account S1 +6570016402 --first S1
+account S2 +6570016403 --first S2
+account S3 +6570016404 --first S3
+account S4 +6570016405 --first S4
+account S5 +6570016406 --first S5
+account S1b +6570016402
+me > AID
+repeat K 1 5
+as S@K@ me > S@K@ID
+as S@K@ nowait on
+endrepeat
+open +6570016402
+open +6570016403
+open +6570016404
+open +6570016405
+open +6570016406
+supergroup new Soak164 soak > SG
+repeat K 1 5
+group add $SG $S@K@ID
+endrepeat
+sleep 2
+repeat K 1 5
+as S@K@ open $SG
+endrepeat
+as S1b chats 5
+send $SG start of the soak
+sleep 2
+echo --- 100 rounds
+repeat I 1 100
+as S1 send $SG s1 @I:03@ &
+as S2 send $SG s2 @I:03@ &
+as S3 send $SG s3 @I:03@ &
+as S4 send $SG s4 @I:03@ &
+as S5 send $SG s5 @I:03@ &
+sleep 3
+endrepeat
+echo --- node killed with SIGKILL, down 4 s
+ctl kill9 4 --async
+repeat I 101 150
+as S1 send $SG s1 @I:03@ &
+as S2 send $SG s2 @I:03@ &
+as S3 send $SG s3 @I:03@ &
+as S4 send $SG s4 @I:03@ &
+as S5 send $SG s5 @I:03@ &
+sleep 3
+endrepeat
+echo --- node restarted with SIGTERM, down 2 s
+ctl restart 2 --async
+repeat I 151 200
+as S1 send $SG s1 @I:03@ &
+as S2 send $SG s2 @I:03@ &
+as S3 send $SG s3 @I:03@ &
+as S4 send $SG s4 @I:03@ &
+as S5 send $SG s5 @I:03@ &
+sleep 3
+endrepeat
+ctl wait
+sleep 40
+echo --- every device reads the whole history
+seqcheck $SG s1,s2,s3,s4,s5 200
+expect re seqcheck OK
+as S1 seqcheck $SG s1,s2,s3,s4,s5 200
+as S1 expect re seqcheck OK
+as S2 seqcheck $SG s1,s2,s3,s4,s5 200
+as S2 expect re seqcheck OK
+as S3 seqcheck $SG s1,s2,s3,s4,s5 200
+as S3 expect re seqcheck OK
+as S4 seqcheck $SG s1,s2,s3,s4,s5 200
+as S4 expect re seqcheck OK
+as S5 seqcheck $SG s1,s2,s3,s4,s5 200
+as S5 expect re seqcheck OK
+as S1b seqcheck $SG s1,s2,s3,s4,s5 200
+as S1b expect re seqcheck OK
+call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"return_local":false}

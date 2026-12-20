@@ -1,0 +1,19 @@
+# phone: +6570016601
+# timeout: 200
+# node: HORN_NODE_ENVIRONMENT=dev
+# Row 265 sweep 5, coverage step: the last never-called Native methods, tried again with the TDLib source (`td/telegram`) open: `help.getNearestDc` is
+# what `getCountryCode` sends (CountryInfoManager::get_current_country_code), `messages.getAllDrafts` what the first load of the main chat list sends
+# when the folder has never loaded (MessagesManager::load_folder_dialog_list), `help.getConfig` what ConfigManager sends when it recovers its
+# configuration. The lines print how many calls the node logged for each method.
+call getCountryCode {}
+call getCountryCode {}
+call loadChats {"chat_list":{"@type":"chatListMain"},"limit":100}
+call loadChats {"chat_list":{"@type":"chatListArchive"},"limit":100}
+call getChats {"chat_list":{"@type":"chatListMain"},"limit":100}
+call getApplicationConfig {}
+call testNetwork {}
+sleep 2
+calls help.getNearestDc
+calls messages.getAllDrafts
+calls help.getConfig
+calls messages.getDialogs

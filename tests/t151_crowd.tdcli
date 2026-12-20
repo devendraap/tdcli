@@ -1,0 +1,261 @@
+# phone: +6570015100
+# timeout: 3300
+# logins: 14
+# Row 265 sweep 5: big groups. 105 accounts (U001 to U105) join a public channel (106 members with A), a public supergroup and, for the first
+# 30, a forum; the first 100 start a bot. run.sh sets HORN_NODE_SIGNUP_PER_IP=1000 (sign-ups); the other limits of one IP stay (TC-63: 20 login
+# codes per hour, 30 handshakes per minute, 20 new connections per 10 s, which no setting changes). So the accounts come in batches of 15: each batch logs
+# in, joins, starts the bot and reads the bot's answer, A posts once in the channel and the supergroup and the batch reads the posts live, then
+# the batch's TDLib clients are closed (`call close`) and the node is restarted (its login limiter is in memory), so that no client has to
+# reconnect. Only the last 30 (U076 to U105) stay open: they read everything that came before, vote on one poll at the same instant
+# (background `&` lines) and see the same total.
+echo --- BotFather makes the bot (100 users will start it)
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Crowd151 Bot
+wait choose a username 15
+send @BotFather tdclicrowd151bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+me > AID
+echo --- channel, supergroup and forum
+channel new Crowd151 a channel for a crowd > CH
+channel username $CH crowd151pub
+supergroup new Crowd151SG all > SG
+channel username $SG crowd151sg
+supergroup new Forum151 topics > FO
+channel username $FO forum151pub
+channel forum $FO on
+sleep 1
+topic new $FO TopicOne > T1
+topic new $FO TopicTwo > T2
+topic new $FO TopicThree > T3
+open @tdclicrowd151bot
+echo --- batch U001 to U015
+repeat I 1 15
+account U@I:03@ +6570151@I:03@ --first U@I:03@
+sleep 1
+as U@I:03@ me > U@I:03@ID
+as U@I:03@ channel join @crowd151pub
+as U@I:03@ channel join @crowd151sg
+as U@I:03@ open @tdclicrowd151bot
+as U@I:03@ start $BOTID
+as bot wait /start 20
+as bot send $U@I:03@ID welcome user @I@
+as U@I:03@ wait welcome user @I@ 20
+as U@I:03@ channel join @forum151pub
+as U@I:03@ chats 3
+as U@I:03@ send $FO --topic $T1 forumrow @I@ one
+endrepeat
+send $CH channel post after U015
+send $SG supergroup post after U015
+repeat I 1 15
+as U@I:03@ wait channel post after U015 20
+as U@I:03@ wait supergroup post after U015 20
+as U@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 3
+echo --- batch U016 to U030
+repeat I 16 30
+account U@I:03@ +6570151@I:03@ --first U@I:03@
+sleep 1
+as U@I:03@ me > U@I:03@ID
+as U@I:03@ channel join @crowd151pub
+as U@I:03@ channel join @crowd151sg
+as U@I:03@ open @tdclicrowd151bot
+as U@I:03@ start $BOTID
+as bot wait /start 20
+as bot send $U@I:03@ID welcome user @I@
+as U@I:03@ wait welcome user @I@ 20
+as U@I:03@ channel join @forum151pub
+as U@I:03@ chats 3
+as U@I:03@ send $FO --topic $T1 forumrow @I@ one
+endrepeat
+send $CH channel post after U030
+send $SG supergroup post after U030
+repeat I 16 30
+as U@I:03@ wait channel post after U030 20
+as U@I:03@ wait supergroup post after U030 20
+as U@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 3
+echo --- batch U031 to U045
+repeat I 31 45
+account U@I:03@ +6570151@I:03@ --first U@I:03@
+sleep 1
+as U@I:03@ me > U@I:03@ID
+as U@I:03@ channel join @crowd151pub
+as U@I:03@ channel join @crowd151sg
+as U@I:03@ open @tdclicrowd151bot
+as U@I:03@ start $BOTID
+as bot wait /start 20
+as bot send $U@I:03@ID welcome user @I@
+as U@I:03@ wait welcome user @I@ 20
+endrepeat
+send $CH channel post after U045
+send $SG supergroup post after U045
+repeat I 31 45
+as U@I:03@ wait channel post after U045 20
+as U@I:03@ wait supergroup post after U045 20
+as U@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 3
+echo --- batch U046 to U060
+repeat I 46 60
+account U@I:03@ +6570151@I:03@ --first U@I:03@
+sleep 1
+as U@I:03@ me > U@I:03@ID
+as U@I:03@ channel join @crowd151pub
+as U@I:03@ channel join @crowd151sg
+as U@I:03@ open @tdclicrowd151bot
+as U@I:03@ start $BOTID
+as bot wait /start 20
+as bot send $U@I:03@ID welcome user @I@
+as U@I:03@ wait welcome user @I@ 20
+endrepeat
+send $CH channel post after U060
+send $SG supergroup post after U060
+repeat I 46 60
+as U@I:03@ wait channel post after U060 20
+as U@I:03@ wait supergroup post after U060 20
+as U@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 3
+echo --- batch U061 to U075
+repeat I 61 75
+account U@I:03@ +6570151@I:03@ --first U@I:03@
+sleep 1
+as U@I:03@ me > U@I:03@ID
+as U@I:03@ channel join @crowd151pub
+as U@I:03@ channel join @crowd151sg
+as U@I:03@ open @tdclicrowd151bot
+as U@I:03@ start $BOTID
+as bot wait /start 20
+as bot send $U@I:03@ID welcome user @I@
+as U@I:03@ wait welcome user @I@ 20
+endrepeat
+send $CH channel post after U075
+send $SG supergroup post after U075
+repeat I 61 75
+as U@I:03@ wait channel post after U075 20
+as U@I:03@ wait supergroup post after U075 20
+as U@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 3
+echo --- batch U076 to U090
+repeat I 76 90
+account U@I:03@ +6570151@I:03@ --first U@I:03@
+sleep 1
+as U@I:03@ me > U@I:03@ID
+as U@I:03@ channel join @crowd151pub
+as U@I:03@ channel join @crowd151sg
+as U@I:03@ open @tdclicrowd151bot
+as U@I:03@ start $BOTID
+as bot wait /start 20
+as bot send $U@I:03@ID welcome user @I@
+as U@I:03@ wait welcome user @I@ 20
+endrepeat
+send $CH channel post after U090
+send $SG supergroup post after U090
+repeat I 76 90
+as U@I:03@ wait channel post after U090 20
+as U@I:03@ wait supergroup post after U090 20
+endrepeat
+echo --- the 15 open clients reconnect after a restart; the node needs minutes before a new client can connect (TC-63), so the last batch waits
+ctl restart
+sleep 90
+echo --- batch U091 to U105
+repeat I 91 105
+account U@I:03@ +6570151@I:03@ --first U@I:03@
+sleep 1
+as U@I:03@ me > U@I:03@ID
+as U@I:03@ channel join @crowd151pub
+as U@I:03@ channel join @crowd151sg
+endrepeat
+send $CH channel post after U105
+send $SG supergroup post after U105
+repeat I 91 105
+as U@I:03@ wait channel post after U105 20
+as U@I:03@ wait supergroup post after U105 20
+endrepeat
+echo --- the numbers
+sleep 3
+info $CH
+info $SG
+info $FO
+channel members $CH
+members $SG recent
+channel info $CH
+echo --- every open member reads the whole channel and supergroup
+as U076 history $CH 50
+as U076 expect channel post after U015
+as U105 history $CH 50
+as U105 expect channel post after U015
+as U105 history $SG 50
+as U105 expect supergroup post after U015
+as U090 history $FO 40
+echo --- the channel owner posts, the 30 open members read it live
+send $CH final post for the open members
+repeat I 76 105
+as U@I:03@ wait final post for the open members 20
+endrepeat
+echo --- 30 members vote on one poll at the same instant
+poll $SG "Which one?" A B C --public > PL
+sleep 3
+repeat I 76 105
+as U@I:03@ history $SG 3
+endrepeat
+repeat I 76 105
+as U@I:03@ vote $SG $PL 1 &
+endrepeat
+sleep 10
+pollinfo $SG $PL
+expect re 30 voter
+expect re A: 30
+voters $SG $PL 1
+as U076 pollinfo $SG $PL
+as U076 expect re 30 voter
+as U105 pollinfo $SG $PL
+as U105 expect re 30 voter
+as U090 pollinfo $SG $PL
+as U090 expect re 30 voter
+echo --- search and counts
+search $SG supergroup post --limit 50
+call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterEmpty"},"return_local":false}
+echo --- the forum has 30 members and a row from each
+search $FO forumrow --limit 40
+topic list $FO
+echo --- folders: 10 are allowed (TDLib refuses the 11th with the limit of the server's app config)
+repeat I 1 10
+folder new F@I:02@ --groups > FD@I@
+endrepeat
+folder new F11 --groups
+expect error 400 The maximum number of chat folders exceeded
+folder list
+expect 10 folder(s)
+echo --- 100 groups: a chat list of 300 and a mass forward to 100 targets
+open +6570151001
+open +6570151002
+repeat I 1 100
+group new G@I:03@ $U001ID > GR@I@
+endrepeat
+chats 120
+send $CH forward source message > SRC
+repeat I 1 100
+forward $CH $GR@I@ $SRC
+endrepeat
+sleep 3
+history $GR100 3
+repeat I 101 300
+group new G@I:03@ $U002ID
+endrepeat
+chats 400
+echo --- the last 5 open members see their copies of the forwarded message once the groups exist
+as U076 chats 20
+

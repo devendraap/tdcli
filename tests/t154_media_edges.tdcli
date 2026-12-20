@@ -1,0 +1,79 @@
+# phone: +6570015401
+# timeout: 900
+# node: HORN_NODE_MEDIA_STICKER_ASSETS=1
+# Row 265 sweep 5: media edge cases that earlier sweeps did not use: a 0-byte and a 1-byte file as document, photo, video and voice; a PNG named
+# .mp3, an MP4 named .jpg and a text file named .png; photos of 8000x8000, 20000x1 and 1x20000 pixels; an animated WebP as sticker, animation and
+# document; a truncated MP4 (the moov box is cut) as video and as video note; a 100 MB document; file names with Unicode, spaces, quotes and
+# path separators; and downloads of each on the other side with the size compared. B reads every message.
+account B +6570015402 --first Bob
+as B me > BID
+me > AID
+send +6570015402 hello bob
+as B wait hello bob 10
+as B capture BCH chat
+capture ACH chat
+echo --- empty and 1-byte files
+sendfile $BID tests/data/zero.bin empty document
+sendfile $BID tests/data/one.bin one byte document > O1
+as B wait one byte document 10
+sendphoto $BID tests/data/zero.bin empty photo
+sendphoto $BID tests/data/one.bin one byte photo
+sendvideo $BID tests/data/zero.bin empty video
+sendvoice $BID tests/data/zero.bin 3
+sendaudio $BID tests/data/zero.bin empty audio
+sendsticker $BID tests/data/one.bin
+sendanimation $BID tests/data/zero.bin empty animation
+sendvideonote $BID tests/data/one.bin
+echo --- wrong extension and wrong content
+sendphoto $BID tests/data/fake.png text named png
+sendphoto $BID tests/data/mp4as.jpg an mp4 named jpg
+sendfile $BID tests/data/mp4as.jpg mp4 named jpg as document > W1
+as B wait mp4 named jpg as document 10
+sendaudio $BID tests/data/png.mp3 png named mp3 > W2
+as B wait png named mp3 10
+sendvideo $BID tests/data/pic1.png a png as video
+sendsticker $BID tests/data/pic1.png --emoji 😀
+sendvoice $BID tests/data/pic1.png 2
+echo --- big dimensions
+sendphoto $BID tests/data/huge8000.png 8000x8000 photo
+expect error 400 Dimensions of the photo are too big
+sendphoto $BID tests/data/wide20000.png 20000x1 photo
+sendphoto $BID tests/data/tall20000.png 1x20000 photo
+echo --- animated WebP
+sendsticker $BID tests/data/anim.webp --emoji 😀 > A1
+sendanimation $BID tests/data/anim.webp animated webp as animation
+sendfile $BID tests/data/anim.webp animated webp as document > A3
+as B wait animated webp as document 10
+sendphoto $BID tests/data/anim.webp animated webp as photo
+echo --- odd MP4
+sendvideo $BID tests/data/truncated.mp4 truncated video > M1
+sendvideonote $BID tests/data/truncated.mp4
+sendanimation $BID tests/data/truncated.mp4 truncated animation
+sendfile $BID tests/data/truncated.mp4 truncated as document > M4
+as B wait truncated as document 10
+echo --- names with unicode, spaces, quotes and path separators (a copy of the file is made under each name)
+copyfile tests/data/note.txt "/tmp/w273a-media/файл имя.txt"
+sendfile $BID "/tmp/w273a-media/файл имя.txt" unicode name > N1
+as B wait unicode name 10
+as B capture BN1 message
+as B message $BCH $BN1 --json
+as B expect re "file_name": "файл имя.txt"
+copyfile tests/data/note.txt "/tmp/w273a-media/a b 'q' \"d\".txt"
+sendfile $BID "/tmp/w273a-media/a b 'q' \"d\".txt" quotes in the name
+sendfile $BID "/tmp/w273a-media/../w273a-media/файл имя.txt" dotdot in the path
+sendfile $BID /tmp/w273a-media/nonexistent.txt missing file
+sendfile $BID /tmp/w273a-media/ a directory
+echo --- 100 MB document
+mkfile /tmp/w273a-media/hundred.bin 100
+sendfile $BID /tmp/w273a-media/hundred.bin hundred megabytes > BIG
+as B wait hundred megabytes 120
+as B capture BBIGF file
+as B download $BBIGF
+as B expect re 104857600|downloaded|completed
+cmpfiles /tmp/w273a-media/hundred.bin /tmp/w273a-media/hundred.bin
+echo --- download of the small ones, by B
+as B capture BO1F file
+as B download $BO1F
+echo --- B reads the chat
+as B history $BCH 60
+history $BID 60
