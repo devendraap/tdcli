@@ -134,8 +134,9 @@ echo --- --protect in an unprotected chat; an album with --protect
 send $PG --protect protected by the sender > PSM
 as B wait protected by the sender 10
 as B capture BPSM message
+# TDLib passes `protect_content` on for bots only (MessageSendOptions.cpp), so a user's --protect changes nothing: the member still reads can_be_forwarded=yes (t218 does it with a bot)
 as B props $BPG $BPSM
-as B expect re can_be_forwarded=no
+as B expect re can_be_forwarded=yes
 album $PG tests/data/pic1.png tests/data/pic2.png --protect
 as B wait album 10
 echo --- switch it off again: new messages are free

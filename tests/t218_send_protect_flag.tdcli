@@ -1,79 +1,96 @@
 # phone: +6570021801
 # timeout: 600
-# Row 265 sweep 6B (found by t207): `send --protect` (sendMessage with `protect_content`, the message-level `noforwards` flag) in a private chat, a basic group, a
-# supergroup and a channel: what the SENDER's TDLib and the RECEIVER's TDLib read as `can_be_forwarded` and `can_be_copied` (`props`), after an edit, on a fresh device, and
-# for an album, a photo and a poll. The chat-level setting (`protect CHAT on`) is the control. t207 saw `can_be_forwarded=yes` for a member in a supergroup.
+# Row 265 sweep 6B: `send --protect` (sendMessage with `protect_content`, the message-level `noforwards` flag). TDLib 1.8.68 passes it on for BOTS only
+# (`MessageSendOptions::get_message_send_options`: "for bots only"), so a USER's `--protect` changes nothing (t207 saw `can_be_forwarded=yes`: TDLib, by design).
+# Here a bot sends protected messages into a private chat, a basic group, a supergroup and a channel and a user reads what TDLib makes of them (`props`: can_be_forwarded,
+# can_be_saved and can_be_copied must be `no`), after an edit by the bot, on a fresh device, for an album, a photo and a poll; an unprotected message and the chat-level
+# setting are the controls; a forward of a protected message is refused.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Protect218
+wait choose a username 15
+send @BotFather tdcliprot218bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdcliprot218bot
+account bot --bot-token $TOKEN
 account B +6570021802 --first Bob
-account C +6570021803 --first Cy
+as bot me > BOTID
 as B me > BID
-as C me > CID
 me > AID
 open +6570021802
-open +6570021803
-group new Basic218 $BID $CID > BG
+as B open @tdcliprot218bot
+as B start $BOTID
+as bot wait /start 15
 supergroup new Super218 super > SG
 channel username $SG super218pub
+group new Basic218 $BID > BG
 channel new Chan218 channel > CH
 channel username $CH chan218pub
+group add $SG $BOTID
+group add $BG $BOTID
+channel promote $CH $BOTID post edit delete
 as B channel join @super218pub
-as C channel join @super218pub
 as B channel join @chan218pub
 as B open $BG
-as B open +6570021801
+sleep 2
+as bot open $SG
+as bot open $BG
+as bot open $CH
 echo --- 1: a private chat
-send +6570021802 --protect protected private text > PP
+as bot send $BID --protect protected private text > PP
 as B wait protected private text 10
 as B capture BPP message
 as B capture BPPC chat
-props +6570021802 $PP
 as B props $BPPC $BPP
+as B expect re can_be_forwarded=no
 echo --- 2: a basic group
-send $BG --protect protected basic text > BP
+as bot send $BG --protect protected basic text > BP
 as B wait protected basic text 10
 as B capture BBP message
-props $BG $BP
 as B props $BG $BBP
-echo --- 3: a supergroup, the owner and a member send
-send $SG --protect protected super text > SP
+as B expect re can_be_forwarded=no
+echo --- 3: a supergroup
+as bot send $SG --protect protected super text > SP
 as B wait protected super text 10
 as B capture BSP message
-props $SG $SP
 as B props $SG $BSP
-as B send $SG --protect protected by a member > BMP
-as C wait protected by a member 10
-as C capture CMP message
-as B props $SG $BMP
-as C props $SG $CMP
+as B expect re can_be_forwarded=no
+as B expect re can_be_saved=no
 echo --- 4: a channel
-send $CH --protect protected channel text > CP
+as bot send $CH --protect protected channel text > CP
 as B wait protected channel text 10
 as B capture BCP message
-props $CH $CP
 as B props $CH $BCP
-echo --- 5: after an edit, on a fresh device, an unprotected message of the same chat as the control
-edit $SG $SP protected super text edited
+as B expect re can_be_forwarded=no
+echo --- 5: after an edit, on a fresh device, an unprotected message as the control
+as bot edit $SG $SP protected super text edited
 sleep 1
-props $SG $SP
-send $SG not protected control > UP
+as B props $SG $BSP
+as B expect re can_be_forwarded=no
+as bot send $SG not protected control > UP
 as B wait not protected control 10
 as B capture BUP message
 as B props $SG $BUP
+as B expect re can_be_forwarded=yes
 account B2 +6570021802
 as B2 chats
 as B2 history $SG 5
-as B2 capture B2SP message
 as B2 props $SG $BSP
+as B2 expect re can_be_forwarded=no
 echo --- 6: a photo, an album and a poll with --protect
-sendphoto $SG tests/data/pic1.png --protect protected photo
-album $SG tests/data/pic1.png tests/data/pic2.png --protect
-poll $SG "Protected poll?" a b
+as bot sendphoto $SG tests/data/pic1.png --protect protected photo
+as bot album $SG tests/data/pic1.png tests/data/pic2.png --protect
+as bot poll $SG "Protected poll?" a b --protect
 sleep 2
 as B history $SG 6
-echo --- 7: the chat-level setting as the control
+echo --- 7: a forward of a protected message is refused by TDLib; the chat-level setting as another control
+as B forward $SG $BID $BSP
+as B expect error
 protect $SG on
-send $SG chat level protect > CL
+as bot send $SG chat level protect > CL
 as B wait chat level protect 10
 as B capture BCL message
 as B props $SG $BCL
-as B forward $SG $BID $BCL
-as B expect error
+as B expect re can_be_forwarded=no
