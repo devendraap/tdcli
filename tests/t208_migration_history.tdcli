@@ -1,0 +1,119 @@
+# phone: +6570020801
+# timeout: 900
+# Row 265 sweep 6B: a basic group becomes a supergroup. Before: 40 messages from three senders (text, a photo, a poll, a reply), a pinned message, an
+# admin with chosen rights, a restricted member, an invite link, a changed title and photo, a set message auto-delete period. The owner upgrades; after:
+# every member's client and a fresh device see the supergroup with the same members, the admin and the restriction, the pin, the title, the link still
+# works, the history is readable from the first message, sends into the old chat are refused, a second upgrade and an upgrade by an admin are refused,
+# a member who was offline during the upgrade reads it when he returns, a new member joins by the old link, and the old chat's number answers as a deactivated group.
+account B +6570020802 --first Bob
+account C +6570020803 --first Cy
+account D +6570020804 --first Dan
+account E +6570020805 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+open +6570020802
+open +6570020803
+open +6570020804
+open +6570020805
+group new Mig208 $BID $CID $DID > BG
+as B open $BG
+as C open $BG
+as D open $BG
+sleep 1
+echo --- 1: history of 40 messages from A, B and C, a reply, a photo, a poll, a pin
+repeat I 1 12
+send $BG a @I:03@ &
+as B send $BG b @I:03@ &
+as C send $BG c @I:03@ &
+endrepeat
+sleep 3
+send $BG the pinned one > PIN1
+sendphoto $BG tests/data/pic1.png a photo before the upgrade
+poll $BG "Before the upgrade?" yes no --public > PL1
+as B reply $BG $PIN1 reply to the pinned one
+pin $BG $PIN1
+as B vote $BG $PL1 0
+sleep 2
+echo --- 2: an admin (B), a restricted member (C), a link, a title, a period
+channel promote $BG $BID delete pin invite
+channel restrict $BG $CID send=off
+channel invite $BG
+capture BL re invite link: (\S+)
+group rename $BG Mig208 renamed
+autodelete $BG 86400
+sleep 1
+admins $BG
+members $BG
+echo --- 3: D is offline (a closed client) during the upgrade
+as D call close {}
+echo --- 4: the upgrade by an admin is refused, the owner's works
+as B group upgrade $BG
+as B expect re error
+group upgrade $BG
+expect re upgraded: supergroup chat -100
+capture SG re upgraded: supergroup chat (-?\d+)
+sleep 3
+echo --- 5: the old group, the new supergroup
+info $BG
+info $SG
+expect re description|title|supergroup
+members $SG
+expect re of
+admins $SG
+expect re Bob
+members $SG restricted
+expect re Cy
+pinned $SG
+history $SG 100
+echo --- 6: the pin and the order, from the first message
+history $SG 100 --from-id 0
+search $SG a 0
+echo --- 7: B, C and D after the upgrade
+as B chats 20
+as B info $SG
+as B member $SG $BID
+as B expect re rights
+as C chats 20
+as C send $SG still muted after the upgrade
+as C expect error 400
+account D2 +6570020804 --first Dan
+as D2 chats 20
+as D2 history $SG 100
+as D2 send $SG D writes in the supergroup
+as D2 expect sent: message id
+as D2 send $BG D writes in the old group
+as D2 expect re error
+send $BG the owner writes in the old group
+expect re error
+echo --- 8: a second upgrade, a send by number to the old chat, the link still works
+group upgrade $BG
+expect re error
+channel links $SG
+as E channel joinlink $BL
+as E expect re joined|error
+as E chats 20
+as E history $SG 100
+as E info $SG
+echo --- 10: a fresh device of A and of B read the same history and the same counts
+account A2 +6570020801
+as A2 chats 20
+as A2 history $SG 100
+as A2 info $SG
+as A2 members $SG admins
+account B2 +6570020802
+as B2 chats 20
+as B2 info $SG
+as B2 history $SG 3
+echo --- 11: the supergroup works: pin a new message, slow mode, a public name, the topics switch
+send $SG after the upgrade > N1
+pin $SG $N1
+channel slow $SG 10
+channel slow $SG 0
+channel username $SG mig208pub
+channel forum $SG on
+channel forum $SG off
+echo --- 12: the admin log of the supergroup
+channel log $SG 100

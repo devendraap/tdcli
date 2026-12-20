@@ -12,6 +12,7 @@ flush() {
   [ ${#batch[@]} -eq 0 ] && return
   FORCE_PTY=$pty "$HERE/run.sh" "${batch[@]}" || rc=1
   pty=0; batch=(); n=0
+  sleep "${TDCLI_BATCH_GAP:-0}"   # TDCLI_BATCH_GAP: seconds between two batches, so that another run waiting for the lock (two sweepers share port 8443) can take it
 }
 for s in "$HERE"/t*.tdcli; do
   [ -n "${TDCLI_SKIP_FILE:-}" ] && grep -qx "$(basename "$s" .tdcli)" "$TDCLI_SKIP_FILE" && continue   # TDCLI_SKIP_FILE: names (no .tdcli) of scripts to leave out, one per line

@@ -1,0 +1,112 @@
+# phone: +6570021401
+# timeout: 900
+# Row 265 sweep 6B: the admin log with every option of getChatEventLog. About 130 events are made in a supergroup (titles, descriptions, restrictions, promotions,
+# pins, deletes, joins and leaves, invite links, slow mode, a username, topics) by the owner and by an admin; then the log is read in pages of 20, 50 and 100
+# (from_event_id), with a search query, by user, by each filter alone and by a mix, an unknown filter value, a member (not an admin: refused), and for a channel
+# and a basic group (refused: the admin log is for channels and supergroups only).
+account B +6570021402 --first Bob
+account C +6570021403 --first Cy
+account D +6570021404 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570021402
+open +6570021403
+open +6570021404
+supergroup new Log214 the log > SG
+channel username $SG log214pub
+as B channel join @log214pub
+as C channel join @log214pub
+as D channel join @log214pub
+channel promote $SG $BID delete pin restrict info invite
+sleep 1
+echo --- 1: 40 title changes by the owner, 10 by the admin B
+repeat I 1 40
+group rename $SG Log214 title @I@
+endrepeat
+repeat I 1 10
+as B group rename $SG Log214 by bob @I@
+endrepeat
+echo --- 2: descriptions, restrictions, unrestrictions
+repeat I 1 15
+describe $SG description @I@
+endrepeat
+repeat I 1 10
+channel restrict $SG $CID send=off
+channel restrict $SG $CID send=on
+endrepeat
+echo --- 3: promotions and demotions, pins and unpins, deletes
+repeat I 1 5
+channel promote $SG $DID pin
+channel demote $SG $DID
+endrepeat
+repeat I 1 5
+as C send $SG msg to pin @I@ > CM@I@
+pin $SG $CM@I@
+unpin $SG $CM@I@
+endrepeat
+repeat I 1 5
+as C send $SG msg to delete @I@ > CD@I@
+as B delete $SG $CD@I@
+endrepeat
+echo --- 4: leaves and joins, invite links, slow mode, a username, topics
+as D group leave $SG
+as D channel join @log214pub
+channel invite $SG
+capture L1 re invite link: (\S+)
+channel revoke $SG $L1
+channel slow $SG 10
+channel slow $SG 0
+channel username $SG log214b
+channel username $SG log214pub
+sleep 2
+echo --- 5: pages of 20 from the newest, the whole log paged
+eventlog $SG 20
+eventlog $SG 100
+eventlog $SG 20 --all
+eventlog $SG 100 --all
+capture TOTAL re (\d+) event
+expect re event
+echo --- 6: from an event id, an id that does not exist
+eventlog $SG 5 --from 1
+eventlog $SG 5 --from 99999999999
+echo --- 7: a query, by user
+eventlog $SG 100 --query bob
+eventlog $SG 100 --query nomatchzzz
+eventlog $SG 100 --user $BID
+eventlog $SG 100 --user $BID --user $AID --all
+eventlog $SG 100 --user 999999999
+echo --- 8: every filter alone
+eventlog $SG 100 --filter info_changes --all
+eventlog $SG 100 --filter message_deletions --all
+eventlog $SG 100 --filter message_pins --all
+eventlog $SG 100 --filter member_joins --all
+eventlog $SG 100 --filter member_leaves --all
+eventlog $SG 100 --filter member_invites --all
+eventlog $SG 100 --filter member_promotions --all
+eventlog $SG 100 --filter member_restrictions --all
+eventlog $SG 100 --filter setting_changes --all
+eventlog $SG 100 --filter invite_link_changes --all
+eventlog $SG 100 --filter message_edits --all
+eventlog $SG 100 --filter forum_changes --all
+eventlog $SG 100 --filter video_chat_changes --all
+eventlog $SG 100 --filter member_promotions --filter member_restrictions --all
+eventlog $SG 100 --filter bogus
+echo --- 9: a member may not read the log, the admin B may
+as C eventlog $SG 20
+as C expect re error|FAILED
+as B eventlog $SG 20
+as B expect re event
+echo --- 10: a channel and a basic group
+channel new Log214Ch > CH
+channel username $CH log214chan
+channel sign $CH on
+channel slow $CH 0
+describe $CH about the channel
+send $CH a post > P1
+delete $CH $P1
+eventlog $CH 20
+group new Basic214 $BID > BG
+eventlog $BG 20
+expect re error

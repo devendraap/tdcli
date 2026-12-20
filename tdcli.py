@@ -2864,12 +2864,17 @@ def cmd_stoppoll(rest):
 
 def cmd_voters(rest):
     p = rest.split()
+    voff = 0
+    if "--offset" in p and p.index("--offset") + 1 < len(p):
+        k = p.index("--offset")
+        voff = int(p[k + 1])
+        del p[k:k + 2]
     if len(p) < 3:
-        return out("usage: voters CHAT MSGID OPTION_INDEX [LIMIT]")
+        return out("usage: voters CHAT MSGID OPTION_INDEX [LIMIT] [--offset N]")
     chat = resolve_chat(p[0])
     if chat is not None:
         r = request({"@type": "getPollVoters", "chat_id": chat, "message_id": int(p[1]), "option_id": int(p[2]),
-                     "offset": 0, "limit": int(p[3]) if len(p) > 3 else 50})
+                     "offset": voff, "limit": int(p[3]) if len(p) > 3 else 50})
         if check(r):
             for v in r.get("voters", []):
                 vid = v.get("voter_id", {})
@@ -8202,6 +8207,71 @@ def cmd_botcommandsgen(rest):
 
 
 COMMANDS["botcommandsgen"] = cmd_botcommandsgen
+
+
+EVENT_FILTERS = ("message_edits", "message_deletions", "message_pins", "member_joins", "member_leaves", "member_invites", "member_promotions",
+                 "member_restrictions", "info_changes", "setting_changes", "invite_link_changes", "video_chat_changes", "forum_changes")
+
+
+def cmd_eventlog(rest):
+    """eventlog CHAT [N] [--query Q] [--from EVENT_ID] [--user ID]... [--filter NAME]... [--all]: the admin log of a channel or supergroup with the
+    options of getChatEventLog (filters: %s); one line per event `id=N TIME ACTION user=ID detail`; --all pages with from_event_id until the log ends
+    (N is then the page size, at most 100) and prints the total.""" % ", ".join(EVENT_FILTERS)
+    try:
+        p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--query": 1, "--from": 1, "--user": 1, "--filter": 1, "--all": 0}, repeat=("--user", "--filter"))
+    except ValueError as e:
+        return out(str(e))
+    if not p:
+        return out("usage: eventlog CHAT [N] [--query Q] [--from EVENT_ID] [--user ID]... [--filter NAME]... [--all]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    flt = None
+    if o.get("--filter"):
+        bad = [f for f in o["--filter"] if f not in EVENT_FILTERS]
+        if bad:
+            return out("unknown filter %s (filters: %s)" % (bad[0], " ".join(EVENT_FILTERS)))
+        flt = {"@type": "chatEventLogFilters"}
+        flt.update({f: f in o["--filter"] for f in EVENT_FILTERS})
+    limit = int(p[1]) if len(p) > 1 else 20
+    from_id, total, seen = int(o.get("--from", 0)), 0, set()
+    while True:
+        r = request({"@type": "getChatEventLog", "chat_id": chat, "query": o.get("--query", ""), "from_event_id": from_id, "limit": limit,
+                     "filters": flt, "user_ids": [int(u) for u in (o.get("--user") or [])]})
+        if not check(r):
+            return
+        evs = [e for e in (r.get("events") or []) if e["id"] not in seen]
+        for e in evs:
+            seen.add(e["id"])
+            act = {k: v for k, v in e["action"].items() if k != "@type"}
+            out("id=%s %s %s user=%s %s" % (e["id"], time.strftime("%H:%M:%S", time.localtime(e["date"])), e["action"]["@type"][len("chatEventAction"):] if e["action"]["@type"].startswith("chatEventAction") else e["action"]["@type"],
+                                            (e.get("member_id") or {}).get("user_id"), json.dumps(act, ensure_ascii=False)[:140] if act else ""))
+        total += len(evs)
+        if not o.get("--all") or not evs:
+            break
+        from_id = min(e["id"] for e in evs)
+    out("%d event(s)" % total)
+    publish("count", total)
+
+
+COMMANDS["eventlog"] = cmd_eventlog
+
+
+def cmd_cell(rest):
+    """cell a|b|any: choose the cell (edge) where the NEXT connections of this process go (tests/run_cells.sh: the forwarder of two cells reads
+    $TDCLI_RUN_DIR/lb.target at every new connection). Accounts sign up and sign in on the chosen cell, an open client keeps its connection."""
+    d = os.environ.get("TDCLI_RUN_DIR")
+    w = rest.strip()
+    if not d or not os.path.isdir(d) or not os.path.exists(os.path.join(d, "lb.target")):
+        return out("cell: no two-cell runner (tests/run_cells.sh)")
+    if w not in ("a", "b", "any"):
+        return out("usage: cell a|b|any")
+    with open(os.path.join(d, "lb.target"), "w") as fh:
+        fh.write(w + "\n")
+    out("cell: new connections go to %s" % w)
+
+
+COMMANDS["cell"] = cmd_cell
 
 
 def main():

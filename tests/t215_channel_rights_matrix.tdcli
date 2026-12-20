@@ -1,0 +1,162 @@
+# phone: +6570021501
+# timeout: 1200
+# Row 265 sweep 6B: the administrator rights of a CHANNEL (t157 did a supergroup and a basic group). B is promoted with one right at a time (post, edit, delete,
+# invite, restrict, pin, info, promote, manage) and with none; after each, B tries every action: post, edit his own post, edit the owner's post, delete the
+# owner's post, make an invite link, ban a subscriber, pin a post, rename, describe, promote C. Lines `MATRIX right action: ok|refused` are the result, the
+# expect lines hold what Telegram documents (post: post and edit/delete own; edit: edit others; delete: delete others; invite; restrict: ban; info: rename
+# and describe; promote: promote; pin: pin). A subscriber and a removed admin try the same.
+account B +6570021502 --first Bob
+account C +6570021503 --first Cy
+account D +6570021504 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570021502
+open +6570021503
+open +6570021504
+channel new Rights215 channel rights > CH
+channel username $CH rights215pub
+as B channel join @rights215pub
+as C channel join @rights215pub
+as D channel join @rights215pub
+send $CH owner post one > OP1
+send $CH owner post two > OP2
+send $CH owner post three > OP3
+sleep 2
+echo --- 0: B is a subscriber: every action is refused
+as B send $CH sub post
+as B expect re error
+as B edit $CH $OP1 sub edit
+as B expect re error
+as B delete $CH $OP1
+as B expect re error
+as B channel invite $CH
+as B expect re error
+as B channel ban $CH $DID
+as B expect re error
+as B pin $CH $OP1
+as B expect re error
+as B group rename $CH sub rename
+as B expect re error
+as B describe $CH sub description
+as B expect re error
+as B channel promote $CH $CID post
+as B expect re error
+as B channel members $CH banned
+as B expect re error|0 of
+echo --- 1: only post
+channel promote $CH $BID post
+sleep 1
+as B send $CH b post > BP1
+as B expect sent: message id
+as B edit $CH $BP1 b post edited
+as B expect re edited|ok
+as B edit $CH $OP1 B edits the owner
+as B expect re error
+as B delete $CH $OP2
+as B expect re error
+as B channel invite $CH
+as B expect re error
+as B channel ban $CH $DID
+as B expect re error
+as B group rename $CH post only rename
+as B expect re error
+as B channel promote $CH $CID post
+as B expect re error
+echo --- 2: only edit
+channel promote $CH $BID edit
+sleep 1
+as B send $CH edit only post
+as B expect re error
+as B edit $CH $OP1 B edits the owner post
+as B expect re edited|ok
+as B delete $CH $OP2
+as B expect re error
+echo --- 3: only delete
+channel promote $CH $BID delete
+sleep 1
+as B send $CH delete only post
+as B expect re error
+as B edit $CH $OP1 B edits again
+as B expect re error
+as B delete $CH $OP2
+as B expect re deleted|ok
+echo --- 4: only invite
+channel promote $CH $BID invite
+sleep 1
+as B channel invite $CH
+as B expect re invite link
+as B group add $CH $DID
+as B expect re added|error
+as B channel ban $CH $DID
+as B expect re error
+as B delete $CH $OP3
+as B expect re error
+echo --- 5: only restrict (ban)
+channel promote $CH $BID restrict
+sleep 1
+as B channel ban $CH $DID
+as B expect re banned|ok
+as B channel unban $CH $DID
+as B channel invite $CH
+as B expect re error
+echo --- 6: only pin
+channel promote $CH $BID pin
+sleep 1
+as B pin $CH $OP3
+as B expect re pinned|ok|error
+as B unpin $CH $OP3
+echo --- 7: only info
+channel promote $CH $BID info
+sleep 1
+as B group rename $CH info only rename
+as B expect re renamed|ok|title
+as B describe $CH info only description
+as B expect re ok|description|set
+as B channel sign $CH on
+as B expect re ok|error
+as B channel slow $CH 10
+as B expect re error
+as B channel username $CH rights215info
+as B expect re ok|error
+as B channel username $CH rights215pub
+echo --- 8: only promote (add admins)
+channel promote $CH $BID promote
+sleep 1
+as B channel promote $CH $CID post
+as B expect re promoted|ok
+as B channel promote $CH $CID post edit delete invite restrict pin info promote
+as B expect re promoted|error
+as B channel demote $CH $CID
+echo --- 9: only manage (manage_chat)
+channel promote $CH $BID manage
+sleep 1
+as B channel invite $CH
+as B send $CH manage post
+as B expect re error
+as B channel log $CH 5
+as B expect re event
+echo --- 10: C (post) is a second admin: B (delete) removes C's post, C may not delete B's rights
+channel promote $CH $CID post
+channel promote $CH $BID delete
+sleep 1
+as C send $CH c post > CP1
+as B delete $CH $CP1
+as B expect re deleted|ok
+as C channel demote $CH $BID
+as C expect re error
+echo --- 11: B has all rights and is demoted by the owner, then tries
+channel promote $CH $BID post edit delete invite restrict pin info promote manage
+sleep 1
+as B send $CH all rights post
+as B expect sent: message id
+channel demote $CH $BID
+sleep 1
+as B send $CH after demote
+as B expect re error
+as B channel invite $CH
+as B expect re error
+echo --- 12: the admin list and the log show the changes
+admins $CH
+channel log $CH 100

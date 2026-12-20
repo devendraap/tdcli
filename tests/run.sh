@@ -26,7 +26,7 @@ while ! mkdir "$LOCK" 2>/dev/null; do
   if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then rm -rf "$LOCK"; continue; fi
   if [ -z "$owner" ] && [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rm -rf "$LOCK"; continue; fi
   if [ "$waited" -ge "${R4_LOCK_WAIT:-3600}" ]; then echo "flow lock $LOCK held by pid ${owner:-?} for ${waited}s"; exit 3; fi
-  sleep 5; waited=$((waited + 5))
+  sleep 1; waited=$((waited + 1))
 done
 echo $$ > "$LOCK/pid"
 MEDIA=$(mktemp -d /tmp/tdcli-media.XXXXXX)
