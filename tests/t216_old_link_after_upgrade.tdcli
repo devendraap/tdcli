@@ -28,7 +28,19 @@ echo --- 2: upgrade
 group upgrade $BG
 capture SG re upgraded: supergroup chat (-?\d+)
 sleep 3
-echo --- 3: control: a link made after the upgrade
+echo --- 2b: members of the basic group before the upgrade and the owner read the full supergroup
+as C info $SG
+as C channel info $SG
+as B info $SG
+info $SG
+echo --- 2c: control, a supergroup that was never a basic group: a new joiner reads its full chat
+supergroup new Plain216 plain > PG
+channel invite $PG
+capture PL re invite link: (\S+)
+as D channel joinlink $PL
+as D info $PG
+as D channel info $PG
+echo --- 3: a link made after the upgrade
 channel invite $SG
 capture L3 re invite link: (\S+)
 as D channel joinlink $L3

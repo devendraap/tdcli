@@ -37,9 +37,9 @@ as B reply $BG $PIN1 reply to the pinned one
 pin $BG $PIN1
 as B vote $BG $PL1 0
 sleep 2
-echo --- 2: an admin (B), a restricted member (C), a link, a title, a period
+echo --- 2: an admin (B), a link, a title, a period
 channel promote $BG $BID delete pin invite
-channel restrict $BG $CID send=off
+# TDLib refuses restrictions in a basic group itself ("Can't restrict users in basic group chats")
 channel invite $BG
 capture BL re invite link: (\S+)
 group rename $BG Mig208 renamed
@@ -63,9 +63,7 @@ expect re description|title|supergroup
 members $SG
 expect re of
 admins $SG
-expect re Bob
-members $SG restricted
-expect re Cy
+expect re 2 of 2
 pinned $SG
 history $SG 100
 echo --- 6: the pin and the order, from the first message
@@ -77,8 +75,8 @@ as B info $SG
 as B member $SG $BID
 as B expect re rights
 as C chats 20
-as C send $SG still muted after the upgrade
-as C expect re error 400|FAILED
+as C send $SG C writes after the upgrade
+as C expect sent: message id
 account D2 +6570020804 --first Dan
 as D2 chats 20
 as D2 history $SG 100
