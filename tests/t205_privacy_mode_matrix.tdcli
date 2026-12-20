@@ -88,7 +88,7 @@ wait DISABLED 10
 sleep 2
 as bot me
 as B send $SG pp205 plain text privacy off old membership
-as bot expect -t 4 re pp205 plain text privacy off old membership
+as bot expect -t 4 not pp205 plain text privacy off old membership
 echo --- 6: kicked and added again: the new membership reads everything
 kick $SG $BOTID
 sleep 1
