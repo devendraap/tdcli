@@ -167,22 +167,34 @@ repeat I 76 90
 as U@I:03@ wait channel post after U090 20
 as U@I:03@ wait supergroup post after U090 20
 endrepeat
-echo --- the 15 open clients reconnect after a restart; the node needs minutes before a new client can connect (TC-63), so the last batch retries its logins (`--retries 6`: 6 of 15 new logins still timed out after a wait of 240 s, and 7 after 90 s)
+repeat I 76 90
+as U@I:03@ call close {}
+endrepeat
+echo --- TC-75: 15 clients that are still connected when the node restarts keep new clients from connecting for minutes (6 of 15 new logins timed out after 6 tries), so U076 to U090 are closed here and started again on their own profiles at the end (no login code, no new key)
 ctl restart
-sleep 30
+sleep 5
 echo --- batch U091 to U105
 repeat I 91 105
-account U@I:03@ +6570151@I:03@ --first U@I:03@ --retries 6
+account U@I:03@ +6570151@I:03@ --first U@I:03@ --retries 3
 sleep 1
 as U@I:03@ me > U@I:03@ID
 as U@I:03@ channel join @crowd151pub
 as U@I:03@ channel join @crowd151sg
+endrepeat
+echo --- U076 to U090 start again on their saved profiles
+repeat I 76 90
+account U@I:03@ +6570151@I:03@ --retries 3
+sleep 2
 endrepeat
 send $CH channel post after U105
 send $SG supergroup post after U105
 repeat I 91 105
 as U@I:03@ wait channel post after U105 20
 as U@I:03@ wait supergroup post after U105 20
+endrepeat
+repeat I 76 90
+as U@I:03@ history $CH 3
+as U@I:03@ expect channel post after U105
 endrepeat
 echo --- the numbers
 sleep 3

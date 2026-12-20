@@ -364,7 +364,7 @@ The sign-up limit: `run.sh` sets `HORN_NODE_SIGNUP_PER_IP=1000` (the setting `ru
 counter of sign-ups only. The other limits of one IP stay and no setting moves them: 20 login codes per hour (`auth.sendCode`, in memory: a node restart clears it),
 30 handshakes per minute and 20 new connections per 10 s (a new client needs several), and per-IP read classes (FLOOD_WAIT_1 on the start-up reads of 20 clients at once).
 So the big scripts log in 15 accounts, close them (`call close`), restart the node (`ctl restart`) and go on; after a restart with 15 clients still connected a new
-client waited up to 5 minutes (TC-75).
+client waited up to 5 minutes (TC-75); so `t151` closes the first 15 voters before the last restart and starts them again on their saved profiles (`account NAME PHONE` of a closed name signs in without a code).
 
 ## Row 265 sweep 4 (2026-12-19)
 

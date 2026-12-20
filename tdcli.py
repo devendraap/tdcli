@@ -2222,7 +2222,9 @@ def cmd_account(rest):
         opts[rest_args[0]] = rest_args[1]
         rest_args = rest_args[2:]
     if name in accounts:
-        return out("account %s exists" % name)
+        if not accounts[name].state["closed"]:
+            return out("account %s exists" % name)
+        del accounts[name]      # a client closed with `call close` starts again on its own profile: TDLib is signed in already, no login code is asked
     tries = max(1, int(opts["--retries"]))      # --retries N: start again (up to N times) when the client cannot connect in time (a busy node)
     for attempt in range(tries):
         a = Account(name, os.path.join(args.dir, "account-" + name), phone, opts["--first"], opts["--last"],
