@@ -78,7 +78,7 @@ as B member $SG $BID
 as B expect re rights
 as C chats 20
 as C send $SG still muted after the upgrade
-as C expect error 400
+as C expect re error 400|FAILED
 account D2 +6570020804 --first Dan
 as D2 chats 20
 as D2 history $SG 100

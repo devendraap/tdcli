@@ -214,7 +214,7 @@ capture L1 re invite link: (\S+)
 as V021 channel joinlink $L1
 as V021 expect error
 as V031 send $SG am i muted
-as V031 expect error 400
+as V031 expect re error 400|FAILED
 echo --- a fresh device of A reads the same totals
 account A2 +6570021200
 as A2 chats

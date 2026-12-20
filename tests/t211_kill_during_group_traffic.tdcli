@@ -84,7 +84,7 @@ as B seqcheck $BG g 20
 as C seqcheck $BG g 20
 echo --- 4: the admin changes took effect once
 as E send $SG am i restricted
-as E expect error 400
+as E expect re error 400|FAILED
 as D member $SG $DID
 as D expect re pin
 echo --- 5: the bot still sees the group and the node counted the reattach

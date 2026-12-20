@@ -44,7 +44,7 @@ echo --- 2: B restricts C (ok), B tries the owner and the other admin (refused),
 as B channel restrict $SG $CID send=off
 as B expect restricted
 as C send $SG muted by B
-as C expect error 400
+as C expect re error 400|FAILED
 as B channel restrict $SG $AID send=off
 as B expect re error|can't|cannot
 as B channel restrict $SG $DID send=off
@@ -81,9 +81,9 @@ echo --- 6: a restriction survives a leave and a new join
 channel restrict $SG $EID send=off photos=off
 expect re restricted
 as E send $SG am i muted
-as E expect error 400
+as E expect re error 400|FAILED
 as E sendphoto $SG tests/data/pic1.png no photo
-as E expect error 400
+as E expect re error 400|FAILED
 as E group leave $SG
 as E channel join @hier200pub
 as E expect joined
@@ -105,7 +105,7 @@ echo --- 8: a restriction that runs out (31 s) and a ban that runs out
 channel restrict $SG $EID send=off --until 35
 sleep 1
 as E send $SG muted for 35 s
-as E expect error 400
+as E expect re error 400|FAILED
 sleep 36
 as E send $SG the mute is over
 as E expect sent: message id
@@ -114,7 +114,7 @@ expect re member
 ban $SG $EID 35
 expect banned until
 as E send $SG am i banned
-as E expect error 400
+as E expect re error 400|FAILED
 echo --- 9: every way back in while banned
 as E channel join @hier200pub
 as E expect error

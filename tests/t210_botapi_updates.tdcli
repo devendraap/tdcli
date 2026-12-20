@@ -1,6 +1,6 @@
 # phone: +6570021001
 # timeout: 900
-# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
 # Row 265 sweep 6B: the Bot API listener with every kind of update that a TDLib user can cause, for a bot that has NO MTProto session (only the Bot API
 # queue sees its updates): message, edited_message, channel_post, edited_channel_post, my_chat_member (added, promoted, removed), chat_member and
 # message_reaction (they need `allowed_updates`), chat_join_request, callback_query, inline_query with chosen_inline_result, poll_answer and poll.
@@ -80,6 +80,7 @@ expect re "message":\{
 expect re api210 first message
 expect re "edited_message"
 expect re api210 first message edited
+capture OM1 re "message_id":(\d+),"from":\{[^}]*\},"chat":\{[^}]*\},"date":\d+,"text":"api210 first message"[,}]
 expect re "channel_post"
 expect re api210 channel post
 expect re "edited_channel_post"
@@ -89,9 +90,9 @@ as B react $SG $BM1 👍
 sleep 3
 botapi $TOKEN getUpdates {"timeout":0,"limit":100}
 expect re "message_reaction"
-botapi $TOKEN setMessageReaction {"chat_id":$SG,"message_id":$BM1,"reaction":[{"type":"emoji","emoji":"🔥"}]}
+botapi $TOKEN setMessageReaction {"chat_id":$SG,"message_id":$OM1,"reaction":[{"type":"emoji","emoji":"🔥"}]}
 expect re "ok":true
-botapi $TOKEN pinChatMessage {"chat_id":$SG,"message_id":$BM1}
+botapi $TOKEN pinChatMessage {"chat_id":$SG,"message_id":$OM1}
 expect re "ok":true
 echo --- 6: a message of the bot with a keyboard, B presses, the bot answers
 botapi $TOKEN sendMessage {"chat_id":$SG,"text":"api210 press","reply_markup":{"inline_keyboard":[[{"text":"Go","callback_data":"go"},{"text":"Two","callback_data":"two"}]]}}
@@ -161,16 +162,15 @@ botapi $TOKEN getUpdates {"timeout":0,"offset":99999999999,"limit":100}
 expect re "ok":true
 botapi $TOKEN getUpdates {"timeout":0,"limit":100}
 expect re "result":\[\]
-echo --- 11: the bot is removed: my_chat_member (left), then a webhook makes getUpdates conflict
+echo --- 11: the bot is removed: my_chat_member (left); a webhook must be HTTPS (Telegram: `bad webhook: An HTTPS URL must be provided for webhook`)
 kick $SG $WID
 sleep 3
 botapi $TOKEN getUpdates {"timeout":0,"limit":100}
 expect re "my_chat_member"
 botapi $TOKEN setWebhook {"url":"http://127.0.0.1:9/hook"}
+expect re "ok":false
+expect re HTTPS
+botapi $TOKEN getWebhookInfo
 expect re "ok":true
-botapi $TOKEN getUpdates {"timeout":0}
-expect re 409
 botapi $TOKEN deleteWebhook
-expect re "ok":true
-botapi $TOKEN getUpdates {"timeout":0}
 expect re "ok":true
