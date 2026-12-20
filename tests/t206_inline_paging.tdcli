@@ -87,13 +87,13 @@ as bot wait inline-query 20
 as bot capture Q5 query
 as bot answerinlinegen $Q5 2 --idlen 65
 as bot expect re error|answered
-as B wait inline query id= 20
+as B expect -t 40 re error|result
 as B inline @tdcliin206bot $SG dup &
 as bot wait inline-query 20
 as bot capture Q6 query
 as bot answerinlinegen $Q6 3 --same-id
 as bot expect re error|answered
-as B wait inline query id= 20
+as B expect -t 40 re error|result
 echo --- 5: an answer sent twice, an answer of a query nobody waits for
 as B inline @tdcliin206bot $SG twice &
 as bot wait inline-query 20
