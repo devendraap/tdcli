@@ -3,7 +3,7 @@
 # Row 265 sweep 6B (found by t204): the history of a channel read by a FRESH DEVICE OF ITS OWNER. t204: the owner posted 500, a member's new device read all 500 in one
 # loop, but the owner's second device got 200, then 301, then 400 of them (the page after 200 came back empty although more exist). The call log of that run
 # showed the second device filling its channel by `updates.getChannelDifference` (5 calls of about 7 kB, the whole box replayed) instead of `messages.getHistory`.
-# This script measures it smaller: 130 posts in a channel and in a supergroup, read by a fresh device of the owner and by a fresh device of a member; the count
+# This script measures it smaller: 360 posts in a channel and 130 in a supergroup, read by a fresh device of the owner and by a fresh device of a member; the count
 # of each read is printed (`N message(s)`), and the node's calls of getChannelDifference and getHistory are counted around each read.
 account B +6570021702 --first Bob
 as B me > BID
@@ -20,12 +20,16 @@ send $CH post @I:03@ &
 send $SG post @I:03@ &
 endrepeat
 sleep 8
+repeat I 131 360
+send $CH post @I:03@
+endrepeat
+sleep 3
 echo --- 1: the member's fresh device
 account B2 +6570021702 --first Bob
 calls updates.getChannelDifference > D0
 calls messages.getHistory > H0
 as B2 chats
-as B2 history $CH 300 --all
+as B2 history $CH 500 --all
 as B2 history $SG 300 --all
 calls updates.getChannelDifference --since $D0
 calls messages.getHistory --since $H0
@@ -34,15 +38,19 @@ account A2 +6570021701
 calls updates.getChannelDifference > D1
 calls messages.getHistory > H1
 as A2 chats
-as A2 history $CH 300 --all
+as A2 history $CH 500 --all
+calls updates.getChannelDifference --since $D1
+as A2 history $CH 500 --all
+sleep 5
+as A2 history $CH 500 --all
 as A2 history $SG 300 --all
 calls updates.getChannelDifference --since $D1
 calls messages.getHistory --since $H1
 echo --- 3: the owner's fresh device again, the same reads once more
-as A2 history $CH 300 --all
+as A2 history $CH 500 --all
 as A2 history $SG 300 --all
 echo --- 4: a third device of the owner reads the supergroup first
 account A3 +6570021701
 as A3 chats
 as A3 history $SG 300 --all
-as A3 history $CH 300 --all
+as A3 history $CH 500 --all
