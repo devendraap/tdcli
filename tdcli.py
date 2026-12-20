@@ -7684,6 +7684,11 @@ def cmd_seqcheck(rest):
         from_id = min(m["id"] for m in batch)
     msgs.sort(key=lambda m: m["id"])
     bad = []
+    stuck = [m for m in msgs if m.get("sending_state")]   # sweep 6B: a message that is still pending or failed in this client
+    for m in stuck:
+        bad.append("%s message %s is still `%s` here: %r" % ("pending" if m["sending_state"].get("@type") == "messageSendingStatePending" else "failed",
+                                                               m["id"], m["sending_state"].get("@type"),
+                                                               ((m.get("content") or {}).get("text") or {}).get("text", "")[:40]))
     for pre in prefixes:
         nums = []
         for m in msgs:

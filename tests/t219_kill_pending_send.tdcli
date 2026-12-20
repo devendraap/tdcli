@@ -1,0 +1,134 @@
+# phone: +6570021901
+# timeout: 900
+# Row 265 sweep 6B (found by t211): after a SIGKILL of the node in the middle of a burst of sends, one message of one sender stayed `pending` in its own client for ever (t211: "b 003" is
+# in B's history, in no other client's, and never got `send-ok`). Here B, C and the owner send 40 messages each without waiting (`nowait on`: the order of the sends is kept) into a
+# supergroup, a basic group and a channel (owner only), the node is killed at message 10 and again at message 25 with a short and a long down time, and every client then reads the
+# history: `seqcheck` lists nothing lost, nothing doubled, in order, and (sweep 6B) says when a message is still `pending` or `failed` in its own client. Three rounds.
+account B +6570021902 --first Bob
+account C +6570021903 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570021902
+open +6570021903
+supergroup new Kill219 traffic > SG
+channel username $SG kill219pub
+group new Basic219 $BID $CID > BG
+channel new Kill219Ch > CH
+channel username $CH kill219chan
+as B channel join @kill219pub
+as C channel join @kill219pub
+as B channel join @kill219chan
+as C channel join @kill219chan
+sleep 2
+nowait on
+as B nowait on
+as C nowait on
+echo --- round 1
+repeat I 1 10
+as B send $SG b1 @I:03@
+as C send $SG c1 @I:03@
+send $SG a1 @I:03@
+as B send $BG g1 @I:03@
+send $CH p1 @I:03@
+endrepeat
+ctl kill9 2 --async
+repeat I 11 25
+as B send $SG b1 @I:03@
+as C send $SG c1 @I:03@
+send $SG a1 @I:03@
+as B send $BG g1 @I:03@
+send $CH p1 @I:03@
+endrepeat
+ctl wait
+repeat I 26 40
+as B send $SG b1 @I:03@
+as C send $SG c1 @I:03@
+send $SG a1 @I:03@
+as B send $BG g1 @I:03@
+send $CH p1 @I:03@
+endrepeat
+ctl kill9 0 --async
+ctl wait
+sleep 25
+echo --- round 1: the reads
+seqcheck $SG b1,c1,a1 40
+as B seqcheck $SG b1,c1,a1 40
+as C seqcheck $SG b1,c1,a1 40
+seqcheck $BG g1 40
+as B seqcheck $BG g1 40
+as C seqcheck $BG g1 40
+seqcheck $CH p1 40
+as B seqcheck $CH p1 40
+echo --- round 2
+repeat I 1 10
+as B send $SG b2 @I:03@
+as C send $SG c2 @I:03@
+send $SG a2 @I:03@
+as B send $BG g2 @I:03@
+send $CH p2 @I:03@
+endrepeat
+ctl kill9 2 --async
+repeat I 11 25
+as B send $SG b2 @I:03@
+as C send $SG c2 @I:03@
+send $SG a2 @I:03@
+as B send $BG g2 @I:03@
+send $CH p2 @I:03@
+endrepeat
+ctl wait
+repeat I 26 40
+as B send $SG b2 @I:03@
+as C send $SG c2 @I:03@
+send $SG a2 @I:03@
+as B send $BG g2 @I:03@
+send $CH p2 @I:03@
+endrepeat
+ctl kill9 0 --async
+ctl wait
+sleep 25
+echo --- round 2: the reads
+seqcheck $SG b2,c2,a2 40
+as B seqcheck $SG b2,c2,a2 40
+as C seqcheck $SG b2,c2,a2 40
+seqcheck $BG g2 40
+as B seqcheck $BG g2 40
+as C seqcheck $BG g2 40
+seqcheck $CH p2 40
+as B seqcheck $CH p2 40
+echo --- round 3
+repeat I 1 10
+as B send $SG b3 @I:03@
+as C send $SG c3 @I:03@
+send $SG a3 @I:03@
+as B send $BG g3 @I:03@
+send $CH p3 @I:03@
+endrepeat
+ctl kill9 2 --async
+repeat I 11 25
+as B send $SG b3 @I:03@
+as C send $SG c3 @I:03@
+send $SG a3 @I:03@
+as B send $BG g3 @I:03@
+send $CH p3 @I:03@
+endrepeat
+ctl wait
+repeat I 26 40
+as B send $SG b3 @I:03@
+as C send $SG c3 @I:03@
+send $SG a3 @I:03@
+as B send $BG g3 @I:03@
+send $CH p3 @I:03@
+endrepeat
+ctl kill9 0 --async
+ctl wait
+sleep 25
+echo --- round 3: the reads
+seqcheck $SG b3,c3,a3 40
+as B seqcheck $SG b3,c3,a3 40
+as C seqcheck $SG b3,c3,a3 40
+seqcheck $BG g3 40
+as B seqcheck $BG g3 40
+as C seqcheck $BG g3 40
+seqcheck $CH p3 40
+as B seqcheck $CH p3 40
