@@ -4254,7 +4254,7 @@ def member_line(m):
     return "%s  %s  %s%s" % (uid, user_name(uid) if mid.get("user_id") else "chat", STATUS_NAME(st), extra)
 
 
-def list_members(chat, kind="recent", limit=200):
+def list_members(chat, kind="recent", limit=200, offset=0):
     k, t = chat_kind(chat)
     if k is None:
         return
@@ -4284,7 +4284,7 @@ def list_members(chat, kind="recent", limit=200):
     if flt["@type"] in ("supergroupMembersFilterSearch", "supergroupMembersFilterBanned",
                         "supergroupMembersFilterRestricted", "supergroupMembersFilterContacts"):
         flt["query"] = kind.partition(":")[2]
-    r = request({"@type": "getSupergroupMembers", "supergroup_id": t["supergroup_id"], "filter": flt, "offset": 0,
+    r = request({"@type": "getSupergroupMembers", "supergroup_id": t["supergroup_id"], "filter": flt, "offset": offset,
                  "limit": limit})
     if check(r):
         for m in r.get("members", []):
@@ -4293,12 +4293,12 @@ def list_members(chat, kind="recent", limit=200):
 
 
 def cmd_members(rest):
-    p = shlex.split(rest)
+    p, o = split_opts(shlex.split(rest), {"--offset": 1, "--limit": 1})
     if not p:
-        return out("usage: members CHAT [recent|admins|banned|restricted|bots|contacts|search:QUERY]")
+        return out("usage: members CHAT [recent|admins|banned|restricted|bots|contacts|search:QUERY] [--offset N] [--limit N]")
     chat = resolve_chat(p[0])
     if chat is not None:
-        list_members(chat, p[1] if len(p) > 1 else "recent")
+        list_members(chat, p[1] if len(p) > 1 else "recent", int(o.get("--limit", 200)), int(o.get("--offset", 0)))
 
 
 def cmd_member(rest):
@@ -8134,6 +8134,74 @@ def setup_readline():
     except OSError:
         pass
     return lambda: readline.write_history_file(hist)
+
+
+# -- sweep 6B helpers (row 265) -----------------------------------------------------------------------------------------
+
+def cmd_botapi(rest):
+    """botapi TOKEN METHOD [JSON]: one call of the node's Bot API listener ($TDCLI_BOTAPI_URL, default http://127.0.0.1:8453; the node needs
+    HORN_NODE_BOT_API_LISTEN). Prints `botapi STATUS BODY` (body cut at 30000 characters)."""
+    import urllib.request
+    import urllib.error
+    p = rest.split(None, 2)
+    if len(p) < 2:
+        return out("usage: botapi TOKEN METHOD [JSON]   (the Bot API listener of the node: $TDCLI_BOTAPI_URL, default http://127.0.0.1:8453)")
+    base = os.environ.get("TDCLI_BOTAPI_URL", "http://127.0.0.1:8453")
+    body = p[2].encode() if len(p) > 2 else None
+    rq = urllib.request.Request("%s/bot%s/%s" % (base, p[0], p[1]), data=body, method="POST" if body else "GET")
+    if body:
+        rq.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(rq, timeout=30) as r:
+            code, text = r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        code, text = e.code, e.read().decode("utf-8", "replace")
+    except OSError as e:
+        return out("error botapi: %s" % e)
+    out("botapi %s %s" % (code, text.strip()[:30000] or "-"))
+
+
+COMMANDS["botapi"] = cmd_botapi
+
+
+def cmd_answerinlinegen(rest):
+    """answerinlinegen QUERYID COUNT [--start N] [--next OFFSET] [--cache S] [--personal] [--idlen N] [--same-id]: answer an inline query with COUNT generated
+    article results (ids g<start>.., titles `Result k`); --idlen pads an id to N bytes, --same-id gives every result the id `dup` (a bot account)."""
+    try:
+        p, o = split_opts(shlex.split(rest), {"--start": 1, "--next": 1, "--cache": 1, "--personal": 0, "--idlen": 1, "--same-id": 0})
+    except ValueError as e:
+        return out(str(e))
+    if len(p) != 2 or not p[1].isdigit():
+        return out("usage: answerinlinegen QUERYID COUNT [--start N] [--next OFFSET] [--cache S] [--personal] [--idlen N] [--same-id]   (a bot account)")
+    first, results = int(o.get("--start", 1)), []
+    for k in range(first, first + int(p[1])):
+        rid = "dup" if o.get("--same-id") else "g%d" % k
+        if o.get("--idlen"):
+            rid = rid.ljust(int(o["--idlen"]), "x")
+        results.append({"@type": "inputInlineQueryResultArticle", "id": rid, "url": "", "title": "Result %d" % k, "description": "",
+                        "thumbnail_url": "", "thumbnail_width": 0, "thumbnail_height": 0,
+                        "input_message_content": {"@type": "inputMessageText", "text": ftext("text of result %d" % k)}})
+    check(request({"@type": "answerInlineQuery", "inline_query_id": p[0], "is_personal": bool(o.get("--personal")), "button": None,
+                   "results": results, "cache_time": int(o.get("--cache", 0)), "next_offset": o.get("--next", "")}),
+          "answered inline query with %d result(s)" % len(results))
+
+
+COMMANDS["answerinlinegen"] = cmd_answerinlinegen
+
+
+def cmd_botcommandsgen(rest):
+    """botcommandsgen COUNT [--scope S] [--lang L]: set COUNT generated commands (cmd1 to cmdN) for a scope (a bot account; the list limit of Telegram is 100)."""
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--scope": 1, "--lang": 1})
+    if len(p) != 1 or not p[0].isdigit():
+        return out("usage: botcommandsgen COUNT [--scope S] [--lang L]   (a bot account)")
+    scope = command_scope(o.get("--scope", "default"))
+    if scope is None:
+        return
+    cmds = [{"@type": "botCommand", "command": "cmd%d" % k, "description": "generated command %d" % k} for k in range(1, int(p[0]) + 1)]
+    check(request({"@type": "setCommands", "scope": scope, "language_code": o.get("--lang", ""), "commands": cmds}), "commands set: %d" % len(cmds))
+
+
+COMMANDS["botcommandsgen"] = cmd_botcommandsgen
 
 
 def main():

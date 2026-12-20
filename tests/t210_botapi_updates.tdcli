@@ -1,0 +1,176 @@
+# phone: +6570021001
+# timeout: 900
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453
+# Row 265 sweep 6B: the Bot API listener with every kind of update that a TDLib user can cause, for a bot that has NO MTProto session (only the Bot API
+# queue sees its updates): message, edited_message, channel_post, edited_channel_post, my_chat_member (added, promoted, removed), chat_member and
+# message_reaction (they need `allowed_updates`), chat_join_request, callback_query, inline_query with chosen_inline_result, poll_answer and poll.
+# The bot answers over the Bot API (sendMessage with a keyboard, answerCallbackQuery, answerInlineQuery, approveChatJoinRequest, sendPoll, stopPoll,
+# editMessageText, deleteMessage, pinChatMessage, setMessageReaction). Also: getUpdates with an offset (confirms), a limit, a second poller (409 with a
+# webhook), the error envelopes (no such method, bad token, bad JSON, missing chat).
+echo --- BotFather makes the bot, inline mode on, inline feedback on
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Api210
+wait choose a username 15
+send @BotFather tdcliapi210bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+send @BotFather /setinline
+sleep 1
+send @BotFather @tdcliapi210bot
+sleep 1
+send @BotFather type a query
+sleep 1
+send @BotFather /setinlinefeedback
+sleep 1
+send @BotFather @tdcliapi210bot
+sleep 1
+send @BotFather Enabled
+sleep 1
+open @tdcliapi210bot
+capture WID chat
+account B +6570021002 --first Bob
+account C +6570021003 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570021002
+open +6570021003
+as B open @tdcliapi210bot
+echo --- 1: the basics and the error envelopes
+botapi $TOKEN getMe
+expect re "ok":true
+expect re "username":"tdcliapi210bot"
+botapi $TOKEN getUpdates
+expect re "result":\[\]
+botapi $TOKEN nosuchmethod
+expect re "ok":false
+botapi 123:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA getMe
+expect re 401
+botapi $TOKEN sendMessage {"chat_id":1,"text":"x"
+expect re "ok":false
+botapi $TOKEN sendMessage {"text":"no chat"}
+expect re "ok":false
+echo --- 2: allowed_updates is stored by getUpdates (chat_member and message_reaction are off by default)
+botapi $TOKEN getUpdates {"timeout":0,"allowed_updates":["message","edited_message","channel_post","edited_channel_post","my_chat_member","chat_member","chat_join_request","callback_query","inline_query","chosen_inline_result","poll","poll_answer","message_reaction"]}
+expect re "ok":true
+echo --- 3: a supergroup and a channel, the bot becomes an administrator
+supergroup new Api210 bot api > SG
+channel username $SG api210pub
+channel new Api210Ch > CH
+channel username $CH api210chan
+channel promote $SG $WID manage info delete invite pin restrict
+channel promote $CH $WID post edit delete
+as B channel join @api210pub
+as B channel join @api210chan
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "my_chat_member"
+expect re "chat_member"
+expect re "new_chat_member"
+echo --- 4: message, edited_message, channel_post, edited_channel_post, a reply, a command
+as B send $SG api210 first message > BM1
+as B edit $SG $BM1 api210 first message edited
+send $CH api210 channel post > CP1
+edit $CH $CP1 api210 channel post edited
+as B send $SG /start@tdcliapi210bot api210 command
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "message":\{
+expect re api210 first message
+expect re "edited_message"
+expect re api210 first message edited
+expect re "channel_post"
+expect re api210 channel post
+expect re "edited_channel_post"
+expect re "bot_command"
+echo --- 5: reactions and a pinned message (the bot is an admin)
+as B react $SG $BM1 👍
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "message_reaction"
+botapi $TOKEN setMessageReaction {"chat_id":$SG,"message_id":$BM1,"reaction":[{"type":"emoji","emoji":"🔥"}]}
+expect re "ok":true
+botapi $TOKEN pinChatMessage {"chat_id":$SG,"message_id":$BM1}
+expect re "ok":true
+echo --- 6: a message of the bot with a keyboard, B presses, the bot answers
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"api210 press","reply_markup":{"inline_keyboard":[[{"text":"Go","callback_data":"go"},{"text":"Two","callback_data":"two"}]]}}
+expect re "ok":true
+capture KBM re "message_id":(\d+)
+as B wait api210 press 10
+as B capture BKB message
+as B press $SG $BKB 0 &
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "callback_query":\{"id":"
+capture CQID re "callback_query":\{"id":"(\d+)"
+botapi $TOKEN answerCallbackQuery {"callback_query_id":"$CQID","text":"api answer","show_alert":false}
+expect re "ok":true
+as B wait api answer 10
+botapi $TOKEN answerCallbackQuery {"callback_query_id":"$CQID","text":"again"}
+expect re "ok":false
+botapi $TOKEN editMessageText {"chat_id":$SG,"message_id":$KBM,"text":"api210 edited by the bot"}
+expect re "ok":true
+botapi $TOKEN deleteMessage {"chat_id":$SG,"message_id":$KBM}
+expect re "ok":true
+echo --- 7: an inline query and the chosen result
+as B inline @tdcliapi210bot $SG apiquery &
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "inline_query":\{"id":"
+capture IQID re "inline_query":\{"id":"(\d+)"
+botapi $TOKEN answerInlineQuery {"inline_query_id":"$IQID","results":[{"type":"article","id":"r1","title":"One","input_message_content":{"message_text":"api210 inline one"}},{"type":"article","id":"r2","title":"Two","input_message_content":{"message_text":"api210 inline two"}}],"cache_time":0}
+expect re "ok":true
+as B wait inline query id= 20
+as B capture IQ query
+as B sendinline $SG $IQ r2
+as B expect sent: message id
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "chosen_inline_result"
+expect re "result_id":"r2"
+echo --- 8: a public poll of the bot, B votes, the bot closes it
+botapi $TOKEN sendPoll {"chat_id":$SG,"question":"api210 poll?","options":["a","b","c"],"is_anonymous":false}
+expect re "ok":true
+capture PM re "message_id":(\d+)
+as B wait api210 poll 10
+as B capture BPM message
+as B vote $SG $BPM 1
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "poll_answer"
+expect re "option_ids":\[1\]
+botapi $TOKEN stopPoll {"chat_id":$SG,"message_id":$PM}
+expect re "is_closed":true
+echo --- 9: join requests: the bot is told and approves
+channel joinrequest $SG on
+as C channel join @api210pub
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "chat_join_request"
+botapi $TOKEN approveChatJoinRequest {"chat_id":$SG,"user_id":$CID}
+expect re "ok":true
+sleep 2
+as C send $SG api210 after approval
+as C expect sent: message id
+echo --- 10: the offset confirms, the limit cuts
+botapi $TOKEN getUpdates {"timeout":0,"limit":2}
+expect re "update_id"
+capture U1 re "update_id":(\d+)
+botapi $TOKEN getUpdates {"timeout":0,"offset":99999999999,"limit":100}
+expect re "ok":true
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "result":\[\]
+echo --- 11: the bot is removed: my_chat_member (left), then a webhook makes getUpdates conflict
+kick $SG $WID
+sleep 3
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "my_chat_member"
+botapi $TOKEN setWebhook {"url":"http://127.0.0.1:9/hook"}
+expect re "ok":true
+botapi $TOKEN getUpdates {"timeout":0}
+expect re 409
+botapi $TOKEN deleteWebhook
+expect re "ok":true
+botapi $TOKEN getUpdates {"timeout":0}
+expect re "ok":true

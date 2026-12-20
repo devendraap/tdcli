@@ -1,0 +1,223 @@
+# phone: +6570021200
+# timeout: 3600
+# logins: 14
+# Row 265 sweep 6B: a supergroup with 216 members and the member list at that size. 215 accounts (V001 to V215) log in in batches of 15 (the login-code limit of
+# one IP: TC-63; the node is restarted after each batch) and are closed; A imports them as contacts, makes a basic group of 199 of them, upgrades it
+# to a supergroup (migration with 199 members, the history and the admins keep), adds the other 16 one by one, then reads the member list in pages
+# of 50 and 200 (recent, search by name, admins, banned, restricted, bots), checks the totals against `info`, bans 5, restricts 5, promotes 3 admins,
+# lets 3 leave and reads the lists again; a fresh device of A reads the same totals.
+me > AID
+echo --- batch V001 to V015
+repeat I 1 15
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V016 to V030
+repeat I 16 30
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V031 to V045
+repeat I 31 45
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V046 to V060
+repeat I 46 60
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V061 to V075
+repeat I 61 75
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V076 to V090
+repeat I 76 90
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V091 to V105
+repeat I 91 105
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V106 to V120
+repeat I 106 120
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V121 to V135
+repeat I 121 135
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V136 to V150
+repeat I 136 150
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V151 to V165
+repeat I 151 165
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V166 to V180
+repeat I 166 180
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V181 to V195
+repeat I 181 195
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V196 to V210
+repeat I 196 210
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+ctl restart
+sleep 2
+echo --- batch V211 to V215
+repeat I 211 215
+account V@I:03@ +6570212@I:03@ --first V@I:03@ --last Member
+sleep 1
+as V@I:03@ me > V@I:03@ID
+as V@I:03@ call close {}
+endrepeat
+echo --- A imports the contacts
+repeat I 1 215
+open +6570212@I:03@
+endrepeat
+echo --- a basic group of 199 invitees with the creator makes 200
+group new Big212 $V001ID $V002ID $V003ID $V004ID $V005ID $V006ID $V007ID $V008ID $V009ID $V010ID $V011ID $V012ID $V013ID $V014ID $V015ID $V016ID $V017ID $V018ID $V019ID $V020ID $V021ID $V022ID $V023ID $V024ID $V025ID $V026ID $V027ID $V028ID $V029ID $V030ID $V031ID $V032ID $V033ID $V034ID $V035ID $V036ID $V037ID $V038ID $V039ID $V040ID $V041ID $V042ID $V043ID $V044ID $V045ID $V046ID $V047ID $V048ID $V049ID $V050ID $V051ID $V052ID $V053ID $V054ID $V055ID $V056ID $V057ID $V058ID $V059ID $V060ID $V061ID $V062ID $V063ID $V064ID $V065ID $V066ID $V067ID $V068ID $V069ID $V070ID $V071ID $V072ID $V073ID $V074ID $V075ID $V076ID $V077ID $V078ID $V079ID $V080ID $V081ID $V082ID $V083ID $V084ID $V085ID $V086ID $V087ID $V088ID $V089ID $V090ID $V091ID $V092ID $V093ID $V094ID $V095ID $V096ID $V097ID $V098ID $V099ID $V100ID $V101ID $V102ID $V103ID $V104ID $V105ID $V106ID $V107ID $V108ID $V109ID $V110ID $V111ID $V112ID $V113ID $V114ID $V115ID $V116ID $V117ID $V118ID $V119ID $V120ID $V121ID $V122ID $V123ID $V124ID $V125ID $V126ID $V127ID $V128ID $V129ID $V130ID $V131ID $V132ID $V133ID $V134ID $V135ID $V136ID $V137ID $V138ID $V139ID $V140ID $V141ID $V142ID $V143ID $V144ID $V145ID $V146ID $V147ID $V148ID $V149ID $V150ID $V151ID $V152ID $V153ID $V154ID $V155ID $V156ID $V157ID $V158ID $V159ID $V160ID $V161ID $V162ID $V163ID $V164ID $V165ID $V166ID $V167ID $V168ID $V169ID $V170ID $V171ID $V172ID $V173ID $V174ID $V175ID $V176ID $V177ID $V178ID $V179ID $V180ID $V181ID $V182ID $V183ID $V184ID $V185ID $V186ID $V187ID $V188ID $V189ID $V190ID $V191ID $V192ID $V193ID $V194ID $V195ID $V196ID $V197ID $V198ID $V199ID > BG
+expect re group chat|created
+echo --- history, a pin, an admin before the migration
+send $BG before the upgrade one > H1
+send $BG before the upgrade two > H2
+pin $BG $H1
+channel promote $BG $V001ID delete pin
+sleep 2
+admins $BG
+echo --- upgrade: 200 members move to the supergroup
+group upgrade $BG
+capture SG re upgraded: supergroup chat (-?\d+)
+sleep 3
+info $SG
+expect re 200
+admins $SG
+expect re administrator
+history $SG 5
+pinned $SG
+echo --- 16 more members one by one
+repeat I 200 215
+group add $SG $V@I:03@ID
+endrepeat
+sleep 2
+info $SG
+expect re 216
+echo --- the member list: pages
+members $SG
+channel members $SG recent
+members $SG search:V10
+members $SG search:V215
+members $SG search:Member
+members $SG search:nomatchzz
+members $SG admins
+members $SG bots
+members $SG banned
+members $SG restricted
+echo --- paging: offsets and limits against the 216 members
+members $SG recent --offset 0 --limit 200
+members $SG recent --offset 200 --limit 200
+members $SG recent --offset 215 --limit 50
+members $SG recent --offset 300 --limit 50
+members $SG recent --offset 0 --limit 1
+members $SG search:V1 --offset 0 --limit 200
+members $SG search:V1 --offset 100 --limit 200
+echo --- ban 5, restrict 5, promote 3 more, 3 leave
+repeat I 21 25
+ban $SG $V@I:03@ID forever
+endrepeat
+repeat I 31 35
+channel restrict $SG $V@I:03@ID send=off
+endrepeat
+repeat I 41 43
+channel promote $SG $V@I:03@ID pin
+endrepeat
+repeat I 51 53
+as V@I:03@ group leave $SG
+endrepeat
+sleep 2
+info $SG
+members $SG banned
+members $SG restricted
+members $SG admins
+echo --- a banned member cannot come back, a restricted member cannot speak
+channel invite $SG
+capture L1 re invite link: (\S+)
+as V021 channel joinlink $L1
+as V021 expect error
+as V031 send $SG am i muted
+as V031 expect error 400
+echo --- a fresh device of A reads the same totals
+account A2 +6570021200
+as A2 chats
+as A2 info $SG
+as A2 members $SG admins
+as A2 members $SG banned

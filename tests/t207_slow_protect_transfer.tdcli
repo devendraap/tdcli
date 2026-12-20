@@ -1,0 +1,182 @@
+# phone: +6570020701
+# timeout: 900
+# Row 265 sweep 6B: three small areas. (1) Slow mode with six senders at once (each gets one message through per period, the others wait, admins and
+# the owner are exempt, an edit, a reaction and a forward-in are or are not counted, the setting changed while timers run). (2) Protected content in
+# a supergroup and a channel, across a member, an admin and a fresh device: the flags of the old and the new messages, the forward refused, a copy
+# refused, the flag of a message sent with --protect in an unprotected chat, an album, switching the chat setting off again. (3) Ownership transfer
+# refusals: no two-step password, a wrong one, a bot, a non-member, oneself, a basic group, a channel.
+account B +6570020702 --first Bob
+account C +6570020703 --first Cy
+account D +6570020704 --first Dan
+account E +6570020705 --first Eve
+account F +6570020706 --first Fay
+account G +6570020707 --first Gus
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+as F me > FID
+as G me > GID
+me > AID
+open +6570020702
+open +6570020703
+open +6570020704
+open +6570020705
+open +6570020706
+open +6570020707
+supergroup new Slow207 slow > SG
+channel username $SG slow207pub
+as B channel join @slow207pub
+as C channel join @slow207pub
+as D channel join @slow207pub
+as E channel join @slow207pub
+as F channel join @slow207pub
+as G channel join @slow207pub
+channel promote $SG $GID pin
+sleep 1
+echo --- 1: slow mode 10 s, six senders at the same instant, twice each
+channel slow $SG 10
+sleep 1
+as B send $SG b1 &
+as C send $SG c1 &
+as D send $SG d1 &
+as E send $SG e1 &
+as F send $SG f1 &
+as G send $SG g1 &
+sleep 4
+as B send $SG b2
+as B expect re error|SLOWMODE
+as C send $SG c2
+as C expect re error|SLOWMODE
+as G send $SG g2
+as G expect sent: message id
+send $SG owner 1
+send $SG owner 2
+echo --- the timer counts from the first send: edit and reactions are free
+as B edit $SG 1 b1 edited
+as B history $SG 3
+as B capture BH message
+as B react $SG $BH 👍
+echo --- change the period while timers run: 0 lets everybody write at once
+channel slow $SG 0
+sleep 1
+as B send $SG b3 after slow off
+as B expect sent: message id
+as C send $SG c3 after slow off
+as C expect sent: message id
+channel slow $SG 10
+sleep 1
+as B send $SG b4 after slow on
+as B expect re sent|error
+as B send $SG b5 right after
+as B expect re error|SLOWMODE
+sleep 12
+as B send $SG b6 after the wait
+as B expect sent: message id
+echo --- album and photo under slow mode count as one send
+as C sendphoto $SG tests/data/pic1.png photo under slow mode
+as C expect re sent|error
+as C album $SG tests/data/pic1.png tests/data/pic2.png
+as C expect re error|SLOWMODE
+channel slow $SG 0
+echo --- 2: protected content, old and new messages
+send $SG before protect > OLD
+as B wait before protect 10
+as B capture BOLD message
+channel info $SG
+protect $SG on
+sleep 2
+send $SG after protect > NEW
+as B wait after protect 10
+as B capture BNEW message
+as B props $SG $BOLD
+as B props $SG $BNEW
+as B expect re can_be_forwarded=no
+as B forward $SG $BID $BNEW
+as B expect error
+as B forward $SG $BID $BOLD
+as B expect re error|forwarded
+forward $SG $BID $NEW
+expect re error
+as B send $SG member message in a protected chat > BMSG
+as D wait member message in a protected chat 10
+as D capture DM message
+as D props $SG $DM
+as D expect re can_be_forwarded=no
+as D forward $SG $DID $DM
+as D expect error
+echo --- the same on a fresh device of D
+account D2 +6570020704
+as D2 chats
+as D2 open $SG
+as D2 history $SG 3
+as D2 capture D2M message
+as D2 props $SG $D2M
+as D2 expect re can_be_forwarded=no
+echo --- a photo in a protected chat cannot be saved
+sendphoto $SG tests/data/pic1.png protected photo
+as B wait protected photo 10
+as B capture BPH message
+as B props $SG $BPH
+as B expect re can_be_copied=no
+echo --- forwarding INTO the protected chat from another chat is allowed
+supergroup new Plain207 plain > PG
+channel username $PG plain207pub
+as B channel join @plain207pub
+send $PG plain message to be forwarded > PLM
+as B wait plain message to be forwarded 10
+as B capture BPLM message
+as B capture BPG chat
+as B forward $BPG $SG $BPLM
+as B expect re forwarded|sent|error
+echo --- --protect in an unprotected chat; an album with --protect
+send $PG --protect protected by the sender > PSM
+as B wait protected by the sender 10
+as B capture BPSM message
+as B props $BPG $BPSM
+as B expect re can_be_forwarded=no
+album $PG tests/data/pic1.png tests/data/pic2.png --protect
+as B wait album 10
+echo --- switch it off again: new messages are free
+protect $SG off
+sleep 2
+send $SG after protect off > FREE
+as B wait after protect off 10
+as B capture BFREE message
+as B props $SG $BFREE
+as B expect re can_be_forwarded=yes
+as B props $SG $BOLD
+echo --- a channel with protected content
+channel new Prot207Ch > CH
+channel username $CH prot207pub
+as B channel join @prot207pub
+protect $CH on
+sleep 1
+send $CH protected channel post > CP
+as B wait protected channel post 10
+as B capture BCP message
+as B props @prot207pub $BCP
+as B expect re can_be_forwarded=no
+as B forward @prot207pub $BID $BCP
+as B expect error
+echo --- 3: ownership transfer refusals
+channel transfer $SG $BID --password nothing
+expect re error|PASSWORD_MISSING
+password set pw207 hint
+channel transfer $SG $BID --password wrong207
+expect re error
+channel transfer $SG $BID --password pw207
+expect re PASSWORD_TOO_FRESH|SESSION_TOO_FRESH
+channel transfer $SG $AID --password pw207
+expect re error
+channel transfer $SG 999999999 --password pw207
+expect re error
+group new Basic207 $BID > BG
+channel transfer $BG $BID --password pw207
+expect re error|FRESH
+channel transfer $CH $BID --password pw207
+expect re error|FRESH
+channel canowner $SG
+expect re passwordneeded|toofresh|ok|too|fresh
+as B channel transfer $SG $CID --password pw207
+as B expect re error

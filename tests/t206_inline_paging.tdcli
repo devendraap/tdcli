@@ -1,0 +1,182 @@
+# phone: +6570020601
+# timeout: 900
+# Row 265 sweep 6B: inline bots and callback queries at their edges. An inline answer of 50 results (the limit) with a next offset, the second page by
+# offset, 51 results (refused), an id of 64 and of 65 bytes, duplicate ids, the shared cache (a second user asking the same query is answered without
+# the bot) and the personal cache, an answer sent twice (second refused), an answer to a query nobody waits for, a query the bot never answers (the
+# asker gets an error after a while), a result sent from the 50th place, and callback queries answered twice, by another bot, after the 30 s limit
+# and on a deleted message.
+echo --- BotFather makes two bots
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Inline206
+wait choose a username 15
+send @BotFather tdcliin206bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+send @BotFather /setinline
+sleep 1
+send @BotFather @tdcliin206bot
+sleep 1
+send @BotFather type a query
+sleep 1
+send @BotFather /setinlinefeedback
+sleep 1
+send @BotFather @tdcliin206bot
+sleep 1
+send @BotFather Enabled
+sleep 1
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Other206
+wait choose a username 15
+send @BotFather tdcliot206bot
+wait Use this token 15
+capture TOKEN2 re (\d{4,}:[A-Za-z0-9_-]{35})
+account bot --bot-token $TOKEN
+account other --bot-token $TOKEN2
+account B +6570020602 --first Bob
+account C +6570020603 --first Cy
+as bot me > BOTID
+as other me > OTHERID
+as B me > BID
+as C me > CID
+me > AID
+open @tdcliin206bot
+open +6570020602
+open +6570020603
+as B open @tdcliin206bot
+as C open @tdcliin206bot
+supergroup new Inline206 chat > SG
+channel username $SG inline206pub
+as B channel join @inline206pub
+as C channel join @inline206pub
+sleep 1
+echo --- 1: 50 results with a next offset
+as B inline @tdcliin206bot $SG fifty &
+as bot wait inline-query 20
+as bot capture Q1 query
+as bot answerinlinegen $Q1 50 --next 50 --cache 0
+as bot expect answered inline query with 50 result(s)
+as B wait inline query id= 20
+as B expect re 50 result\(s\), next offset '50'
+as B expect re \[49\] id=g50
+echo --- 2: the second page by offset
+as B inline @tdcliin206bot $SG fifty --offset 50 &
+as bot wait inline-query 20
+as bot expect re offset
+as bot capture Q2 query
+as bot answerinlinegen $Q2 20 --start 51
+as B wait inline query id= 20
+as B expect re 20 result\(s\)
+echo --- 3: 51 results are refused
+as B inline @tdcliin206bot $SG toomany &
+as bot wait inline-query 20
+as bot capture Q3 query
+as bot answerinlinegen $Q3 51
+as bot expect re error
+as B wait inline query id= 25
+echo --- 4: ids of 64 and 65 bytes, the same id twice
+as B inline @tdcliin206bot $SG idlen64 &
+as bot wait inline-query 20
+as bot capture Q4 query
+as bot answerinlinegen $Q4 2 --idlen 64
+as bot expect answered inline query with 2 result(s)
+as B wait inline query id= 20
+as B inline @tdcliin206bot $SG idlen65 &
+as bot wait inline-query 20
+as bot capture Q5 query
+as bot answerinlinegen $Q5 2 --idlen 65
+as bot expect re error|answered
+as B wait inline query id= 20
+as B inline @tdcliin206bot $SG dup &
+as bot wait inline-query 20
+as bot capture Q6 query
+as bot answerinlinegen $Q6 3 --same-id
+as bot expect re error|answered
+as B wait inline query id= 20
+echo --- 5: an answer sent twice, an answer of a query nobody waits for
+as B inline @tdcliin206bot $SG twice &
+as bot wait inline-query 20
+as bot capture Q7 query
+as bot answerinlinegen $Q7 2
+as bot answerinlinegen $Q7 2
+as bot expect re error
+as bot answerinlinegen 999999999 1
+as bot expect re error
+as B wait inline query id= 20
+echo --- 6: the shared cache: B asks, the bot answers with a cache of 60 s, C asks the same and the bot is not asked again
+as B inline @tdcliin206bot $SG cached &
+as bot wait inline-query 20
+as bot capture Q8 query
+as bot answerinlinegen $Q8 3 --cache 60
+as B wait inline query id= 20
+as bot me
+as C inline @tdcliin206bot $SG cached
+as C expect re 3 result
+as bot expect -t 2 not inline-query
+echo --- 7: a personal cache: C asks the same query again, the bot is asked for C
+as B inline @tdcliin206bot $SG personal &
+as bot wait inline-query 20
+as bot capture Q9 query
+as bot answerinlinegen $Q9 2 --cache 60 --personal
+as B wait inline query id= 20
+as bot me
+as C inline @tdcliin206bot $SG personal &
+as bot wait inline-query 20
+as bot capture Q10 query
+as bot answerinlinegen $Q10 2 --cache 60 --personal
+as C wait inline query id= 20
+echo --- 8: a query the bot never answers
+as B inline @tdcliin206bot $SG silence
+as B expect re error|0 result
+echo --- 9: send the 50th result of page one, the bot gets the chosen result
+as B inline @tdcliin206bot $SG fifty again &
+as bot wait inline-query 20
+as bot capture Q11 query
+as bot answerinlinegen $Q11 50
+as B wait inline query id= 20
+as B capture IQ query
+as B sendinline $SG $IQ #49
+as B expect sent: message id
+as bot wait chosen-inline 15
+as bot expect re result=g50
+as C wait text of result 50 10
+echo --- 10: callback queries, a message with a button
+as bot send $SG --kb 'Go=go,Two=two' Press me > KB1
+as B wait Press me 10
+as B capture BKB message
+as B press $SG $BKB 0 &
+as bot wait callback-query 15
+as bot capture CQ1 query
+as bot answercb $CQ1 first
+as bot answercb $CQ1 second
+as bot expect re error
+as B wait first 10
+echo --- 11: another bot answers a query that is not its own
+as B press $SG $BKB 1 &
+as bot wait callback-query 15
+as bot capture CQ2 query
+as other answercb $CQ2 not mine
+as other expect re error
+as bot answercb $CQ2 mine
+echo --- 12: an answer after 35 s (the query has run out)
+as B press $SG $BKB 0 &
+as bot wait callback-query 15
+as bot capture CQ3 query
+sleep 35
+as bot answercb $CQ3 too late
+as bot expect re error
+echo --- 13: a press on a message that is deleted
+as bot delete $SG $KB1
+sleep 1
+as B press $SG $BKB 0
+as B expect re error|FAILED
+echo --- 14: an alert with 200 characters and one with 201, an url answer, a long text
+as bot send $SG --kb 'Alert=alert' Alert test > KB2
+as B wait Alert test 10
+as B capture BKB2 message
+as B press $SG $BKB2 0 &
+as bot wait callback-query 15
+as bot capture CQ4 query
+as bot answercb $CQ4 --alert --cache 5 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+as bot expect re error|answered

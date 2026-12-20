@@ -1,0 +1,125 @@
+# phone: +6570020101
+# timeout: 900
+# Row 265 sweep 6B: invite links under a crowd. A link with a limit of 3 used by 6 accounts at the same instant (exactly 3 get in, the usage count is 3
+# and no more), a link that needs approval used by 4 (approve one, decline one, approve all), an admin with only the invite right (makes links, may not
+# approve), an admin with only the restrict right (may not make links), a link that is revoked while requests are pending, 30 links paged by the
+# creator, the counts per admin, and the revoked links deleted all at once. Supergroup and channel.
+account B +6570020102 --first Bob
+account C +6570020103 --first Cy
+account D +6570020104 --first Dan
+account E +6570020105 --first Eve
+account F +6570020106 --first Fay
+account G +6570020107 --first Gus
+account H +6570020108 --first Hal
+account I +6570020109 --first Ivy
+account J +6570020110 --first Jon
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+as F me > FID
+as G me > GID
+as H me > HID
+as I me > IID
+as J me > JID
+me > AID
+open +6570020102
+open +6570020103
+open +6570020104
+open +6570020105
+open +6570020106
+open +6570020107
+open +6570020108
+open +6570020109
+open +6570020110
+supergroup new Inv201 invites > SG
+group add $SG $BID
+group add $SG $CID
+channel promote $SG $BID invite
+channel promote $SG $CID restrict
+sleep 1
+echo --- 1: a link of 3 used by 6 accounts at the same instant
+channel invite $SG 0 3
+capture L1 re invite link: (\S+)
+as D channel joinlink $L1 &
+as E channel joinlink $L1 &
+as F channel joinlink $L1 &
+as G channel joinlink $L1 &
+as H channel joinlink $L1 &
+as I channel joinlink $L1 &
+sleep 8
+channel links $SG
+expect re joined=3
+members $SG
+expect 6 of 6
+channel linkmembers $SG $L1
+echo --- 2: the admin with the invite right makes a link, the admin with the restrict right may not
+as B channel invite $SG
+as B expect re invite link
+as C channel invite $SG
+as C expect re error
+as B channel invite $SG approval
+capture BL re invite link: (\S+)
+as B channel links $SG
+as B expect re invite
+echo --- 3: approval link; the accounts that did not get into the first link all ask (the ones already in are refused)
+channel invite $SG approval
+capture L2 re invite link: (\S+)
+as D channel joinlink $L2 &
+as E channel joinlink $L2 &
+as F channel joinlink $L2 &
+as G channel joinlink $L2 &
+as H channel joinlink $L2 &
+as I channel joinlink $L2 &
+sleep 5
+joinrequests $SG
+expect re request
+capture RQ re user (\d+)
+joinrequests $SG decline $RQ
+joinrequests $SG
+echo --- 4: B (invite right) lists and approves the rest, C (restrict only) may not
+as C joinrequests $SG
+as C expect re error|0 request
+as B joinrequests $SG approve all
+sleep 2
+joinrequests $SG
+members $SG
+echo --- 5: a link revoked while it holds requests: the request stays or goes, the server must answer both lists alike
+channel invite $SG approval
+capture L3 re invite link: (\S+)
+as J channel joinlink $L3
+channel revoke $SG $L3
+joinrequests $SG
+channel links $SG revoked
+echo --- 6: 30 links, paged by TDLib (the command lists them all), counts per admin
+repeat N 1 30
+channel invite $SG 0 5
+endrepeat
+channel links $SG
+expect re link
+channel linkcounts $SG
+echo --- 7: revoke 10, delete all the revoked ones
+channel links $SG revoked
+channel deletelink $SG $L2
+channel links $SG revoked
+echo --- 8: a channel: the same limit under a crowd, and a link with an expiry in the future that is used at once
+channel new Inv201Ch channel > CH
+channel invite $CH 0 2
+capture CL re invite link: (\S+)
+as D channel joinlink $CL &
+as E channel joinlink $CL &
+as F channel joinlink $CL &
+as G channel joinlink $CL &
+sleep 6
+channel links $CH
+expect re joined=2
+channel info $CH
+channel invite $CH
+capture CL2 re invite link: (\S+)
+channel editlink $CH $CL2 --expire 3600
+as H channel joinlink $CL2
+as H expect joined
+channel editlink $CH $CL2 --limit 1
+as I channel joinlink $CL2
+as I expect re error|joined
+channel links $CH

@@ -1,0 +1,138 @@
+# phone: +6570020001
+# timeout: 900
+# Row 265 sweep 6B: who may act on whom. Admin hierarchy (an admin with only `restrict` or only `promote`, an admin cannot touch the owner or another
+# admin it did not make, rights an admin does not hold cannot be given), a restriction of a user who is not a member (applies when he joins), a restriction
+# that expires (the server's clock), a ban that expires, and every way back in for a banned user (public name, a link made before the ban, being added
+# by a member, a new link). Server answers are named with `error ...` lines; what TDLib refuses itself is not a server answer.
+account B +6570020002 --first Bob
+account C +6570020003 --first Cy
+account D +6570020004 --first Dan
+account E +6570020005 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+open +6570020002
+open +6570020003
+open +6570020004
+open +6570020005
+supergroup new Hier200 hierarchy > SG
+channel username $SG hier200pub
+as B channel join @hier200pub
+as C channel join @hier200pub
+as D channel join @hier200pub
+echo --- 1: B is an admin with the right to restrict only, D with the right to promote only
+channel promote $SG $BID restrict
+channel promote $SG $DID promote
+sleep 1
+as B member $SG $BID
+as B expect rights: manage_chat restrict_members
+as D member $SG $DID
+as D expect promote_members
+echo --- 2: B restricts C (ok), B tries the owner and the other admin (refused), B tries to promote
+as B channel restrict $SG $CID send=off
+as B expect restricted
+as C send $SG muted by B
+as C expect error 400
+as B channel restrict $SG $AID send=off
+as B expect re error|can't|cannot
+as B channel restrict $SG $DID send=off
+as B expect re error|can't|cannot
+as B channel ban $SG $AID
+as B expect re error|can't|cannot
+as B channel promote $SG $CID pin
+as B expect re error|can't|cannot
+as B channel restrict $SG $CID send=on
+as C send $SG talking again
+as C expect sent: message id
+echo --- 3: D (promote only) makes C an admin with pin and then tries rights D does not hold
+as D channel promote $SG $CID pin
+as D expect promoted
+as D channel promote $SG $CID pin delete invite restrict
+as D member $SG $CID
+as D expect re rights:
+echo --- 4: D tries to demote B (made by the owner, not by D) and the owner
+as D channel demote $SG $BID
+as D expect re error|can't|cannot
+as D channel demote $SG $AID
+as D expect re error|can't|cannot
+as D channel transfer $SG $DID
+as D expect re error|can't|cannot|password
+echo --- 5: the owner demotes D and D (now a member) tries to promote
+channel demote $SG $DID
+sleep 1
+as D channel promote $SG $CID info
+as D expect re error|can't|cannot
+as D channel restrict $SG $CID send=off
+as D expect re error|can't|cannot
+echo --- 6: restriction of E before E is a member, then E joins and is still restricted
+channel restrict $SG $EID send=off photos=off
+expect re restricted|updated
+as E channel join @hier200pub
+as E expect joined
+sleep 1
+as E send $SG am i muted
+as E expect error 400
+as E sendphoto $SG tests/data/pic1.png no photo
+as E expect error 400
+member $SG $EID
+expect re restricted
+echo --- 7: lift it
+channel restrict $SG $EID send=on photos=on
+sleep 1
+as E send $SG free again
+as E expect sent: message id
+echo --- 8: a restriction that runs out (31 s) and a ban that runs out
+channel restrict $SG $EID send=off --until 35
+sleep 1
+as E send $SG muted for 35 s
+as E expect error 400
+sleep 36
+as E send $SG the mute is over
+as E expect sent: message id
+member $SG $EID
+expect re member
+ban $SG $EID 35
+expect banned until
+as E send $SG am i banned
+as E expect error 400
+echo --- 9: every way back in while banned
+as E channel join @hier200pub
+as E expect error
+as E channel joinlink https://t.me/+nonexistent200
+as E expect error
+group add $SG $EID
+expect error
+as B group add $SG $EID
+as B expect re error|FAILED|not
+channel invite $SG
+capture L1 re invite link: (\S+)
+as E channel joinlink $L1
+as E expect error
+members $SG banned
+expect $EID
+echo --- 10: the ban runs out (35 s), E may join again
+sleep 36
+members $SG banned
+expect 0 of
+as E channel join @hier200pub
+as E expect joined
+as E send $SG back after the ban
+as E expect sent: message id
+echo --- 11: banned for ever, the unban lets E back, E leaves, E is added again by an admin
+ban $SG $EID forever
+as E channel join @hier200pub
+as E expect error
+unban $SG $EID
+as E channel join @hier200pub
+as E expect joined
+as E group leave $SG
+group add $SG $EID
+as E open $SG
+as E send $SG added again after a leave
+as E expect sent: message id
+echo --- 12: the admin log lists the restrictions, bans and promotions
+channel log $SG 100
+expect re ban|restrict
+expect re promot
