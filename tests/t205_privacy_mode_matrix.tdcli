@@ -84,7 +84,7 @@ sleep 1
 send @BotFather @tdclipriv205bot
 sleep 1
 send @BotFather Disable
-wait disabled 10
+wait DISABLED 10
 sleep 2
 as bot me
 as B send $SG pp205 plain text privacy off old membership
@@ -103,7 +103,7 @@ sleep 1
 send @BotFather @tdclipriv205bot
 sleep 1
 send @BotFather Enable
-wait enabled 10
+wait ENABLED 10
 sleep 2
 as bot me
 as B send $SG pp205 plain text privacy on again

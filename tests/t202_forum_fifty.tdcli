@@ -75,8 +75,9 @@ channel promote $SG $DID delete pin
 sleep 1
 as D topic close $SG $TO01
 as D expect re error|FAILED
+# an admin with the delete right deletes a topic (TDLib: can_delete_messages), the topics right is not needed
 as D topic del $SG $TO02
-as D expect re error|FAILED
+as D expect topic deleted
 channel promote $SG $DID topics
 sleep 1
 as D topic close $SG $TO03

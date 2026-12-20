@@ -24,13 +24,16 @@ as B seqcheck $CH post 500
 as B count $CH
 echo --- 2: forward pages of B from post 100: 100 messages around and after
 as B history $CH 100 --from-id $P100 --offset -99
-as B history $CH 100 --from-id $P300 --offset -100
+as B history $CH 100 --from-id $P300 --offset -99
 as B history $CH 50 --from-id $P500 --offset -49
 as B history $CH 5 --from-id $P1 --offset -4
 echo --- 3: a fresh device of the owner
 account A2 +6570020401
 as A2 chats
 as A2 open $CH
+as A2 seqcheck $CH post 500
+as A2 history $CH 600 --all
+as A2 expect 500 message(s)
 as A2 seqcheck $CH post 500
 echo --- 4: views of the newest posts and the count
 as B views $CH $P500
