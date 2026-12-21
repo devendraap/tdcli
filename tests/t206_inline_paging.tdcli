@@ -1,4 +1,5 @@
 # phone: +6570020601
+# node: HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
 # timeout: 900
 # Row 265 sweep 6B: inline bots and callback queries at their edges. An inline answer of 50 results (the limit) with a next offset, the second page by
 # offset, 51 results (refused), an id of 64 and of 65 bytes, duplicate ids, the shared cache (a second user asking the same query is answered without
@@ -142,7 +143,10 @@ as B expect sent: message id
 as bot wait chosen-inline 15
 as bot expect re result=g50
 as C wait text of result 50 10
-echo --- 10: callback queries, a message with a button
+echo --- 10: callback queries, a message with a button (the bot is a member of the group; it learns of it through the qts update)
+group add $SG $BOTID
+sleep 2
+as bot open $SG
 as bot send $SG --kb 'Go=go,Two=two' Press me > KB1
 as B wait Press me 10
 as B capture BKB message
