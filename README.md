@@ -529,3 +529,11 @@ the app config against the server (t189), a blocked user in groups (t191), album
 captures the local id, not the server id (use blocking sends when the id is used later); `forward A B 1-9999999` needs real ids (a range is read from the newest id
 down); the node limits 3 code requests per number and network a day (a fourth login of one number in a test is `PHONE_NUMBER_FLOOD`). The lock file of `run.sh` is
 polled every second and `run_all.sh` waits `TDCLI_BATCH_GAP` seconds between two batches, so that two sweepers sharing port 8443 alternate.
+
+## Sweep 6 (merged, 2026-12-21)
+
+Two sweepers ran at the same time: area A (messages, media, polls, search, privacy, account; TC-81 to TC-88, scripts t168 to t193) and
+area B (groups, channels, forums, bots, big groups, soak, restarts, two cells; TC-181 to TC-193 in `FINDINGS-6b.md`, scripts t200 to t222 and
+the two-cell scripts c221 and c222, new commands `botapi`, `eventlog`, `answerinlinegen`, `botcommandsgen`, `cell`; `README-6b.md`,
+`tests/run_cells.sh` starts two cells). Counts after the merge: 244 commands, 186 scripts (`tests/t*.tdcli`), 2 two-cell scripts
+(`tests/c*.tdcli`, not part of `run_all.sh`) and 4 partner scripts. Four scripts changed by both sweepers (t157, t158, t159, t161) keep sweeper A's text.

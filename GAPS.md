@@ -234,3 +234,9 @@ reason in `docs/review/tdcli-coverage.md` of the Horn tree. No TDLib request wit
 `getChatHistory` and `searchChatMessages` with odd numbers, `sendMessage` with an external reply, `sendPhoneNumberCode` with `phoneNumberCodeTypeConfirmOwnership`,
 `checkPhoneNumberCode`, `getCountryCode`, `loadChats`, `answerInlineQuery`, `setMenuButton`, `setCommands`, `pinChatMessage`. Counts: 138 scripts, 239 commands, 80 findings
 (TC-1 to TC-80).
+
+## Sweep 6 (2026-12-21)
+
+Sweep 6A (area A) drove all commands of its area with new edge cases and found TC-81 to TC-88; sweep 6B (area B) found TC-181 to TC-193
+(`FINDINGS-6b.md`). Native methods in the node call log: 333 of 378 (45 never called, reasons in `docs/review/tdcli-coverage.md`).
+Counts: 186 scripts plus 2 two-cell scripts, 244 commands.
