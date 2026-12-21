@@ -87,8 +87,9 @@ as bot poll $SG "Protected poll?" a b --protect
 sleep 2
 as B history $SG 6
 echo --- 7: a forward of a protected message is refused by TDLib; the chat-level setting as another control
+# TDLib drops a protected message from the forward: it answers an EMPTY list (`forwarded: ` with no ids) or an error
 as B forward $SG $BID $BSP
-as B expect error
+as B expect re error|forwarded: *$
 protect $SG on
 as bot send $SG chat level protect > CL
 as B wait chat level protect 10
