@@ -1,4 +1,5 @@
 # phone: +6570021801
+# node: HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
 # timeout: 600
 # Row 265 sweep 6B: `send --protect` (sendMessage with `protect_content`, the message-level `noforwards` flag). TDLib 1.8.68 passes it on for BOTS only
 # (`MessageSendOptions::get_message_send_options`: "for bots only"), so a USER's `--protect` changes nothing (t207 saw `can_be_forwarded=yes`: TDLib, by design).

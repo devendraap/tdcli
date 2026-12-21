@@ -118,7 +118,8 @@ pollinfo $SG $P3
 as V01 pollinfo $SG $P3
 as V30 pollinfo $SG $P3
 echo --- 4: a poll in the channel
-poll $CH "Q4 channel?" A B --public > P4
+# polls in a channel must be anonymous (the server says 400 "Non-anonymous polls can't be sent to channel chats")
+poll $CH "Q4 channel?" A B > P4
 sleep 3
 repeat I 1 36
 as V@I:02@ history $CH 1
@@ -174,3 +175,12 @@ sleep 12
 pollinfo $SG $P7
 as V05 pollinfo $SG $P7
 as V36 pollinfo $SG $P7
+echo --- the members read the closed poll later (TDLib asks again after 60 s) and a fresh device reads it at once
+sleep 70
+as V05 pollinfo $SG $P7
+as V36 pollinfo $SG $P7
+account V05b +6570213005
+as V05b chats
+as V05b open $SG
+as V05b history $SG 3
+as V05b pollinfo $SG $P7
