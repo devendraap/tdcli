@@ -127,8 +127,9 @@ as bot capture Q10 query
 as bot answerinlinegen $Q10 2 --cache 60 --personal
 as C wait inline query id= 20
 echo --- 8: a query the bot never answers
-as B inline @tdcliin206bot $SG silence
-as B expect re error|0 result
+as B inline @tdcliin206bot $SG silence &
+as bot wait inline-query 20
+as B expect -t 60 re error|0 result
 echo --- 9: send the 50th result of page one, the bot gets the chosen result
 as B inline @tdcliin206bot $SG fifty again &
 as bot wait inline-query 20
