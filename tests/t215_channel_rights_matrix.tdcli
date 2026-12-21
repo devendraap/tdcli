@@ -99,7 +99,7 @@ echo --- 5: only restrict (ban)
 channel promote $CH $BID restrict
 sleep 1
 as B channel ban $CH $DID
-as B expect re banned|ok
+as B expect re ban
 as B channel unban $CH $DID
 as B channel invite $CH
 as B expect re error
@@ -117,7 +117,7 @@ as B expect re renamed|ok|title
 as B describe $CH info only description
 as B expect re ok|description|set
 as B channel sign $CH on
-as B expect re ok|error
+as B expect re signatures|error
 as B channel slow $CH 10
 as B expect re error
 as B channel username $CH rights215info
@@ -127,9 +127,11 @@ echo --- 8: only promote (add admins)
 channel promote $CH $BID promote
 sleep 1
 as B channel promote $CH $CID post
-as B expect re promoted|ok
+as B expect re RIGHT_FORBIDDEN
+as B channel promote $CH $CID promote
+as B expect re promoted
 as B channel promote $CH $CID post edit delete invite restrict pin info promote
-as B expect re promoted|error
+as B expect re RIGHT_FORBIDDEN|error
 as B channel demote $CH $CID
 echo --- 9: only manage (manage_chat)
 channel promote $CH $BID manage
