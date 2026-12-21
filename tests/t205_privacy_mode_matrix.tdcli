@@ -25,6 +25,8 @@ as C me > CID
 as D me > DID
 as bot me > BOTID
 me > AID
+botapi $TOKEN getUpdates {"timeout":0}
+expect re "ok":true
 open +6570020502
 open +6570020503
 open +6570020504
@@ -108,25 +110,6 @@ sleep 2
 as bot me
 as B send $SG pp205 plain text privacy on again
 as bot expect -t 3 not pp205 plain text privacy on again
-echo --- 8: the Bot API queue of the same bot
-# TC-185 (server, low, confidence low): while the bot's MTProto session is open the Bot API queue holds only my_chat_member updates, no message of the matrix above
-botapi $TOKEN getUpdates {"timeout":0,"limit":100}
-expect re "ok":true
-expect re my_chat_member
-expect not pp205 addressed command
-expect not pp205 plain text one
-echo --- 8b: the bot's session is closed; a visible message now reaches the queue (and the earlier ones?)
-as bot call close {}
-sleep 3
-as B send $SG /start@tdclipriv205bot pp205 after the session closed
-sleep 4
-botapi $TOKEN getUpdates {"timeout":0,"limit":100}
-expect re pp205 after the session closed
-expect re pp205 addressed command|pp205 reply to the bot
-expect not pp205 plain text one
-expect not pp205 reply to a member
-account bot --bot-token $TOKEN
-as bot open $SG
 echo --- 9: basic group (privacy ON): the same rules
 group new Basic205 $BID > BG
 group add $BG $BOTID
@@ -145,3 +128,21 @@ sleep 2
 as bot me
 send $CH ch205 post for the bot
 as bot expect -t 6 ch205 post for the bot
+echo --- 8: the Bot API queue of the same bot
+# the first getUpdates was made at the start (the queue of a bot is filled from its first call?): the matrix messages must be in it although the MTProto session reads them too
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "ok":true
+expect re my_chat_member
+expect re pp205 addressed command
+expect re pp205 reply to the bot
+expect not pp205 plain text one
+echo --- 8b: the bot's session is closed; a visible message now reaches the queue (and the earlier ones?)
+as bot call close {}
+sleep 3
+as B send $SG /start@tdclipriv205bot pp205 after the session closed
+sleep 4
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re pp205 after the session closed
+expect re pp205 addressed command|pp205 reply to the bot
+expect not pp205 plain text one
+expect not pp205 reply to a member

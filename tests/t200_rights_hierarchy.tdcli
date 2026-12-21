@@ -54,6 +54,7 @@ as B expect re error|can't|cannot
 as B channel promote $SG $CID pin
 as B expect re error|can't|cannot
 as B channel restrict $SG $CID send=on
+sleep 2
 as C send $SG talking again
 as C expect sent: message id
 echo --- 3: D (promote only) tries a right it does not hold (refused), then the right it holds
