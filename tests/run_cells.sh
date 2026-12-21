@@ -88,6 +88,8 @@ for S in "${SCRIPTS[@]}"; do
   XENV=$(sed -n 's/^# env: *//p' "$S" | head -1)
   WANT=$(sed -n 's/^# exit: *//p' "$S" | head -1); WANT=${WANT:-0}
   TMO=$(sed -n 's/^# timeout: *//p' "$S" | head -1)
+  CELL=$(sed -n 's/^# cell: *//p' "$S" | head -1)   # "# cell: a|b|any": where the main account connects (default any)
+  echo "${CELL:-any}" > "$RUN/lb.target"
   rm -rf "$RUN/$N"; t0=$(date +%s)
   # shellcheck disable=SC2086
   env TDCLI_RUN_DIR="$RUN" $XENV "$PY" -I "$HERE/../tdcli.py" --dir "$RUN/$N" --phone "${PHONE:-+6570000001}" --script "$S" $XARGS > "$RUN/$N.out" 2>&1 &
