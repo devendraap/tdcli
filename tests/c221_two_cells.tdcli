@@ -1,0 +1,112 @@
+# phone: +6570022101
+# timeout: 900
+# cell: a
+# exit: 1
+# Row 265 sweep 6B (tests/run_cells.sh, two cells behind one forwarder): the group and channel features across two cells. The main account A lives in cell 1, B in cell 1,
+# C and D in cell 2 (`cell b` before their sign-up). A group with members of both cells: messages, the member list, a restriction and a ban of a user of the other
+# cell, admin rights for him, an invite link used by a user of the other cell, a join request across cells, a supergroup, a channel with subscribers of both cells and a
+# comment thread, a poll voted by both cells (with `TDCLI_XPOLLS=1`), a bot's messages. Everything must read alike for the four clients; errors are printed.
+account B +6570022102 --first Bob
+cell b
+account C +6570022103 --first Cy
+account D +6570022104 --first Dan
+cell a
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570022102
+open +6570022103
+open +6570022104
+as C open +6570022101
+as D open +6570022101
+as C open +6570022102
+echo --- 1: a direct message across the cells
+send +6570022103 hello cy in cell 2
+as C expect -t 15 hello cy in cell 2
+as C send +6570022101 hello back from cell 2
+expect -t 15 hello back from cell 2
+echo --- 2: a supergroup of four, two cells
+supergroup new Cells221 across > SG
+channel username $SG cells221pub
+group add $SG $BID
+group add $SG $CID
+as D channel join @cells221pub
+sleep 2
+as B open $SG
+as C open $SG
+as D open $SG
+send $SG from A in cell 1
+as C expect -t 15 from A in cell 1
+as C history $SG 5
+as C members $SG
+as C info $SG
+as C send $SG from C in cell 2
+as D send $SG from D in cell 2
+expect -t 15 from C in cell 2
+as B expect -t 15 from D in cell 2
+members $SG
+as C members $SG
+echo --- 3: rights across cells: restrict C, promote D, then C and D act
+channel restrict $SG $CID send=off
+as C send $SG muted C
+as C expect re error 400|FAILED
+channel restrict $SG $CID send=on
+channel promote $SG $DID delete pin invite
+sleep 1
+as D member $SG $DID
+as D channel invite $SG
+as D capture L1 re invite link: (\S+)
+channel log $SG 20
+echo --- 4: ban D from cell 1 and let him try everything
+ban $SG $DID forever
+as D send $SG banned D
+as D expect re error 400|FAILED
+as D channel joinlink $L1
+as D expect re error
+unban $SG $DID
+as D channel join @cells221pub
+as D expect joined
+echo --- 5: join requests across cells
+supergroup new Req221 requests > RG
+channel username $RG req221pub
+channel joinrequest $RG on
+as C channel join @req221pub
+channel requests $RG
+channel approve $RG $CID
+sleep 1
+as C send $RG after approval
+as C expect sent: message id
+echo --- 6: a channel with subscribers of both cells and comments
+channel new News221 > CH
+channel username $CH news221pub
+supergroup new Disc221 > DG
+channel username $DG disc221pub
+discussion $CH $DG
+as B channel join @news221pub
+as C channel join @news221pub
+as C channel join @disc221pub
+send $CH a post for two cells > P1
+as C expect -t 15 a post for two cells
+as C history @disc221pub 3
+as C capture CDM message
+as C capture CDG chat
+as C reply $CDG $CDM comment from cell 2 > CC1
+sleep 2
+replies $CH $P1
+as B channel info @news221pub
+echo --- 7: a poll voted from both cells
+poll $SG "Two cells?" yes no --public > PL
+as C expect -t 15 <poll>
+as C capture CP message
+as C vote $SG $CP 0
+as B expect -t 15 <poll>
+as B capture BP message
+as B vote $SG $BP 1
+sleep 4
+pollinfo $SG $PL
+as C pollinfo $SG $CP
+echo --- 8: leave and delete across cells
+as C group leave $SG
+members $SG
+channel delete $RG

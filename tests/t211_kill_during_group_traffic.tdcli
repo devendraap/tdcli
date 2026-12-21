@@ -1,0 +1,131 @@
+# phone: +6570021101
+# timeout: 1200
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
+# Row 265 sweep 6B: the node is killed (SIGKILL) in the middle of group traffic. Three members send 30 messages each into a supergroup at the same time,
+# the owner posts 30 in a channel and one member 20 in a basic group while the node dies at message 10 and comes back after 3 s; admin settings are
+# changed while it is down (a restriction, a promotion) and a bot sits in the supergroup; then three kills in a row (0 s, 1 s, 0 s
+# down). After each: every client reads the same messages in order (seqcheck: nothing lost, nothing doubled), the admin changes took effect once, the
+# bot's view and the node's `updatesTooLong` after the reattach (calls to getDifference) are counted.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Kill211
+wait choose a username 15
+send @BotFather tdclikill211bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdclikill211bot
+capture WID chat
+account bot --bot-token $TOKEN
+account B +6570021102 --first Bob
+account C +6570021103 --first Cy
+account D +6570021104 --first Dan
+account E +6570021105 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+as bot me > BOTID
+me > AID
+open +6570021102
+open +6570021103
+open +6570021104
+open +6570021105
+supergroup new Kill211 traffic > SG
+channel username $SG kill211pub
+channel new Kill211Ch > CH
+channel username $CH kill211chan
+group new Basic211 $BID > BG
+as B channel join @kill211pub
+as C channel join @kill211pub
+as D channel join @kill211pub
+as E channel join @kill211pub
+as B channel join @kill211chan
+as C channel join @kill211chan
+group add $BG $CID
+group add $SG $BOTID
+channel promote $SG $WID delete pin
+sleep 2
+calls updates.getDifference > D0
+echo --- 1: bursts, the node dies at message 10
+repeat I 1 10
+as B send $SG b @I:03@ &
+as C send $SG c @I:03@ &
+as D send $SG d @I:03@ &
+send $CH a @I:03@ &
+as B send $BG g @I:03@ &
+endrepeat
+ctl kill9 3 --async
+repeat I 11 30
+as B send $SG b @I:03@ &
+as C send $SG c @I:03@ &
+as D send $SG d @I:03@ &
+send $CH a @I:03@ &
+endrepeat
+repeat I 11 20
+as B send $BG g @I:03@ &
+endrepeat
+echo --- 2: admin changes while the node is down (they wait for it)
+channel restrict $SG $EID send=off &
+channel promote $SG $DID pin &
+ctl wait
+sleep 25
+echo --- 3: every client reads the same history
+seqcheck $SG b,c,d 30
+as B seqcheck $SG b,c,d 30
+as C seqcheck $SG b,c,d 30
+as D seqcheck $SG b,c,d 30
+as E seqcheck $SG b,c,d 30
+seqcheck $CH a 30
+as B seqcheck $CH a 30
+as C seqcheck $CH a 30
+seqcheck $BG g 20
+as B seqcheck $BG g 20
+as C seqcheck $BG g 20
+echo --- 4: the admin changes took effect once
+as E send $SG am i restricted
+as E expect re error 400|FAILED
+as D member $SG $DID
+as D expect re pin
+echo --- 5: the bot still sees the group and the node counted the reattach
+as bot send $SG the bot after the kill
+sleep 2
+as B history $SG 2
+as B expect the bot after the kill
+calls updates.getDifference > D1
+echo --- 6: three kills in a row
+as B send $SG k1 before the first kill
+ctl kill9 0
+as B send $SG k2 after the first kill
+ctl kill9 1
+as B send $SG k3 after the second kill
+ctl restart 0
+as B send $SG k4 after the third restart
+sleep 15
+as C history $SG 6
+as C expect k1 before the first kill
+as C expect k2 after the first kill
+as C expect k3 after the second kill
+as C expect k4 after the third restart
+as D history $SG 6
+as D expect k4 after the third restart
+search $SG k1
+expect re 1 match\(es\)
+search $SG k2
+expect re 1 match\(es\)
+search $SG k3
+expect re 1 match\(es\)
+search $SG k4
+expect re 1 match\(es\)
+echo --- 7: slow mode, then the admin log of the whole run
+channel slow $SG 10
+channel info $SG
+expect re slow
+channel log $SG 100
+echo --- 8: the member counts of the three chats agree for the owner and a member
+members $SG
+as B members $SG
+members $CH
+as B members $CH
+members $BG
+as C members $BG

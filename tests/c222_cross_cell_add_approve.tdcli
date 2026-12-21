@@ -1,0 +1,68 @@
+# phone: +6570022301
+# timeout: 600
+# cell: a
+# Row 265 sweep 6B (found by c221, run with tests/run_cells.sh): users of cell 2 reach a supergroup of cell 1 in three ways. Joining by the public name works (D). Here: (1) an admin of
+# cell 1 ADDS a user of cell 2 (`inviteToChannel`): the answer is `added`, the member list counts him, but his client never learns of the chat ("Chat not found"); (2) the same
+# user reads the chat after a fresh sign-in; (3) a join request of a user of cell 2 that the owner APPROVES: the user stays outside ("Have no write access"); (4) a user of cell 2
+# who joined by the name, then was added by a link of the admin; (5) the same four steps for a channel (broadcast) instead of a supergroup.
+account B +6570022302 --first Bob
+cell b
+account C +6570022303 --first Cy
+account D +6570022304 --first Dan
+account E +6570022305 --first Eve
+cell a
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+open +6570022302
+open +6570022303
+open +6570022304
+open +6570022305
+supergroup new Add222 across > SG
+channel username $SG add222pub
+channel new Add222Ch > CH
+channel username $CH add222chan
+echo --- 1: the admin of cell 1 adds C (cell 2) to the supergroup and to the channel
+group add $SG $CID
+group add $CH $CID
+members $SG
+members $CH
+sleep 3
+as C chats 20
+as C open $SG
+as C history $SG 3
+as C info $SG
+echo --- 2: a message of A, does C get it? and after a fresh sign-in of C
+send $SG hello after the add > M1
+sleep 3
+as C expect -t 5 hello after the add
+account C2 +6570022303
+as C2 chats 20
+as C2 history $SG 3
+as C2 info $SG
+echo --- 3: D (cell 2) asks to join, the owner approves
+channel joinrequest $SG on
+as D channel join @add222pub
+channel requests $SG
+channel approve $SG $DID
+sleep 3
+members $SG
+as D open $SG
+as D send $SG after approval
+as D chats 20
+echo --- 4: E (cell 2) joins by the public name of the channel: counted, reads, leaves
+as E channel join @add222chan
+sleep 2
+send $CH post for E > P1
+as E expect -t 8 post for E
+members $CH
+as E group leave $CH
+sleep 2
+members $CH
+echo --- 5: A bans C (cell 2): C may not return, the list shows it
+ban $SG $CID forever
+members $SG banned
+as C2 channel join @add222pub
+as C2 expect re error

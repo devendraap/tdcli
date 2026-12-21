@@ -1,0 +1,62 @@
+# phone: +6570022201
+# timeout: 600
+# Row 265 sweep 6B (found by t212: `members CHAT search:V215` and `search:Member` found nobody among 216 members): the member search of a supergroup, a channel and a basic
+# group by first name, last name, a part of a word, upper and lower case, a username, a second word, a unicode name and an empty query, and with `--offset/--limit`.
+account B +6570022202 --first Alice --last Anderson
+account C +6570022203 --first Bobby --last Brown
+account D +6570022204 --first "Élodie" --last Dupont
+account E +6570022205 --first Zed --last "van Zeta"
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+as B setusername alice_search222
+as C setusername bobby_search222
+open +6570022202
+open +6570022203
+open +6570022204
+open +6570022205
+supergroup new Search222 members > SG
+channel username $SG search222pub
+channel new Search222Ch > CH
+channel username $CH search222chan
+group new Basic222 $BID $CID $DID $EID > BG
+group add $SG $BID
+group add $SG $CID
+group add $SG $DID
+group add $SG $EID
+as B channel join @search222chan
+as C channel join @search222chan
+as D channel join @search222chan
+as E channel join @search222chan
+sleep 2
+echo --- 1: supergroup, by first name, last name, part of a word, case, second word
+members $SG search:Alice
+members $SG search:alice
+members $SG search:ALICE
+members $SG search:Ali
+members $SG search:Anderson
+members $SG search:And
+members $SG search:Brown
+members $SG search:Zeta
+members $SG search:van
+members $SG search:lodie
+members $SG search:Élodie
+members $SG search:elodie
+members $SG search:alice_search222
+members $SG search:bobby_search
+members $SG search:Dupont
+echo --- 2: nothing matches, an empty query, with an offset
+members $SG search:nomatchzz
+members $SG search:
+members $SG search:Bobby --offset 1
+members $SG search:B --limit 1
+echo --- 3: a channel, the same names
+members $CH search:Alice
+members $CH search:Brown
+channel members $CH search:Zed
+echo --- 4: a basic group
+members $BG search:Alice
+members $BG search:Brown
+members $BG search:elodie

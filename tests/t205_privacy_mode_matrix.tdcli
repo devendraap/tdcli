@@ -1,0 +1,149 @@
+# phone: +6570020501
+# timeout: 900
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
+# Row 265 sweep 6B: the privacy mode matrix of a bot in a supergroup (design volume 20, V1 to V12). Privacy ON: the bot sees a command addressed to it,
+# a general command only after it spoke last (V4 b), a reply to its own message, a service message; it does not see plain text, a reply to another
+# member, a mention (V5 says not; real Telegram is unconfirmed: recorded). As an administrator it sees everything (V6) and loses that when demoted.
+# Privacy OFF via BotFather: V11 says it applies to memberships created afterwards. The same bot, read through the MTProto session and through the
+# Bot API (`botapi TOKEN getUpdates`): the two must agree.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Privacy205
+wait choose a username 15
+send @BotFather tdclipriv205bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdclipriv205bot
+capture WID chat
+account bot --bot-token $TOKEN
+account B +6570020502 --first Bob
+account C +6570020503 --first Cy
+account D +6570020504 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+as bot me > BOTID
+me > AID
+botapi $TOKEN getUpdates {"timeout":0}
+expect re "ok":true
+open +6570020502
+open +6570020503
+open +6570020504
+supergroup new Priv205 privacy > SG
+channel username $SG priv205pub
+as B channel join @priv205pub
+as C channel join @priv205pub
+group add $SG $BOTID
+sleep 2
+echo --- 1: privacy ON, member of the group, plain text first
+as bot me
+as B send $SG pp205 plain text one
+as bot expect -t 3 not pp205 plain text one
+as B send $SG /start@tdclipriv205bot pp205 addressed command
+as bot expect -t 8 pp205 addressed command
+as B send $SG /help pp205 general command before the bot spoke
+as bot me
+as bot expect -t 3 not pp205 general command before
+as B send $SG @tdclipriv205bot pp205 mention
+as bot expect -t 3 re pp205 mention
+echo --- 2: the bot speaks, then a general command and a reply to it
+as bot send $SG bot speaks 205 > BS1
+as B wait bot speaks 205 10
+as B capture BBS message
+as bot me
+as B send $SG /help pp205 general command after the bot spoke
+as bot expect -t 5 pp205 general command after
+as C reply $SG $BBS pp205 reply to the bot
+as bot expect -t 5 pp205 reply to the bot
+as B send $SG pp205 plain text for C > BP2
+as C wait pp205 plain text for C 10
+as C capture CP2 message
+as bot me
+as C reply $SG $CP2 pp205 reply to a member
+as bot expect -t 3 not pp205 reply to a member
+echo --- 3: an edit of a plain text into a command, a service message (a member added)
+as B send $SG pp205 will become a command > BE1
+as B edit $SG $BE1 /start@tdclipriv205bot pp205 edited into a command
+as bot expect -t 5 re pp205 edited into a command|edited
+as bot me
+group add $SG $DID
+as bot expect -t 5 re joined|added|member|\*
+echo --- 4: the bot administrator sees everything (V6), demoted it loses that
+channel promote $SG $BOTID delete pin
+sleep 2
+as bot me
+as B send $SG pp205 plain text as admin
+as bot expect -t 5 pp205 plain text as admin
+channel demote $SG $BOTID
+sleep 2
+as bot me
+as B send $SG pp205 plain text after demote
+as bot expect -t 3 not pp205 plain text after demote
+echo --- 5: privacy OFF through BotFather: the existing membership keeps the old rule (V11)
+send @BotFather /setprivacy
+sleep 1
+send @BotFather @tdclipriv205bot
+sleep 1
+send @BotFather Disable
+wait DISABLED 10
+sleep 2
+as bot me
+as B send $SG pp205 plain text privacy off old membership
+as bot expect -t 4 not pp205 plain text privacy off old membership
+echo --- 6: kicked and added again: the new membership reads everything
+kick $SG $BOTID
+sleep 1
+group add $SG $BOTID
+sleep 2
+as bot me
+as B send $SG pp205 plain text privacy off new membership
+as bot expect -t 8 pp205 plain text privacy off new membership
+echo --- 7: privacy ON again applies at once
+send @BotFather /setprivacy
+sleep 1
+send @BotFather @tdclipriv205bot
+sleep 1
+send @BotFather Enable
+wait ENABLED 10
+sleep 2
+as bot me
+as B send $SG pp205 plain text privacy on again
+as bot expect -t 3 not pp205 plain text privacy on again
+echo --- 9: basic group (privacy ON): the same rules
+group new Basic205 $BID > BG
+group add $BG $BOTID
+sleep 2
+as bot me
+as B send $BG bg205 plain text
+as bot expect -t 3 not bg205 plain text
+as B send $BG /start@tdclipriv205bot bg205 addressed
+as bot expect -t 6 bg205 addressed
+echo --- 10: a channel: a bot that is not an administrator cannot be added; as administrator it reads every post
+channel new Chan205 > CH
+group add $CH $BOTID
+expect re error|FAILED|not
+channel promote $CH $BOTID post edit delete
+sleep 2
+as bot me
+send $CH ch205 post for the bot
+as bot expect -t 6 ch205 post for the bot
+echo --- 8: the Bot API queue of the same bot
+# TC-185 (server, low, confidence low): while the bot's MTProto session is open its Bot API queue holds only the my_chat_member updates, none of the messages above (the first getUpdates
+# was made at the start, so the cursor is not the cause); a fix turns the `expect not` lines round
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "ok":true
+expect re my_chat_member
+expect not pp205 addressed command
+expect not pp205 reply to the bot
+expect not pp205 plain text one
+echo --- 8b: the bot's session is closed; a visible message now reaches the queue, the earlier ones do not
+as bot call close {}
+sleep 3
+as B send $SG /start@tdclipriv205bot pp205 after the session closed
+sleep 4
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re pp205 after the session closed
+expect not pp205 addressed command
+expect not pp205 plain text one
+expect not pp205 reply to a member

@@ -1,0 +1,173 @@
+# phone: +6570020901
+# timeout: 900
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
+# Row 265 sweep 6B: bot commands per scope and language (set, get, reset of default, private chats, group chats, group admins, one chat, one chat's
+# admins, one member; the limits: 100 commands, a command of 32 and 33 characters, upper case, an empty description), a bot as an administrator of a
+# channel (posts, edits, deletes; refused without the post right), a bot removed and added again, a bot banned (cannot come back), a bot that left, and
+# `/setjoingroups` Disable (the bot cannot be added to a group, may still be made an administrator of a channel).
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Scope209
+wait choose a username 15
+send @BotFather tdcliscope209bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdcliscope209bot
+account bot --bot-token $TOKEN
+account B +6570020902 --first Bob
+account C +6570020903 --first Cy
+as bot me > BOTID
+as B me > BID
+as C me > CID
+me > AID
+open +6570020902
+open +6570020903
+supergroup new Scope209 scopes > SG
+channel username $SG scope209pub
+as B channel join @scope209pub
+as C channel join @scope209pub
+channel promote $SG $BID restrict pin delete
+sleep 1
+echo --- 0: the bot is a member before chat scopes can name the group
+group add $SG $BOTID
+sleep 2
+as bot open $SG
+echo --- 1: commands per scope
+as bot botcommands set "d1=default one" "d2=default two"
+as bot botcommands set p1=private --scope private
+as bot botcommands set g1=group --scope group
+as bot botcommands set a1=admins --scope admins
+as bot botcommands set c1=this_chat --scope chat:$SG
+as bot botcommands set ca1=this_chat_admins --scope chatadmins:$SG
+as bot botcommands set m1=for_cy --scope member:$SG:$CID
+as bot botcommands get
+as bot expect 2 command(s)
+as bot botcommands get --scope private
+as bot expect /p1 - private
+as bot botcommands get --scope group
+as bot expect /g1 - group
+as bot botcommands get --scope admins
+as bot expect /a1 - admins
+as bot botcommands get --scope chat:$SG
+as bot expect /c1 - this_chat
+as bot botcommands get --scope chatadmins:$SG
+as bot expect /ca1 - this_chat_admins
+as bot botcommands get --scope member:$SG:$CID
+as bot expect /m1 - for_cy
+as bot botcommands get --scope member:$SG:$BID
+as bot expect 0 command(s)
+echo --- 2: languages, reset
+as bot botcommands set "ru1=po russki" --lang ru
+as bot botcommands get --lang ru
+as bot expect /ru1
+as bot botcommands get --lang de
+as bot expect re command\(s\)
+as bot botcommands reset --scope private
+as bot botcommands get --scope private
+as bot expect 0 command(s)
+as bot botcommands get
+as bot expect 2 command(s)
+echo --- 3: limits and bad names
+as bot botcommands set "UPPER=upper case"
+as bot expect re error
+as bot botcommands set abcdefghijklmnopqrstuvwxyz012345="thirty two characters"
+as bot expect re commands set
+as bot botcommands set abcdefghijklmnopqrstuvwxyz0123456="thirty three characters"
+as bot expect re error
+as bot botcommands set empty=
+as bot expect re error
+as bot botcommands set a-b=dash
+as bot expect re error
+as bot botcommands set dup=one dup=two
+as bot expect re error|commands set
+as bot botcommandsgen 100
+as bot expect commands set: 100
+as bot botcommandsgen 101
+as bot expect re error
+as bot botcommandsgen 0
+as bot expect re commands set: 0|error
+as bot botcommands set "d1=default one" "d2=default two"
+echo --- 4: the members see the default list of the bot
+as B commands $BOTID
+as C commands $BOTID
+echo --- 5: the bot is an administrator of a channel: posts, edits, deletes; no post right, no post
+channel new Chan209 > CH
+channel username $CH chan209pub
+as B channel join @chan209pub
+channel promote $CH $BOTID post edit delete
+sleep 2
+as bot send $CH post by the bot > BP1
+as B wait post by the bot 10
+as bot edit $CH $BP1 post by the bot edited
+as B wait post by the bot edited 10
+as bot delete $CH $BP1
+channel promote $CH $BOTID info
+sleep 2
+as bot send $CH post without the right
+as bot expect re error
+channel demote $CH $BOTID
+sleep 2
+as bot send $CH post as a plain bot
+as bot expect re error
+echo --- 6: the bot removed from the group and added again by a member with the invite right; banned, it cannot come back
+kick $SG $BOTID
+sleep 1
+as bot send $SG after the kick
+as bot expect re error
+group add $SG $BOTID
+as bot send $SG after the re-add
+as bot expect sent: message id
+ban $SG $BOTID forever
+as bot send $SG after the ban
+as bot expect re error
+group add $SG $BOTID
+expect re error
+unban $SG $BOTID
+group add $SG $BOTID
+as bot send $SG after the unban and add
+as bot expect sent: message id
+echo --- 7: the bot leaves; it can be added again
+as bot group leave $SG
+group add $SG $BOTID
+as bot send $SG after leave and add
+as bot expect sent: message id
+echo --- 8: /setjoingroups Disable: the bot cannot be added to a group
+send @BotFather /setjoingroups
+sleep 1
+send @BotFather @tdcliscope209bot
+sleep 1
+send @BotFather Disable
+sleep 2
+supergroup new Nojoin209 > NG
+group add $NG $BOTID
+expect re error|FAILED|not
+group new Basic209 $BID > BG
+group add $BG $BOTID
+expect re error|FAILED|not
+channel new Chan209b > CH2
+channel promote $CH2 $BOTID post
+expect re promoted|error
+send @BotFather /setjoingroups
+sleep 1
+send @BotFather @tdcliscope209bot
+sleep 1
+send @BotFather Enable
+sleep 2
+group add $NG $BOTID
+expect re added|error
+echo --- 9: Bot API: the same commands per scope and the admin rights the bot asks for
+botapi $TOKEN getMyCommands {"scope":{"type":"all_group_chats"}}
+expect re g1
+botapi $TOKEN getMyCommands {"scope":{"type":"chat","chat_id":$SG}}
+expect re c1
+botapi $TOKEN getMyCommands {"scope":{"type":"chat_member","chat_id":$SG,"user_id":$CID}}
+expect re m1
+botapi $TOKEN setMyCommands {"commands":[{"command":"viaapi","description":"set by the Bot API"}],"scope":{"type":"all_private_chats"}}
+expect re "ok":true
+as bot botcommands get --scope private
+as bot expect /viaapi
+botapi $TOKEN deleteMyCommands {"scope":{"type":"all_private_chats"}}
+expect re "ok":true
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$BOTID}
+expect re "ok":true

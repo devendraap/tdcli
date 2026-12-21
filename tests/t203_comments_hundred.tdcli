@@ -1,0 +1,122 @@
+# phone: +6570020301
+# timeout: 1200
+# Row 265 sweep 6B: a channel post with 100 comments (three users, 34 each). The comment count on the post and on the discussion copy, the thread read in
+# pages of 30 forward and backward (by id, by offset), a comment edited and deleted (by its author and by the owner), a second post with its own thread,
+# the post edited (the copy follows), the post deleted (what happens to the thread), the discussion group unlinked while comments exist and linked again,
+# and a fresh device reading the thread from the server.
+account B +6570020302 --first Bob
+account C +6570020303 --first Cy
+account D +6570020304 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570020302
+open +6570020303
+open +6570020304
+channel new News203 comments > CH
+channel username $CH news203pub
+supergroup new Disc203 comments here > DG
+channel username $DG disc203pub
+discussion $CH $DG
+as B channel join @news203pub
+as C channel join @news203pub
+as D channel join @news203pub
+as B channel join @disc203pub
+as C channel join @disc203pub
+as D channel join @disc203pub
+echo --- 1: two posts
+send $CH first post > P1
+send $CH second post > P2
+sleep 2
+as B history @disc203pub 5
+as B capture BDG chat
+as B capture BC2 message
+as B history @disc203pub 5 --from-id 0
+as C history @disc203pub 10
+as C capture CDG chat
+as C capture CC2 message
+as D history @disc203pub 10
+as D capture DDG chat
+as D capture DC2 message
+echo --- the discussion copy of the first post is the older one
+as B replies $CH $P1 1
+echo --- 2: 100 comments on the SECOND post (the newest copy): 34 by B, 33 by C, 33 by D
+repeat N 1 33
+as B reply $BDG $BC2 bob comment @N:03@
+as C reply $CDG $CC2 cy comment @N:03@
+as D reply $DDG $DC2 dan comment @N:03@
+endrepeat
+as B reply $BDG $BC2 bob comment 034
+sleep 3
+message $CH $P2
+expect re 100
+replies $CH $P2 30
+expect 30 repl
+thread $CH $P2
+expect re 100
+echo --- 3: pages of 30 from the newest, then older ones, by id
+replies $CH $P2 100
+expect 100 repl
+as C replies $CH $P2 100
+as C expect 100 repl
+as D replies $CH $P2 20 --offset -5
+as D expect re repl|error
+as D replies $CH $P2 20 --offset 5
+as D expect re error
+echo --- 4: comment edited and deleted
+as B history $BDG 3
+as B capture BLAST message
+as B edit $BDG $BLAST bob comment 034 edited
+sleep 1
+as C wait bob comment 034 edited 10
+as B delete $BDG $BLAST
+sleep 1
+message $CH $P2
+expect re 99
+echo --- 5: the owner deletes one comment of C (the owner is an admin of the discussion group)
+as C history $CDG 3
+as C capture CLAST message
+delete $DG $CLAST
+sleep 1
+message $CH $P2
+expect re 98
+echo --- 6: edit the post, the copy follows
+edit $CH $P2 second post edited
+sleep 2
+as B history $BDG 1 --from-id $BC2
+as D wait second post edited 10
+echo --- 7: delete the second post: the thread and its comments
+delete $CH $P2
+sleep 2
+as B replies $CH $P2 5
+as B history $BDG 3
+as D history $DDG 3
+as B message $BDG $BC2
+echo --- 8: unlink the discussion group while the first post has no comments and old comments remain in the group
+discussion $CH off
+sleep 1
+# TC-73 again (server, low, by design of the live push): after the unlink the member's live client still shows the old linked chat; a fresh device reads 0
+as B info $CH
+account B2 +6570020302
+as B2 chats
+as B2 info $CH
+as B2 expect re linked-chat=0
+as B info $BDG
+as B send $BDG still writing after the unlink
+as B expect sent: message id
+send $CH third post after the unlink > P3
+sleep 1
+as B history $BDG 3
+echo --- 9: link again: new posts get copies, old ones keep their comments
+discussion $CH $DG
+sleep 1
+send $CH fourth post after the relink > P4
+sleep 2
+as B history $BDG 3
+as B info $CH
+echo --- 10: a fresh device of C reads the group and the thread from the server
+account C2 +6570020303
+as C2 chats
+as C2 history @disc203pub 20
+as C2 info $CH

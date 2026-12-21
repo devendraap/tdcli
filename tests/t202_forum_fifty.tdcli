@@ -1,0 +1,119 @@
+# phone: +6570020201
+# timeout: 900
+# Row 265 sweep 6B: a forum with 50 topics. Created by the owner and by a member (the topics permission), listed and searched, the pin limit of topics
+# and the order after pins, who may edit, close, reopen and delete a topic (the topic creator, a member, an admin with and without the topics right),
+# sends into closed topics (member, admin), General closed and hidden, unread counts per topic for a second member, a topic deleted with its
+# messages, and a fresh device reading the list.
+account B +6570020202 --first Bob
+account C +6570020203 --first Cy
+account D +6570020204 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570020202
+open +6570020203
+open +6570020204
+supergroup new Forum202 fifty > SG
+channel forum $SG on
+group add $SG $BID
+group add $SG $CID
+group add $SG $DID
+as B open $SG
+as C open $SG
+as D open $SG
+sleep 1
+echo --- 1: 40 topics by the owner, 10 by members (topics right on by default)
+repeat N 1 40
+topic new $SG Own@N:02@ > TO@N:02@
+endrepeat
+as B topic new $SG ByBob01 > TB1
+as B expect re topic
+as C topic new $SG ByCy01 > TC1
+repeat N 2 5
+as B topic new $SG ByBob@N:02@ > TB@N@
+as C topic new $SG ByCy@N:02@ > TC@N@
+endrepeat
+sleep 2
+topic list $SG
+expect re 50
+as B topic list $SG
+as B expect re ByCy05
+topic list $SG Own3
+expect re Own3
+echo --- 2: the topics right off: a member cannot create, the owner can
+permissions $SG topics=off
+as B topic new $SG NotAllowed
+as B expect re error|FAILED
+topic new $SG OwnerStill
+expect re topic
+permissions $SG topics=on
+echo --- 3: pin limit (5 pinned topics in Telegram's default)
+repeat N 1 7
+topic pin $SG $TO@N:02@
+endrepeat
+topic list $SG
+echo --- 4: who may edit, close, delete
+as B topic edit $SG $TB1 BobRenamed
+as B expect re edited|ok|topic
+as C topic edit $SG $TB1 CyRenames
+as C expect re error|FAILED
+as C topic close $SG $TB1
+as C expect re error|FAILED
+as B topic close $SG $TB1
+as B expect re closed|ok
+as B send $SG --topic $TB1 B writes into his closed topic
+as C send $SG --topic $TB1 C writes into a closed topic
+as C expect re error|FAILED
+send $SG --topic $TB1 owner writes into a closed topic
+as B topic reopen $SG $TB1
+as C send $SG --topic $TB1 C writes after reopen
+as C expect sent: message id
+as C topic del $SG $TB1
+as C expect re error|FAILED
+channel promote $SG $DID delete pin
+sleep 1
+as D topic close $SG $TO01
+as D expect re error|FAILED
+# an admin with the delete right deletes a topic (TDLib: can_delete_messages), the topics right is not needed
+as D topic del $SG $TO02
+as D expect topic deleted
+channel promote $SG $DID topics
+sleep 1
+as D topic close $SG $TO03
+as D expect re closed|ok
+as D topic reopen $SG $TO03
+as D topic edit $SG $TO03 DanEdited
+as D expect re edited|ok
+echo --- 5: General closed, hidden, shown
+topic close $SG 1
+as B send $SG General is closed
+as B expect re error|FAILED
+topic reopen $SG 1
+as B send $SG General is open
+as B expect sent: message id
+topic hidegeneral $SG on
+topic list $SG
+topic hidegeneral $SG off
+echo --- 6: unread counts per topic for C
+send $SG --topic $TO10 u1
+send $SG --topic $TO10 u2
+send $SG --topic $TO10 u3
+send $SG --topic $TO11 u4
+sleep 2
+as C topic list $SG
+as C topic info $SG $TO10
+as C expect re unread
+as C topic info $SG $TO11
+as C markread $SG
+echo --- 7: delete a topic with its messages; the member who wrote there reads the rest
+topic del $SG $TO10
+sleep 2
+as C topic list $SG
+as C history $SG 5
+echo --- 8: a fresh device of B reads the list from the server
+account B2 +6570020202
+as B2 chats
+as B2 open $SG
+as B2 topic list $SG
+as B2 expect re ByCy05

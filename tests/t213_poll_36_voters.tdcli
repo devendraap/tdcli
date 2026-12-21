@@ -1,0 +1,186 @@
+# phone: +6570021300
+# timeout: 2400
+# logins: 14
+# Row 265 sweep 6B: polls with 36 voters at once. The 36 accounts (V01 to V36) join a public supergroup and a public channel in batches of 15 (the login-code limit,
+# TC-63), are closed and restarted on their saved profiles; then they vote together: a public single-choice poll (the counts, the voters list in pages
+# of 10 with an offset, the same total on every client), a multiple-choice poll (3 answers each), a quiz (correct answers counted, the explanation), a
+# poll in the channel, a poll where everybody changes the vote at the same instant (revote), everybody retracts, the poll is closed with votes pending
+# (a vote after the close is refused), and the owner's own vote. Every client reads the same final numbers.
+me > AID
+supergroup new Poll213 voters > SG
+channel username $SG poll213sg
+channel new Poll213Ch > CH
+channel username $CH poll213ch
+echo --- batch V01 to V15
+repeat I 1 15
+account V@I:02@ +6570213@I:03@ --first V@I:02@ --retries 3
+sleep 1
+as V@I:02@ me > V@I:02@ID
+as V@I:02@ channel join @poll213sg
+as V@I:02@ channel join @poll213ch
+endrepeat
+repeat I 1 15
+as V@I:02@ call close {}
+endrepeat
+ctl restart
+sleep 4
+echo --- batch V16 to V30
+repeat I 16 30
+account V@I:02@ +6570213@I:03@ --first V@I:02@ --retries 3
+sleep 1
+as V@I:02@ me > V@I:02@ID
+as V@I:02@ channel join @poll213sg
+as V@I:02@ channel join @poll213ch
+endrepeat
+repeat I 16 30
+as V@I:02@ call close {}
+endrepeat
+ctl restart
+sleep 4
+echo --- batch V31 to V36
+repeat I 31 36
+account V@I:02@ +6570213@I:03@ --first V@I:02@ --retries 3
+sleep 1
+as V@I:02@ me > V@I:02@ID
+as V@I:02@ channel join @poll213sg
+as V@I:02@ channel join @poll213ch
+endrepeat
+echo --- the first 30 start again on their saved profiles (no login code needed)
+repeat I 1 30
+account V@I:02@ +6570213@I:03@ --retries 3
+sleep 2
+endrepeat
+repeat I 1 36
+as V@I:02@ open $SG
+as V@I:02@ history $SG 1
+endrepeat
+echo --- 1: public single-choice poll, 36 votes at the same instant (V01 to V12 A, V13 to V24 B, V25 to V36 C)
+poll $SG "Q1 who?" A B C --public > P1
+sleep 3
+repeat I 1 36
+as V@I:02@ history $SG 1
+endrepeat
+repeat I 1 12
+as V@I:02@ vote $SG $P1 0 &
+endrepeat
+repeat I 13 24
+as V@I:02@ vote $SG $P1 1 &
+endrepeat
+repeat I 25 36
+as V@I:02@ vote $SG $P1 2 &
+endrepeat
+sleep 12
+pollinfo $SG $P1
+expect re 36 voter
+expect re A: 12
+expect re B: 12
+expect re C: 12
+voters $SG $P1 0 5
+voters $SG $P1 0 5 --offset 5
+voters $SG $P1 0 5 --offset 10
+voters $SG $P1 0 5 --offset 12
+voters $SG $P1 1 50
+voters $SG $P1 2 50 --offset 6
+as V01 pollinfo $SG $P1
+as V01 expect re 36 voter
+as V18 pollinfo $SG $P1
+as V18 expect re 36 voter
+as V36 pollinfo $SG $P1
+as V36 expect re 36 voter
+echo --- 2: multiple choice, everybody votes for the first and the third
+poll $SG "Q2 many?" A B C D --public --multi > P2
+sleep 3
+repeat I 1 36
+as V@I:02@ history $SG 1
+endrepeat
+repeat I 1 36
+as V@I:02@ vote $SG $P2 0 2 &
+endrepeat
+sleep 12
+pollinfo $SG $P2
+expect re A: 36
+expect re C: 36
+expect re B: 0
+echo --- 3: a quiz, correct answer B, 20 right and 16 wrong
+poll $SG "Q3 quiz?" A B C --public --quiz 1 --explanation because B > P3
+sleep 3
+repeat I 1 36
+as V@I:02@ history $SG 1
+endrepeat
+repeat I 1 20
+as V@I:02@ vote $SG $P3 1 &
+endrepeat
+repeat I 21 36
+as V@I:02@ vote $SG $P3 0 &
+endrepeat
+sleep 12
+pollinfo $SG $P3
+as V01 pollinfo $SG $P3
+as V30 pollinfo $SG $P3
+echo --- 4: a poll in the channel
+# polls in a channel must be anonymous (the server says 400 "Non-anonymous polls can't be sent to channel chats")
+poll $CH "Q4 channel?" A B > P4
+sleep 3
+repeat I 1 36
+as V@I:02@ history $CH 1
+endrepeat
+repeat I 1 36
+as V@I:02@ vote $CH $P4 0 &
+endrepeat
+sleep 12
+pollinfo $CH $P4
+expect re 36 voter
+as V10 pollinfo $CH $P4
+echo --- 5: a revotable poll, everybody changes the vote at the same instant
+poll $SG "Q5 revote?" A B --public --revote > P5
+sleep 3
+repeat I 1 36
+as V@I:02@ history $SG 1
+endrepeat
+repeat I 1 36
+as V@I:02@ vote $SG $P5 0
+endrepeat
+sleep 3
+pollinfo $SG $P5
+repeat I 1 36
+as V@I:02@ vote $SG $P5 1 &
+endrepeat
+sleep 12
+pollinfo $SG $P5
+expect re B: 36
+expect re A: 0
+echo --- 6: everybody retracts, the owner votes, then the poll is closed with votes pending
+repeat I 1 36
+as V@I:02@ retract $SG $P5 &
+endrepeat
+sleep 10
+pollinfo $SG $P5
+expect re 0 voter
+vote $SG $P5 0
+stoppoll $SG $P5
+as V01 vote $SG $P5 1
+as V01 expect re error|closed
+pollinfo $SG $P5
+echo --- 7: a poll stopped while 36 votes are being sent
+poll $SG "Q7 race?" A B --public > P7
+sleep 3
+repeat I 1 36
+as V@I:02@ history $SG 1
+endrepeat
+repeat I 1 36
+as V@I:02@ vote $SG $P7 0 &
+endrepeat
+stoppoll $SG $P7
+sleep 12
+pollinfo $SG $P7
+as V05 pollinfo $SG $P7
+as V36 pollinfo $SG $P7
+echo --- the members read the closed poll later (TDLib asks again after 60 s) and a fresh device reads it at once
+sleep 70
+as V05 pollinfo $SG $P7
+as V36 pollinfo $SG $P7
+account V05b +6570213005
+as V05b chats
+as V05b open $SG
+as V05b history $SG 3
+as V05b pollinfo $SG $P7

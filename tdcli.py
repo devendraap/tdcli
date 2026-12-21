@@ -2867,12 +2867,17 @@ def cmd_stoppoll(rest):
 
 def cmd_voters(rest):
     p = rest.split()
+    voff = 0
+    if "--offset" in p and p.index("--offset") + 1 < len(p):
+        k = p.index("--offset")
+        voff = int(p[k + 1])
+        del p[k:k + 2]
     if len(p) < 3:
-        return out("usage: voters CHAT MSGID OPTION_INDEX [LIMIT]")
+        return out("usage: voters CHAT MSGID OPTION_INDEX [LIMIT] [--offset N]")
     chat = resolve_chat(p[0])
     if chat is not None:
         r = request({"@type": "getPollVoters", "chat_id": chat, "message_id": int(p[1]), "option_id": int(p[2]),
-                     "offset": 0, "limit": int(p[3]) if len(p) > 3 else 50})
+                     "offset": voff, "limit": int(p[3]) if len(p) > 3 else 50})
         if check(r):
             for v in r.get("voters", []):
                 vid = v.get("voter_id", {})
@@ -4257,7 +4262,7 @@ def member_line(m):
     return "%s  %s  %s%s" % (uid, user_name(uid) if mid.get("user_id") else "chat", STATUS_NAME(st), extra)
 
 
-def list_members(chat, kind="recent", limit=200):
+def list_members(chat, kind="recent", limit=200, offset=0):
     k, t = chat_kind(chat)
     if k is None:
         return
@@ -4287,7 +4292,7 @@ def list_members(chat, kind="recent", limit=200):
     if flt["@type"] in ("supergroupMembersFilterSearch", "supergroupMembersFilterBanned",
                         "supergroupMembersFilterRestricted", "supergroupMembersFilterContacts"):
         flt["query"] = kind.partition(":")[2]
-    r = request({"@type": "getSupergroupMembers", "supergroup_id": t["supergroup_id"], "filter": flt, "offset": 0,
+    r = request({"@type": "getSupergroupMembers", "supergroup_id": t["supergroup_id"], "filter": flt, "offset": offset,
                  "limit": limit})
     if check(r):
         for m in r.get("members", []):
@@ -4296,12 +4301,12 @@ def list_members(chat, kind="recent", limit=200):
 
 
 def cmd_members(rest):
-    p = shlex.split(rest)
+    p, o = split_opts(shlex.split(rest), {"--offset": 1, "--limit": 1})
     if not p:
-        return out("usage: members CHAT [recent|admins|banned|restricted|bots|contacts|search:QUERY]")
+        return out("usage: members CHAT [recent|admins|banned|restricted|bots|contacts|search:QUERY] [--offset N] [--limit N]")
     chat = resolve_chat(p[0])
     if chat is not None:
-        list_members(chat, p[1] if len(p) > 1 else "recent")
+        list_members(chat, p[1] if len(p) > 1 else "recent", int(o.get("--limit", 200)), int(o.get("--offset", 0)))
 
 
 def cmd_member(rest):
@@ -7700,6 +7705,11 @@ def cmd_seqcheck(rest):
         from_id = min(m["id"] for m in batch)
     msgs.sort(key=lambda m: m["id"])
     bad = []
+    stuck = [m for m in msgs if m.get("sending_state")]   # sweep 6B: a message that is still pending or failed in this client
+    for m in stuck:
+        bad.append("%s message %s is still `%s` here: %r" % ("pending" if m["sending_state"].get("@type") == "messageSendingStatePending" else "failed",
+                                                               m["id"], m["sending_state"].get("@type"),
+                                                               ((m.get("content") or {}).get("text") or {}).get("text", "")[:40]))
     for pre in prefixes:
         nums = []
         for m in msgs:
@@ -8155,6 +8165,139 @@ def setup_readline():
     except OSError:
         pass
     return lambda: readline.write_history_file(hist)
+
+
+# -- sweep 6B helpers (row 265) -----------------------------------------------------------------------------------------
+
+def cmd_botapi(rest):
+    """botapi TOKEN METHOD [JSON]: one call of the node's Bot API listener ($TDCLI_BOTAPI_URL, default http://127.0.0.1:8453; the node needs
+    HORN_NODE_BOT_API_LISTEN). Prints `botapi STATUS BODY` (body cut at 30000 characters)."""
+    import urllib.request
+    import urllib.error
+    p = rest.split(None, 2)
+    if len(p) < 2:
+        return out("usage: botapi TOKEN METHOD [JSON]   (the Bot API listener of the node: $TDCLI_BOTAPI_URL, default http://127.0.0.1:8453)")
+    base = os.environ.get("TDCLI_BOTAPI_URL", "http://127.0.0.1:8453")
+    body = p[2].encode() if len(p) > 2 else None
+    rq = urllib.request.Request("%s/bot%s/%s" % (base, p[0], p[1]), data=body, method="POST" if body else "GET")
+    if body:
+        rq.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(rq, timeout=30) as r:
+            code, text = r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        code, text = e.code, e.read().decode("utf-8", "replace")
+    except OSError as e:
+        return out("error botapi: %s" % e)
+    out("botapi %s %s" % (code, text.strip()[:30000] or "-"))
+
+
+COMMANDS["botapi"] = cmd_botapi
+
+
+def cmd_answerinlinegen(rest):
+    """answerinlinegen QUERYID COUNT [--start N] [--next OFFSET] [--cache S] [--personal] [--idlen N] [--same-id]: answer an inline query with COUNT generated
+    article results (ids g<start>.., titles `Result k`); --idlen pads an id to N bytes, --same-id gives every result the id `dup` (a bot account)."""
+    try:
+        p, o = split_opts(shlex.split(rest), {"--start": 1, "--next": 1, "--cache": 1, "--personal": 0, "--idlen": 1, "--same-id": 0})
+    except ValueError as e:
+        return out(str(e))
+    if len(p) != 2 or not p[1].isdigit():
+        return out("usage: answerinlinegen QUERYID COUNT [--start N] [--next OFFSET] [--cache S] [--personal] [--idlen N] [--same-id]   (a bot account)")
+    first, results = int(o.get("--start", 1)), []
+    for k in range(first, first + int(p[1])):
+        rid = "dup" if o.get("--same-id") else "g%d" % k
+        if o.get("--idlen"):
+            rid = rid.ljust(int(o["--idlen"]), "x")
+        results.append({"@type": "inputInlineQueryResultArticle", "id": rid, "url": "", "title": "Result %d" % k, "description": "",
+                        "thumbnail_url": "", "thumbnail_width": 0, "thumbnail_height": 0,
+                        "input_message_content": {"@type": "inputMessageText", "text": ftext("text of result %d" % k)}})
+    check(request({"@type": "answerInlineQuery", "inline_query_id": p[0], "is_personal": bool(o.get("--personal")), "button": None,
+                   "results": results, "cache_time": int(o.get("--cache", 0)), "next_offset": o.get("--next", "")}),
+          "answered inline query with %d result(s)" % len(results))
+
+
+COMMANDS["answerinlinegen"] = cmd_answerinlinegen
+
+
+def cmd_botcommandsgen(rest):
+    """botcommandsgen COUNT [--scope S] [--lang L]: set COUNT generated commands (cmd1 to cmdN) for a scope (a bot account; the list limit of Telegram is 100)."""
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--scope": 1, "--lang": 1})
+    if len(p) != 1 or not p[0].isdigit():
+        return out("usage: botcommandsgen COUNT [--scope S] [--lang L]   (a bot account)")
+    scope = command_scope(o.get("--scope", "default"))
+    if scope is None:
+        return
+    cmds = [{"@type": "botCommand", "command": "cmd%d" % k, "description": "generated command %d" % k} for k in range(1, int(p[0]) + 1)]
+    check(request({"@type": "setCommands", "scope": scope, "language_code": o.get("--lang", ""), "commands": cmds}), "commands set: %d" % len(cmds))
+
+
+COMMANDS["botcommandsgen"] = cmd_botcommandsgen
+
+
+EVENT_FILTERS = ("message_edits", "message_deletions", "message_pins", "member_joins", "member_leaves", "member_invites", "member_promotions",
+                 "member_restrictions", "info_changes", "setting_changes", "invite_link_changes", "video_chat_changes", "forum_changes")
+
+
+def cmd_eventlog(rest):
+    """eventlog CHAT [N] [--query Q] [--from EVENT_ID] [--user ID]... [--filter NAME]... [--all]: the admin log of a channel or supergroup with the
+    options of getChatEventLog (filters: %s); one line per event `id=N TIME ACTION user=ID detail`; --all pages with from_event_id until the log ends
+    (N is then the page size, at most 100) and prints the total.""" % ", ".join(EVENT_FILTERS)
+    try:
+        p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--query": 1, "--from": 1, "--user": 1, "--filter": 1, "--all": 0}, repeat=("--user", "--filter"))
+    except ValueError as e:
+        return out(str(e))
+    if not p:
+        return out("usage: eventlog CHAT [N] [--query Q] [--from EVENT_ID] [--user ID]... [--filter NAME]... [--all]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    flt = None
+    if o.get("--filter"):
+        bad = [f for f in o["--filter"] if f not in EVENT_FILTERS]
+        if bad:
+            return out("unknown filter %s (filters: %s)" % (bad[0], " ".join(EVENT_FILTERS)))
+        flt = {"@type": "chatEventLogFilters"}
+        flt.update({f: f in o["--filter"] for f in EVENT_FILTERS})
+    limit = int(p[1]) if len(p) > 1 else 20
+    from_id, total, seen = int(o.get("--from", 0)), 0, set()
+    while True:
+        r = request({"@type": "getChatEventLog", "chat_id": chat, "query": o.get("--query", ""), "from_event_id": from_id, "limit": limit,
+                     "filters": flt, "user_ids": [int(u) for u in (o.get("--user") or [])]})
+        if not check(r):
+            return
+        evs = [e for e in (r.get("events") or []) if e["id"] not in seen]
+        for e in evs:
+            seen.add(e["id"])
+            act = {k: v for k, v in e["action"].items() if k != "@type"}
+            out("id=%s %s %s user=%s %s" % (e["id"], time.strftime("%H:%M:%S", time.localtime(e["date"])), e["action"]["@type"][len("chatEventAction"):] if e["action"]["@type"].startswith("chatEventAction") else e["action"]["@type"],
+                                            (e.get("member_id") or {}).get("user_id"), json.dumps(act, ensure_ascii=False)[:140] if act else ""))
+        total += len(evs)
+        if not o.get("--all") or not evs:
+            break
+        from_id = min(e["id"] for e in evs)
+    out("%d event(s)" % total)
+    publish("count", total)
+
+
+COMMANDS["eventlog"] = cmd_eventlog
+
+
+def cmd_cell(rest):
+    """cell a|b|any: choose the cell (edge) where the NEXT connections of this process go (tests/run_cells.sh: the forwarder of two cells reads
+    $TDCLI_RUN_DIR/lb.target at every new connection). Accounts sign up and sign in on the chosen cell, an open client keeps its connection."""
+    d = os.environ.get("TDCLI_RUN_DIR")
+    w = rest.strip()
+    if not d or not os.path.isdir(d) or not os.path.exists(os.path.join(d, "lb.target")):
+        return out("cell: no two-cell runner (tests/run_cells.sh)")
+    if w not in ("a", "b", "any"):
+        return out("usage: cell a|b|any")
+    with open(os.path.join(d, "lb.target"), "w") as fh:
+        fh.write(w + "\n")
+    out("cell: new connections go to %s" % w)
+
+
+COMMANDS["cell"] = cmd_cell
 
 
 def main():

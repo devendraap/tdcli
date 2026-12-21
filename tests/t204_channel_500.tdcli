@@ -1,0 +1,66 @@
+# phone: +6570020401
+# timeout: 1500
+# Row 265 sweep 6B: a channel with 500 posts. The owner posts 500 (one per line, in order); a member who joins afterwards and a fresh device of the owner
+# read it all backward in pages (seqcheck), forward pages from an old id with a negative offset, the view counts of the newest posts, a range of 100
+# deleted at once (the gap in the middle of the paging), a post pinned in the middle, the search for one word across the 500, and edits of the first and
+# the last post. The same posts are then read in the channel's `members`, `info` and `count` views.
+account B +6570020402 --first Bob
+account C +6570020403 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570020402
+open +6570020403
+channel new Posts204 five hundred > CH
+channel username $CH posts204pub
+repeat N 1 500
+send $CH post @N@ > P@N@
+endrepeat
+as B channel join @posts204pub
+sleep 3
+echo --- 1: B reads the 500 backward in pages
+as B open $CH
+as B seqcheck $CH post 500
+as B count $CH
+echo --- 2: forward pages of B from post 100: 100 messages around and after
+as B history $CH 100 --from-id $P100 --offset -99
+as B history $CH 100 --from-id $P300 --offset -99
+as B history $CH 50 --from-id $P500 --offset -49
+as B history $CH 5 --from-id $P1 --offset -4
+echo --- 3: a fresh device of the owner
+account A2 +6570020401
+as A2 chats
+as A2 open $CH
+as A2 seqcheck $CH post 500
+# TC-183 (open, see t217): the owner's fresh device reads only 200, 301 and 400 of the 500 posts in its first reads (seqcheck FAILED lines); the numbers are printed, not asserted
+as A2 history $CH 600 --all
+as A2 seqcheck $CH post 500
+echo --- 4: views of the newest posts and the count
+as B views $CH $P500
+as C channel join @posts204pub
+as C views $CH $P500
+views $CH $P500
+echo --- 5: delete 200 to 299, paging over the gap
+delete $CH $P200-$P299
+sleep 2
+as B history $CH 100 --from-id $P310 --offset 0
+as B history $CH 5 --from-id $P300 --offset -2
+as B history $CH 5 --from-id $P200 --offset -2
+as B history $CH 5 --from-id $P199 --offset -2
+as B count $CH
+echo --- 6: pin the middle post, search a rare word, edit the first and the last
+pin $CH $P250
+pin $CH $P350
+as B pinned $CH
+send $CH needle204 in the middle of nothing > NEEDLE
+send $CH post 501 > P501
+as B search $CH needle204
+as B expect needle204
+edit $CH $P1 post 1 edited
+edit $CH $P501 post 501 edited
+sleep 1
+as B message $CH $P1
+as B expect edited
+echo --- 7: the member list and info after it all
+channel members $CH recent
+channel info $CH

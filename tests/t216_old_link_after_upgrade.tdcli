@@ -1,0 +1,58 @@
+# phone: +6570021601
+# timeout: 600
+# Row 265 sweep 6B (found by t208): a user who joins a migrated supergroup with the invite link that was made for the BASIC group before the upgrade.
+# The join works (the member count grows) but his `getFullChannel` fails with 500 INTERNAL (TDLib retries 5 times in 20 s and `info` ends with
+# "timeout waiting for getSupergroupFullInfo"). Cases: the old link of the basic group, a link made by an admin, a link with a limit, a link that
+# needs approval, and a link made after the upgrade (control).
+account B +6570021602 --first Bob
+account C +6570021603 --first Cy
+account D +6570021604 --first Dan
+account E +6570021605 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+open +6570021602
+group new Link216 $BID > BG
+as B open $BG
+channel invite $BG
+capture L1 re invite link: (\S+)
+channel invite $BG 0 5
+capture L2 re invite link: (\S+)
+echo --- 1: the old link before the upgrade works for a basic group
+as C channel joinlink $L1
+as C expect joined
+as C info $BG
+echo --- 2: upgrade
+group upgrade $BG
+capture SG re upgraded: supergroup chat (-?\d+)
+sleep 3
+echo --- 2b: members of the basic group before the upgrade and the owner read the full supergroup
+as C info $SG
+as C channel info $SG
+as B info $SG
+info $SG
+echo --- 2c: control, a supergroup that was never a basic group: a new joiner reads its full chat
+supergroup new Plain216 plain > PG
+channel invite $PG
+capture PL re invite link: (\S+)
+as D channel joinlink $PL
+as D info $PG
+as D channel info $PG
+echo --- 3: a link made after the upgrade
+channel invite $SG
+capture L3 re invite link: (\S+)
+as D channel joinlink $L3
+as D expect joined
+as D info $SG
+as D expect re supergroup
+echo --- 4: E uses the old link of the basic group
+as E channel joinlink $L2
+as E expect re joined|error
+sleep 1
+as E info $SG
+as E channel info $SG
+echo --- 5: TC-182 (open, server): the node answered getFullChannel with INTERNAL; the fix turns the last line round (0 calls)
+calls error:INTERNAL
+expect re [1-9][0-9]* call
