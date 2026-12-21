@@ -29,7 +29,10 @@ expect Ctc1
 echo --- a device that signs in now reads the saved count from the server (TDLib keeps the old count of a device that was already running)
 account A3 +6570017701
 as A3 call getImportedContactCount {}
-as A3 expect re "count": 5
+as A3 expect re "count": 498
+as A3 call clearImportedContacts {}
+as A3 call getImportedContactCount {}
+as A3 expect re "count": 0
 echo --- a second device reads the same list
 as A2 chats
 sleep 2

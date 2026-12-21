@@ -18,21 +18,22 @@ as V4 me > V4ID
 as V5 me > V5ID
 as V6 me > V6ID
 me > AID
-open +6570018102
-open +6570018103
-open +6570018104
-open +6570018105
-open +6570018106
-open +6570018107
-echo --- A shares a group with every viewer so that everybody knows everybody; the contacts of A are V1, V4, V5
-group new Know181 $V1ID $V2ID $V3ID $V4ID $V5ID $V6ID > G
-as V6 wait * group created 10
-contact addid $V1ID One
-contact addid $V4ID Four
-contact addid $V5ID Five
-as V1 contact addid $AID Alice
-as V4 contact addid $AID Alice
-as V5 contact addid $AID Alice
+echo --- every viewer knows A from a group that he makes (an `open +PHONE` by A would make a contact of him); V1, V4, V5 are A's contacts by phone import
+as V3 open +6570018101
+as V3 group new Know181c $AID > G
+wait * group created 10
+as V6 open +6570018101
+as V6 group new Know181f $AID > G6
+wait * group created 10
+as V2 open +6570018101
+as V2 group new Know181b $AID > G2
+wait * group created 10
+contact add +6570018102 One
+contact add +6570018105 Four
+contact add +6570018106 Five
+as V1 contact add +6570018101 Alice
+as V4 contact add +6570018101 Alice
+as V5 contact add +6570018101 Alice
 birthdate 1990-05-17
 setbio bio of A 181
 online on

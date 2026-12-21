@@ -95,7 +95,8 @@ Service and media messages print as text: `* added: Bob`, `* title changed to 'X
 Options of a command come before the text (`send`, `reply`, `edit`) or anywhere after the path (files). `help COMMAND`
 shows each command's usage.
 
-* Text: `send CHAT [--md|--html] [--silent] [--protect] [--nopreview] [--entity TYPE:OFFSET:LENGTH[:ARG]]... TEXT`.
+* Text: `send CHAT [--md|--html] [--silent] [--protect] [--nopreview] [--cleardraft] [--entity TYPE:OFFSET:LENGTH[:ARG]]... TEXT`. `--cleardraft` sets `clear_draft` of
+  `inputMessageText` (a real app clears the draft of the chat with the send; TDLib leaves it unless asked, so `send` and `reply` without the option keep a draft).
   `--md` (MarkdownV2) and `--html` go through `parseTextEntities`. `--entity` adds explicit entities: `bold italic
   underline strike spoiler code pre[:LANG] quote expandable mention hashtag cashtag url email phone botcommand
   textlink:URL mentionname:USER_ID customemoji:ID`. TDLib drops custom emoji entities of a non-Premium account.
@@ -386,7 +387,7 @@ flood waits (t141), edits and deletes across two devices (t142), file references
 * `# second: FILE PHONE` in the header of a script starts a second tdcli process (`tests/p*.tdcli`) beside it; `barrier NAME COUNT`, `share NAME VALUE`
   and `await NAME` synchronise the two so that two users really act at the same instant. `# timeout: SECONDS` sets the time a script may run.
 * `cmpfiles A B` compares two files by sha256; `download` captures the path (`download ID > PATH`); `mkfile` takes up to 2048 MB.
-* `repeat NAME FROM TO` ... `endrepeat` unrolls the lines between them in a script file (`@NAME@`, `@NAME:3@` zero-padded, `@NAME+10@`; no nesting); `copyfile SRC DST`, `mkzero PATH BYTES [zeros|line|csv]` (a file that compresses well),
+* `repeat NAME FROM TO` ... `endrepeat` unrolls the lines between them in a script file (`@NAME@`, `@NAME:3@` zero-padded, `@NAME+10@`; no nesting); `copyfile SRC DST`, `mkzero PATH BYTES [zeros|line|csv]` (a file that compresses well), `mkrandom PATH BYTES` (exactly BYTES incompressible bytes: part and big-file boundaries),
   `seqcheck CHAT PREFIX,PREFIX COUNT` (texts `PREFIX NNN` all there, once, in order) and `tdlog REGEX` (lines of the TDLib log, `--verbosity 4`) are test helpers; `account NAME PHONE --retries N` tries a login again when the node is busy;
   `# logins: N` in a script header tells `run_all.sh` how many logins the script makes when it unrolls them itself.
 * One node allows about 20 logins per IP per hour and 20 new connections per 10 s per IP (TC-63, TC-75): a script with more than 18 accounts fails to log
@@ -515,3 +516,16 @@ Row 263 (2026-12-17):
   scheduled messages, translations, statistics and boosts (unchanged from the lists above).
 * Cells, moves, the visiting login, the QR hop and polls across cells need no command: a client sees the same requests
   (`poll`, `vote`, `auth qr`, `qrconfirm` work as before); only the node setup differs.
+
+## Row 265 sweep 6A (area A: messages, media, files, polls, search, privacy, account)
+
+New scripts `t168` to `t193` (nothing numbered `t194` and above from this sweep; B's are `t200` and up): edit chains and replies to gone messages (t168), search by every
+filter in pages of 3 (t169), poll kinds (t170), voice and video notes on three devices (t171), reaction limits (t172), dice values (t173), Saved Messages with many topics
+(t174), file sizes at the part edges (t175) and the 2000 MiB limit (t176, 10 minutes), 500 contacts (t177), a folder of 100 chats (t178), the effect of a terminated
+session (t179), an account deleted with things pending (t180), privacy keys read by fresh viewers (t181, t190), notifications and counters (t182), 30 drafts (t183),
+sticker lists (t184), the profile (t185), the two-step cycle with the recovery e-mail (t186), the same value set twice (t187), unread counters (t188), the limits of
+the app config against the server (t189), a blocked user in groups (t191), album operations (t192), contacts without a database (t193). Lessons for script writers:
+`open +PHONE` makes a contact of that user (the privacy rules of `contacts` then match him; let the viewer make the group with A instead); a send in `nowait` mode
+captures the local id, not the server id (use blocking sends when the id is used later); `forward A B 1-9999999` needs real ids (a range is read from the newest id
+down); the node limits 3 code requests per number and network a day (a fourth login of one number in a test is `PHONE_NUMBER_FLOOD`). The lock file of `run.sh` is
+polled every second and `run_all.sh` waits `TDCLI_BATCH_GAP` seconds between two batches, so that two sweepers sharing port 8443 alternate.

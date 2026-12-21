@@ -24,11 +24,11 @@ capture M10 re ids \[(?:\d+, ){9}(\d+)
 sleep 2
 as B history $AID 12
 as B call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":10}
-as B expect re "media_album_id": "[1-9]
+as B expect re "media_album_id": "-?[1-9]
 as B capture BM3 message
 echo --- the album as the author reads it
 call getMessage {"chat_id":$BID,"message_id":$M3}
-expect re "media_album_id": "[1-9]
+expect re "media_album_id": "-?[1-9]
 call getMessages {"chat_id":$BID,"message_ids":[$M1,$M2,$M3,$M10]}
 echo --- caption edits: the third changes, the first gets one
 editcaption $BID $M3 three edited
@@ -48,9 +48,10 @@ forward $BID $AID $M1 $M3 $M4 $M10 --nocaption
 forward $BID $BID $M1 $M3 $M4 $M10 --copy
 sleep 2
 history $G 8
-history $AID 12
+call getChatHistory {"chat_id":$G,"from_message_id":0,"offset":0,"limit":4}
+call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":8}
 echo --- three of the ten forwarded to B in one call
-forward $BID $BID $M4 $M10 $M3
+forward $BID $BID $M3 $M4 $M10
 sleep 2
 as B history $AID 4
 echo --- a reply to a member, a reaction on one, a pin of one

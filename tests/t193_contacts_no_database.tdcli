@@ -1,0 +1,31 @@
+# phone: +6570019301
+# env: TDCLI_NO_DB=1
+# timeout: 300
+# Row 265 sweep 6A: the imported contacts of a TDLib client without databases. It must read the saved contacts from the server (`contacts.getSaved`) before it
+# changes them, and the ids of its contacts (`contacts.getContactIDs`) when it syncs. A imports 5 unregistered numbers and B, `changeImportedContacts` replaces
+# them (the old ones are removed on the server), `getImportedContactCount` counts the saved ones, `clearImportedContacts` empties them, and a second client
+# that signs in afterwards reads the same list from the server. TDLib without a database asks for what it does not hold, so these calls reach the server.
+account B +6570019302 --first Bob
+account A2 +6570019301
+as B me > BID
+me > AID
+call importContacts {"contacts":[{"@type":"contact","phone_number":"+6570019302","first_name":"Bobby","last_name":"","vcard":"","user_id":0},{"@type":"contact","phone_number":"+65700193911","first_name":"N1","last_name":"","vcard":"","user_id":0},{"@type":"contact","phone_number":"+65700193912","first_name":"N2","last_name":"","vcard":"","user_id":0},{"@type":"contact","phone_number":"+65700193913","first_name":"N3","last_name":"","vcard":"","user_id":0},{"@type":"contact","phone_number":"+65700193914","first_name":"N4","last_name":"","vcard":"","user_id":0},{"@type":"contact","phone_number":"+65700193915","first_name":"N5","last_name":"","vcard":"","user_id":0}]}
+call getImportedContactCount {}
+call changeImportedContacts {"contacts":[{"@type":"contact","phone_number":"+65700193921","first_name":"M1","last_name":"","vcard":"","user_id":0},{"@type":"contact","phone_number":"+65700193922","first_name":"M2","last_name":"","vcard":"","user_id":0},{"@type":"contact","phone_number":"+65700193911","first_name":"N1 renamed","last_name":"","vcard":"","user_id":0}]}
+call getImportedContactCount {}
+sleep 1
+as A2 chats
+as A2 call getImportedContactCount {}
+as A2 call getContacts {}
+call clearImportedContacts {}
+call getImportedContactCount {}
+as A2 call getImportedContactCount {}
+contacts
+echo --- a screenshot of a photo with a timer (viewMessages with the source screenshot: messages.sendScreenshotNotification)
+sendphoto $BID tests/data/pic1.png --ttl 60 timed photo
+as B wait timed photo 10
+as B capture BTP message
+as B call viewMessages {"chat_id":$AID,"message_ids":[$BTP],"source":{"@type":"messageSourceScreenshot"},"force_read":true}
+sleep 2
+history $BID 4
+as B history $AID 4

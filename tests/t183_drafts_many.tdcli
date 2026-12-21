@@ -40,12 +40,14 @@ repeat N 1 30
 as A3 call getChat {"chat_id":$G@N@}
 as A3 expect re "text": "draft number @N@"
 endrepeat
+as A3 call createPrivateChat {"user_id":$AID,"force":false}
 as A3 call getChat {"chat_id":$AID}
 as A3 expect draft in saved messages
 echo --- a draft with entities and a reply
 send $BID message to answer > Q
 as B wait message to answer 10
 draft $BID --reply $Q --md *bold* draft
+sleep 2
 call getChat {"chat_id":$BID}
 expect re draft_message
 as A2 call getChat {"chat_id":$BID}

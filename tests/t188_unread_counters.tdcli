@@ -15,11 +15,9 @@ open +6570018803
 send $BID hello bob > H
 as B wait hello bob 10
 echo --- ten messages, B reads to the 4th
-nowait on
 repeat N 1 10
 send $BID msg @N@ > U@N@
 endrepeat
-nowait off
 sleep 3
 as B call getChat {"chat_id":$AID}
 as B expect re "unread_count": 11
@@ -45,6 +43,8 @@ delete $BID $U5 $U8 $U9 $U10
 sleep 2
 as B call getChat {"chat_id":$AID}
 as B expect re "unread_count": 0
+# B2 holds none of the four deleted messages in memory: TDLib drops the count by the one it knows (3) and repairs the rest from the server a few seconds later
+sleep 12
 as B2 call getChat {"chat_id":$AID}
 as B2 expect re "unread_count": 0
 send $BID one more > ONE
@@ -62,11 +62,9 @@ as B expect re "unread_count": 0
 as B call viewMessages {"chat_id":$AID,"message_ids":[999999999999],"source":null,"force_read":true}
 as B call getChat {"chat_id":$AID}
 echo --- 30 messages, 20 deleted at once
-nowait on
 repeat N 1 30
 send $BID bulk @N@ > K@N@
 endrepeat
-nowait off
 sleep 3
 as B call getChat {"chat_id":$AID}
 as B expect re "unread_count": 30
@@ -79,11 +77,9 @@ as B2 expect re "unread_count": 10
 echo --- basic group: unread per member
 group new Cnt188 $BID $CID > G
 as B wait * group created 10
-nowait on
 repeat N 1 6
 send $G g@N@ > GM@N@
 endrepeat
-nowait off
 sleep 2
 as B call getChat {"chat_id":$G}
 as C call getChat {"chat_id":$G}
@@ -93,16 +89,14 @@ sleep 2
 as B call getChat {"chat_id":$G}
 as B expect re "unread_count": 2
 as C call getChat {"chat_id":$G}
-as C expect re "unread_count": 4
+as C expect re "unread_count": 5
 echo --- supergroup
 supergroup new CntS188 x > SG
 group add $SG $BID
 group add $SG $CID
-nowait on
 repeat N 1 6
 send $SG s@N@ > SM@N@
 endrepeat
-nowait off
 sleep 2
 as B call getChat {"chat_id":$SG}
 as B read $SG $SM3

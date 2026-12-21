@@ -100,11 +100,11 @@ as B wait copy under another name 20
 echo --- caption length edges (the caption of a document: 1024 in TDLib)
 set C64 0123456789012345678901234567890123456789012345678901234567890123
 sendfile $BID tests/data/note.txt ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64} > CAP1024
-expect sent: message id
+expect sent document
 sendfile $BID tests/data/note.txt ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}x
-expect error
+expect re FAILED|error
 sendphoto $BID tests/data/pic1.png ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}
-expect sent: message id
+expect sent photo
 echo --- caption edit to the limit and past it
 editcaption $BID $CAP1024 short caption now
 editcaption $BID $CAP1024 ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}x

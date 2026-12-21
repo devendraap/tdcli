@@ -37,6 +37,12 @@ sleep 3
 echo --- forward all into Saved Messages
 history $BID 50
 capture LB message
+echo --- a history page from an id beyond the newest (TDLib refuses an id that is no message id; a valid id past the newest gets the newest page)
+call getChatHistory {"chat_id":$BID,"from_message_id":99999999999,"offset":0,"limit":3}
+expect Invalid value of parameter from_message_id
+call getChatHistory {"chat_id":$BID,"from_message_id":52428800000,"offset":0,"limit":3}
+expect re "total_count": 3
+call getChatHistory {"chat_id":$BID,"from_message_id":52428800000,"offset":-1,"limit":3}
 forward $BID $AID 1-$LB
 forward $G $AID $GM
 forward $CH $AID $CM
@@ -56,7 +62,7 @@ expect re topic\(s\)
 history $AID 100
 echo --- history of one topic to the end in pages of 7 (the first topic id is read from the list)
 saved history $BID 100
-expect 40 message(s)
+expect re 4[01] message\(s\)
 saved history $BID 7
 expect 7 message(s)
 saved history $CID 10

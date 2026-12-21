@@ -16,12 +16,13 @@ as P4 me > P4ID
 as P5 me > P5ID
 me > AID
 setusername tdcli_a190
-open +6570019002
-open +6570019003
-open +6570019004
-open +6570019005
-group new Know190 $P2ID $P4ID > G
-as P4 wait * group created 10
+echo --- P2 and P4 know A (they make the groups); P1 and P3 are imported by A with their phone numbers (`open +PHONE` would make a contact of every one)
+as P4 open +6570019001
+as P4 group new Know190 $AID > G
+wait * group created 10
+as P2 open +6570019001
+as P2 group new Know190b $AID > G2
+wait * group created 10
 contact add +6570019002 One
 contact addid $P2ID Two
 contact add +6570019004 Three
