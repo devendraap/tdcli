@@ -237,18 +237,17 @@ Checked and fine (no row): 25 edits of one message in a row (B reads each, the l
 poll, pinned and mention (group) in pages of 3 to the end, `count` equal to the search, `--from`, the second device reads the same numbers (a burst sent with `nowait` is only
 findable when its last message was sent: t169 waits for it); polls of 10 answers, an answer of 100 and 101 characters, a question of 255 and 256, a quiz with one and two correct
 answers, a public multi poll with three voters (retract, change, a vote past the options), hidden results until the close date, stop and vote, vote on a deleted poll;
-voice and video notes opened out of order on three devices (each device and the sender's devices learn only the opened ones; reading the history does not mark them; a timer voice
-note disappears); reactions: one per user (TDLib replaces, `setMessageReactions` is bots only), 5 reactors in pages of 2, `getMessageAddedReactions` offsets, a reaction the chat does
+voice and video notes opened out of order on three devices (each device and the sender's devices learn only the opened ones; reading the history does not mark them); reactions: one per user (TDLib replaces, `setMessageReactions` is bots only), 5 reactors in pages of 2, `getMessageAddedReactions` offsets, a reaction the chat does
 not allow `The reaction isn't available`, paid reactions refused locally; dice: every emoji 30 times, values 1-6, 1-6, 1-5, 1-5, 1-6 and 2-63, the sender and the receiver read the same
 values, `EMOTICON_INVALID` for a balloon, the variation selector forms accepted, a forwarded dice keeps its value and a copy rolls again, an edit is refused; Saved Messages with 5
 sources (the hidden-forward user is his own topic), pins of 5 topics and the sixth refused, a history from an id past the newest (TDLib refuses a number that is no message id);
-files of 524287 to 10485761 bytes (the big-file edge) up and down with equal sha256, the caption of 1024 characters and `MEDIA_CAPTION_TOO_LONG` for 1025 by edit; 500 contacts in one
+files of 524287 to 10485761 bytes (the big-file edge) and of 2000 MiB (4000 parts) up and down with equal sha256, 2000 MiB + 1 byte `FILE_PARTS_INVALID` (TDLib sends the 4001 parts, the server names the refusal, the chat goes on), the caption of 1024 characters and `MEDIA_CAPTION_TOO_LONG` for 1025 by edit; 500 contacts in one
 request; a folder of 100 chats and `The maximum number of included chats exceeded` for the 101st; terminated sessions are told at once (`authorizationStateLoggingOut` then closed),
 the others go on; privacy `contacts + deny` read by fresh viewers (phone, status, bio, birthdate: right for a contact, a denied contact, a stranger in a group and a stranger
 with nothing in common); notification mute edges (a 1 s mute ends, the largest value is "forever"), exceptions of 40 chats, `notify reset`; 30 drafts on two devices and on a
 fresh one, a draft survives a node restart, `drafts clear` reaches the other device; unread counters under deletes on the live and on a fresh device (a device that holds
-none of the deleted messages repairs its count some seconds later, TDLib); a profile with five photos in order, the name of 65 characters cut by TDLib, the bio of 71 cut
+only the last of four deleted messages drops its count by one and shows 3 instead of 0 until it reloads, TDLib; a message deleted that it received live is counted right); a profile with five photos in order, the name of 65 characters cut by TDLib, the bio of 71 cut
 by TDLib, `PHOTO_INVALID_DIMENSIONS` for 8000x8000, `PHOTO_CONTENT_TYPE_INVALID` for a text file; 5 pinned chats and the sixth refused (`The maximum number of pinned chats exceeded`,
 TDLib), the note of a contact of 128 and `CONTACT_NOTE_TOO_LONG` for 129, `QUOTE_TEXT_INVALID` for a quote that is not part of the message; a blocked user in a common group
 (posts, replies, reacts and votes there as before; the private chat refuses him with `USER_IS_BLOCKED`); an album of 10 (one media id, caption on the third, edits, one member
-deleted, forwarded as a whole and in part, `Too many messages to send as an album` for 11, `Document can't be mixed with other media types`).
+deleted, forwarded as a whole and in part: every forward keeps the 4 messages in one new album id, `Too many messages to send as an album` for 11, `Document can't be mixed with other media types`).

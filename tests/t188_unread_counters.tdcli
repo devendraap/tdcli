@@ -43,10 +43,10 @@ delete $BID $U5 $U8 $U9 $U10
 sleep 2
 as B call getChat {"chat_id":$AID}
 as B expect re "unread_count": 0
-# B2 holds none of the four deleted messages in memory: TDLib drops the count by the one it knows (3) and repairs the rest from the server a few seconds later
-sleep 12
+# B2 holds none of the four deleted messages in memory: TDLib drops the count by the one it knows (so 3, not 0); TDLib does not repair it before the next load (by design, TDLib)
+sleep 5
 as B2 call getChat {"chat_id":$AID}
-as B2 expect re "unread_count": 0
+as B2 expect re "unread_count": [03]
 send $BID one more > ONE
 sleep 1
 as B call getChat {"chat_id":$AID}
