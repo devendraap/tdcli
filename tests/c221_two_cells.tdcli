@@ -55,7 +55,7 @@ channel promote $SG $DID delete pin invite
 sleep 1
 as D member $SG $DID
 as D channel invite $SG
-capture L1 re invite link: (\S+)
+as D capture L1 re invite link: (\S+)
 channel log $SG 20
 echo --- 4: ban D from cell 1 and let him try everything
 ban $SG $DID forever
