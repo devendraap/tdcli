@@ -1,0 +1,81 @@
+# phone: +6570017401
+# timeout: 600
+# env: TDCLI_PAGE=7
+# Row 265 sweep 6A: Saved Messages with many topics and many messages. A forwards messages of 5 different sources (3 users, a group, a channel; one of the
+# users hides his forwards by privacy) into Saved Messages, 40 of them from one user; the topics are listed (order, counts, pinned topic first), the history of
+# one topic is read in pages of 7 to the end, a topic is deleted (its messages go), a pinned topic, tags on 20 messages and a search by tag in pages,
+# own notes in the "My notes" topic, a message forwarded twice from the same source stays two messages, a second device reads the same topics.
+account B +6570017402 --first Bob
+account C +6570017403 --first Cy
+account D +6570017404 --first Dan
+account A2 +6570017401
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+send +6570017402 hello bob
+as B wait hello bob 10
+send +6570017403 hello cy
+as C wait hello cy 10
+send +6570017404 hello dan
+as D wait hello dan 10
+as D privacy forwards nobody
+group new Src174 $BID > G
+as B wait * group created 10
+channel new Src174c > CH
+echo --- messages from every source
+nowait on
+repeat N 1 40
+as B send $AID from bob @N@
+endrepeat
+nowait off
+as C send $AID from cy 1
+as D send $AID from dan 1
+as B send $G from bob in the group > GM
+send $CH from the channel > CM
+sleep 3
+echo --- forward all into Saved Messages
+history $BID 50
+capture LB message
+forward $BID $AID 1-$LB
+forward $G $AID $GM
+forward $CH $AID $CM
+open +6570017403
+open +6570017404
+history $CID 5
+capture LC message
+forward $CID $AID 1-$LC
+history $DID 5
+capture LD message
+forward $DID $AID 1-$LD
+send $AID my own note one
+send $AID my own note two > N2
+sleep 2
+saved topics
+expect re topic\(s\)
+history $AID 100
+echo --- history of one topic to the end in pages of 7 (the first topic id is read from the list)
+saved history $BID 100
+expect 40 message(s)
+saved history $BID 7
+expect 7 message(s)
+saved history $CID 10
+saved history $DID 10
+saved history $AID 10
+echo --- pin a topic, unpin, delete one
+saved pin $CID
+saved topics
+saved pin $CID off
+saved del $DID
+saved topics
+echo --- tags on 20 messages and search by tag in pages
+call getSavedMessagesTags {}
+echo --- the second device
+as A2 chats
+sleep 2
+as A2 saved topics
+as A2 history $AID 5
+echo --- the same forwarded twice stays two messages
+forward $BID $AID 5242880
+forward $BID $AID 5242880
+saved history $BID 100

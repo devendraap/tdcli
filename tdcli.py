@@ -79,7 +79,7 @@ Scripts       set NAME VALUE | vars | capture NAME [message|chat|user|file] | CO
               wait TEXT [SECONDS] | waitfor TYPE [SECONDS] | expect [-t SECONDS] [not|re] TEXT
               $NAME and ${NAME} expand in every later line ($$ is a dollar sign); a trailing ` &` runs a command in the
               background (`press ... &`, then answer as the bot)
-Testing       repeat NAME FROM TO ... endrepeat (script lines only; @NAME@, @NAME:3@, @NAME+10@) | probe [write] | mkfile PATH MB | copyfile SRC DST | mkzero PATH BYTES [KIND] | seqcheck CHAT PREFIXES COUNT | tdlog REGEX | cmpfiles A B | barrier N COUNT | share N V | await N | calls METHOD | ctl restart|kill9 [SECONDS] [--async] | ctl wait | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
+Testing       repeat NAME FROM TO ... endrepeat (script lines only; @NAME@, @NAME:3@, @NAME+10@) | probe [write] | mkfile PATH MB | mkrandom PATH BYTES | copyfile SRC DST | mkzero PATH BYTES [KIND] | seqcheck CHAT PREFIXES COUNT | tdlog REGEX | cmpfiles A B | barrier N COUNT | share N V | await N | calls METHOD | ctl restart|kill9 [SECONDS] [--async] | ctl wait | watch on|off | raw on|off | updates on|off|more|only TYPE... | timeout [SECONDS]
               nowait on|off | sleep SECONDS | echo TEXT | help [COMMAND|all] | quit
               (`expect` checks the last command's output of the account; a failed expect makes the exit status 1)
 """
@@ -2592,7 +2592,8 @@ def send_content(chat, content, reply=None, label="sent", options=None, markup=N
 
 
 SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1, "--kb": 1,
-             "--topic": 1, "--previewurl": 1, "--largepreview": 0, "--smallpreview": 0, "--previewabove": 0, "--rkb": 1}
+             "--topic": 1, "--previewurl": 1, "--largepreview": 0, "--smallpreview": 0, "--previewabove": 0, "--rkb": 1,
+             "--cleardraft": 0}
 
 
 def preview_options(o):
@@ -2611,6 +2612,8 @@ def text_message(chat, text, o, reply=None, label="sent"):
     if ft is None:
         return
     content = {"@type": "inputMessageText", "text": ft}
+    if o.get("--cleardraft"):      # a real app clears the draft of the chat with the send (messages.sendMessage flag clear_draft)
+        content["clear_draft"] = True
     if preview_options(o):
         content["link_preview_options"] = preview_options(o)
     send_content(chat, content, reply=reply, label=label, options=send_options(o),
@@ -2621,7 +2624,7 @@ def cmd_send(rest):
     ref, _, text = rest.partition(" ")
     chat = resolve_chat(ref) if ref else None
     if chat is None:
-        return out("usage: send CHAT [--md|--html] [--silent] [--protect] [--nopreview] "
+        return out("usage: send CHAT [--md|--html] [--silent] [--protect] [--nopreview] [--cleardraft] "
                    "[--entity T:OFF:LEN[:ARG]] TEXT") if not ref else None
     o, text = lead_opts(text, SEND_SPEC)
     if text.strip() or o.get("--entity"):
@@ -7624,6 +7627,24 @@ def cmd_copyfile(rest):
 
 
 COMMANDS["copyfile"] = cmd_copyfile
+
+
+def cmd_mkrandom(rest):
+    """mkrandom PATH BYTES: write a file of exactly BYTES pseudo-random bytes (incompressible; a test helper for part and big-file boundaries)."""
+    p = shlex.split(rest)
+    if len(p) != 2 or not p[1].isdigit() or int(p[1]) > 2 ** 31:
+        return out("usage: mkrandom PATH BYTES")
+    n = int(p[1])
+    os.makedirs(os.path.dirname(os.path.abspath(p[0])), exist_ok=True)
+    with open(p[0], "wb") as fh:
+        while n > 0:
+            c = min(n, 1024 * 1024)
+            fh.write(os.urandom(c))
+            n -= c
+    out("wrote %s: %s bytes" % (p[0], p[1]))
+
+
+COMMANDS["mkrandom"] = cmd_mkrandom
 
 
 def cmd_mkzero(rest):

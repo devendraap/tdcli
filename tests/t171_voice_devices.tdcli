@@ -1,0 +1,87 @@
+# phone: +6570017101
+# timeout: 400
+# Row 265 sweep 6A (row TCF5B): voice notes and video notes across devices. B has two devices (B and B2) and A has two (A and A2). Five voice notes and
+# three round videos are sent to B in a private chat; B2 signs in AFTER the sending, B opens the third voice note first (out of order), then the
+# first; B2 and the sender's devices must learn the opened ones and only those. Reading the history (`read`, `markread`) must not mark a voice
+# note as listened. A voice note with a timer (`--ttl`) is opened and its content disappears for everybody.
+account B +6570017102 --first Bob
+account A2 +6570017101
+as B me > BID
+me > AID
+send +6570017102 hello bob
+as B wait hello bob 10
+repeat N 1 5
+sendvoice $BID tests/data/song.mp3 3 > V@N@
+endrepeat
+repeat N 1 3
+sendvideonote $BID tests/data/clip.mp4 > N@N@
+endrepeat
+sleep 2
+echo --- B2 signs in after the sending and reads all eight as unread
+account B2 +6570017102
+as B2 chats
+sleep 2
+as B2 history $AID 20
+as B2 call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":20}
+as B2 expect re "is_listened": false
+as B2 expect not "is_listened": true
+as B2 expect re "is_viewed": false
+echo --- B reads the whole history: nothing is listened by that
+as B read $AID
+sleep 1
+as B2 call getMessage {"chat_id":$AID,"message_id":$V1}
+as B2 expect re "is_listened": false
+as B markread $AID
+sleep 1
+as B call getMessage {"chat_id":$AID,"message_id":$V3}
+as B expect re "is_listened": false
+echo --- B opens the third voice note, then the first and the second round video
+as B call openMessageContent {"chat_id":$AID,"message_id":$V3}
+sleep 2
+as B2 call getMessage {"chat_id":$AID,"message_id":$V3}
+as B2 expect re "is_listened": true
+as B2 call getMessage {"chat_id":$AID,"message_id":$V1}
+as B2 expect re "is_listened": false
+call getMessage {"chat_id":$BID,"message_id":$V3}
+expect re "is_listened": true
+call getMessage {"chat_id":$BID,"message_id":$V2}
+expect re "is_listened": false
+as A2 chats
+as A2 call getChatHistory {"chat_id":$BID,"from_message_id":0,"offset":0,"limit":20}
+as A2 expect re "is_listened": true
+as B call openMessageContent {"chat_id":$AID,"message_id":$V1}
+as B call openMessageContent {"chat_id":$AID,"message_id":$N2}
+sleep 2
+call getMessage {"chat_id":$BID,"message_id":$V1}
+expect re "is_listened": true
+call getMessage {"chat_id":$BID,"message_id":$N2}
+expect re "is_viewed": true
+call getMessage {"chat_id":$BID,"message_id":$N1}
+expect re "is_viewed": false
+as B2 call getMessage {"chat_id":$AID,"message_id":$N2}
+as B2 expect re "is_viewed": true
+echo --- opening twice, opening an own message, opening a deleted one
+as B call openMessageContent {"chat_id":$AID,"message_id":$V1}
+as B call openMessageContent {"chat_id":$AID,"message_id":$V5}
+as B call openMessageContent {"chat_id":$AID,"message_id":99999}
+call openMessageContent {"chat_id":$BID,"message_id":$V4}
+sleep 1
+as B call getMessage {"chat_id":$AID,"message_id":$V4}
+as B expect re "is_listened": false
+echo --- B signs in on a third device after everything: the same marks
+account B3 +6570017102
+as B3 chats
+sleep 2
+as B3 call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":20}
+sleep 2
+as B3 call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":20}
+as B3 expect re "is_listened": true
+echo --- a voice note with a timer
+sendvoice $BID tests/data/song.mp3 3 --ttl 5 > VT
+sleep 2
+as B capture BVT message
+as B call openMessageContent {"chat_id":$AID,"message_id":$BVT}
+sleep 8
+as B call getMessage {"chat_id":$AID,"message_id":$BVT}
+as B2 call getMessage {"chat_id":$AID,"message_id":$BVT}
+call getMessage {"chat_id":$BID,"message_id":$VT}

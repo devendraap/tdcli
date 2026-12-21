@@ -1,0 +1,73 @@
+# phone: +6570019101
+# timeout: 500
+# Row 265 sweep 6A: a blocked user in the places where he still meets A: a basic group and a supergroup that both belong to, a reply to A's message, a reaction
+# to it, a vote in A's poll, a forward of A's message, a mention of A, his edit and his delete of a message that A already received in the private chat
+# (A blocked him after it), the private chat history on both sides, `getBlockedMessageSenders` after a block from a second device of A, a block twice, an
+# unblock twice and the block of oneself. What a blocked user's private messages do is t156's.
+account B +6570019102 --first Bob
+account A2 +6570019101
+as B me > BID
+me > AID
+open +6570019102
+send $BID before the block > P1
+as B wait before the block 10
+as B send $AID bob message before the block > BP1
+wait bob message before the block 10
+capture BP1A message
+echo --- a basic group and a supergroup with both, then A blocks B
+group new Blk191 $BID > G
+as B wait * group created 10
+supergroup new BlkS191 x > SG
+group add $SG $BID
+poll $G "A poll?" yes no --public > PL
+as B wait <poll> 10
+send $G A message in the group > AM
+as B wait A message in the group 10
+as B capture BAM message
+block $BID
+expect re blocked|ok
+blocked
+echo --- the blocked user in the groups
+as B send $G still here, blocked > BG1
+wait still here, blocked 10
+as B reply $G $BAM a reply to A in the group
+wait a reply to A in the group 10
+as B react $G $BAM 👍
+sleep 1
+message $G $AM
+as B vote $G $PL 0
+sleep 1
+voters $G $PL 0
+as B send $SG hello in the supergroup > BS1
+wait hello in the supergroup 10
+as B send $G @nobody mention of A
+echo --- the blocked user forwards A's group message into the private chat with A
+as B forward $G $AID $BAM
+sleep 1
+history $BID 6
+expect not re forwarded
+echo --- the blocked user edits and deletes the message A received before the block
+as B edit $AID $BP1 bob edited after the block
+sleep 2
+history $BID 6
+as B delete $AID $BP1
+sleep 2
+history $BID 6
+echo --- A reads the private chat after the block; B cannot write to the chat
+as B send $AID write after the block
+as B expect re FAILED|error
+as B call getUserFullInfo {"user_id":$AID}
+echo --- the second device of A sees the block and unblocks it
+as A2 chats
+sleep 2
+as A2 blocked
+block $BID
+unblock $BID
+unblock $BID
+block $AID
+blocked
+as A2 blocked
+echo --- after the unblock B writes again, both sides read the group
+as B send $AID write after the unblock
+wait write after the unblock 10
+history $G 8

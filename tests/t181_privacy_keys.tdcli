@@ -1,0 +1,126 @@
+# phone: +6570018101
+# timeout: 700
+# Row 265 sweep 6A: privacy keys that the matrix tests of sweeps 4 and 5 left out (phone number, last seen, birthdate, profile audio, calls and peer-to-peer
+# calls as stored settings, private voice and video notes, new chats, gifts) read by viewers who read A for the first time after the rule is set (TDLib
+# keeps a full user for 60 s). Round 1: every key `nobody + allow V2`: V1 (A's contact), V2 (allowed), V3 (stranger). Round 2: `contacts + deny V4`: V4
+# (A's contact, denied), V5 (A's contact), V6 (stranger). A is online and has a birthdate. Then the settings are read back as the rule lists, a rule with
+# a user that A does not know, and rules that are refused (a rule list with the same user in allow and deny, empty rule lists, a bot rule).
+account V1 +6570018102 --first One
+account V2 +6570018103 --first Two
+account V3 +6570018104 --first Three
+account V4 +6570018105 --first Four
+account V5 +6570018106 --first Five
+account V6 +6570018107 --first Six
+as V1 me > V1ID
+as V2 me > V2ID
+as V3 me > V3ID
+as V4 me > V4ID
+as V5 me > V5ID
+as V6 me > V6ID
+me > AID
+open +6570018102
+open +6570018103
+open +6570018104
+open +6570018105
+open +6570018106
+open +6570018107
+echo --- A shares a group with every viewer so that everybody knows everybody; the contacts of A are V1, V4, V5
+group new Know181 $V1ID $V2ID $V3ID $V4ID $V5ID $V6ID > G
+as V6 wait * group created 10
+contact addid $V1ID One
+contact addid $V4ID Four
+contact addid $V5ID Five
+as V1 contact addid $AID Alice
+as V4 contact addid $AID Alice
+as V5 contact addid $AID Alice
+birthdate 1990-05-17
+setbio bio of A 181
+online on
+echo --- round 1: nobody + allow V2 for every key
+privacy phone nobody allow $V2ID
+privacy status nobody allow $V2ID
+privacy birthdate nobody allow $V2ID
+privacy bio nobody allow $V2ID
+privacy photo nobody allow $V2ID
+privacy voicemessages nobody allow $V2ID
+privacy calls nobody allow $V2ID
+privacy p2p nobody allow $V2ID
+privacy show
+echo --- V1, V2 and V3 read A (twice: the first answer of TDLib may come from what it learned in the group)
+as V1 call getUserFullInfo {"user_id":$AID}
+as V2 call getUserFullInfo {"user_id":$AID}
+as V3 call getUserFullInfo {"user_id":$AID}
+sleep 3
+as V1 call getUserFullInfo {"user_id":$AID}
+as V1 expect not bio of A 181
+as V1 expect not "day": 17
+as V1 call getUser {"user_id":$AID}
+as V1 expect re userStatusRecently|userStatusLastMonth|userStatusLastWeek|userStatusEmpty
+as V2 call getUserFullInfo {"user_id":$AID}
+as V2 expect bio of A 181
+as V2 expect re "day": 17
+as V2 call getUser {"user_id":$AID}
+as V2 expect userStatusOnline
+as V3 call getUserFullInfo {"user_id":$AID}
+as V3 expect not bio of A 181
+as V3 expect not "day": 17
+as V3 call getUser {"user_id":$AID}
+as V3 expect re userStatusRecently|userStatusLastMonth|userStatusLastWeek|userStatusEmpty
+echo --- round 2: contacts + deny V4
+privacy phone contacts deny $V4ID
+privacy status contacts deny $V4ID
+privacy birthdate contacts deny $V4ID
+privacy bio contacts deny $V4ID
+privacy photo contacts deny $V4ID
+privacy voicemessages contacts deny $V4ID
+privacy show
+as V4 call getUserFullInfo {"user_id":$AID}
+as V5 call getUserFullInfo {"user_id":$AID}
+as V6 call getUserFullInfo {"user_id":$AID}
+sleep 3
+as V4 call getUserFullInfo {"user_id":$AID}
+as V4 expect not bio of A 181
+as V4 call getUser {"user_id":$AID}
+as V4 expect re userStatusRecently|userStatusLastMonth|userStatusLastWeek|userStatusEmpty
+as V5 call getUserFullInfo {"user_id":$AID}
+as V5 expect bio of A 181
+as V5 call getUser {"user_id":$AID}
+as V5 expect userStatusOnline
+as V6 call getUserFullInfo {"user_id":$AID}
+as V6 expect not bio of A 181
+as V6 call getUser {"user_id":$AID}
+as V6 expect re userStatusRecently|userStatusLastMonth|userStatusLastWeek|userStatusEmpty
+echo --- voice and video notes to A: the key voicemessages (round 2: V4 denied, V5 contact, V6 stranger)
+as V4 sendvoice $AID tests/data/song.mp3 3
+as V5 sendvoice $AID tests/data/song.mp3 3
+as V6 sendvoice $AID tests/data/song.mp3 3
+as V4 sendvideonote $AID tests/data/clip.mp4
+as V5 sendvideonote $AID tests/data/clip.mp4
+as V6 send $AID plain text from a stranger
+echo --- new chats: only contacts may start a chat with A (V7 is new, V5 is a contact)
+call setNewChatPrivacySettings {"settings":{"@type":"newChatPrivacySettings","allow_new_chats_from_unknown_users":false,"incoming_paid_message_star_count":0}}
+as V6 send $AID second text from a stranger
+as V5 send $AID text from a contact
+call setNewChatPrivacySettings {"settings":{"@type":"newChatPrivacySettings","allow_new_chats_from_unknown_users":true,"incoming_paid_message_star_count":0}}
+call getNewChatPrivacySettings {}
+echo --- rule lists that are refused
+privacy phone all allow $V1ID deny $V1ID
+privacy status nobody deny $V2ID allow $V2ID
+call setUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowPhoneNumber"},"rules":{"@type":"userPrivacySettingRules","rules":[]}}
+call setUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowStatus"},"rules":{"@type":"userPrivacySettingRules","rules":[{"@type":"userPrivacySettingRuleAllowBots"}]}}
+call setUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowStatus"},"rules":{"@type":"userPrivacySettingRules","rules":[{"@type":"userPrivacySettingRuleAllowPremiumUsers"},{"@type":"userPrivacySettingRuleRestrictAll"}]}}
+call getUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowStatus"}}
+call setUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowProfileAudio"},"rules":{"@type":"userPrivacySettingRules","rules":[{"@type":"userPrivacySettingRuleAllowContacts"}]}}
+call getUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingShowProfileAudio"}}
+call setUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingAutosaveGifts"},"rules":{"@type":"userPrivacySettingRules","rules":[{"@type":"userPrivacySettingRuleAllowContacts"}]}}
+call getUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingAllowUnpaidMessages"}}
+call getUserPrivacySettingRules {"setting":{"@type":"userPrivacySettingAllowPrivateVoiceAndVideoNoteMessages"}}
+privacy phone all
+privacy status all
+privacy birthdate all
+privacy bio all
+privacy photo all
+privacy voicemessages all
+privacy calls all
+privacy p2p contacts
+privacy show

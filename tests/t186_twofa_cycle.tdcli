@@ -1,0 +1,105 @@
+# phone: +6570018601
+# timeout: 600
+# node: HORN_NODE_PASSWORD_RESET_WAIT_SECS=8 HORN_NODE_FRESH_RESET_GUARD_SECS=0 HORN_NODE_NEW_LOGIN_NOTICE=1
+# Row 265 sweep 6A: the whole two-step cycle with a recovery e-mail, in the order a user lives it: set a password with a hint and an e-mail that is never
+# confirmed (the state keeps the pending address; a second `password set` with another address; the e-mail resent and cancelled), a wrong code ten times,
+# the confirmed e-mail, the change of the password (wrong old password five times, then right), the change of the hint only, a new recovery e-mail with the
+# old one replaced (the old address gets no code any more), a recovery by the e-mailed code on another device (with the wrong code first), the login with
+# the new password after the recovery, the removal of the password and the same password set again, `getPasswordState` read in each step, and a second
+# device that is signed in when the password changes (it stays signed in), a third that signs in with the old password (refused) and the new one.
+me > AID
+echo --- a password with an e-mail that nobody confirms
+password set pw1 first hint --email a186@example.org
+password show
+expect pending_email_code=a***@example.org
+password email code 000000
+expect error
+password email code 111111
+password email code 222222
+password show
+echo --- a resend inside 60 s is a flood wait of 60 s (TDLib waits it out, longer than the 20 s of tdcli); after 61 s the resend works
+sleep 61
+password email resend
+mailcode a186@example.org > C0
+password email code $C0
+expect recovery e-mail confirmed
+password show
+expect recovery_email=True
+password email get pw1
+expect a186@example.org
+echo --- six wrong codes for a new address: the code is burned, the next one is a flood wait
+sleep 61
+password email set pw1 d186@example.org
+password email code 000001
+password email code 000002
+password email code 000003
+password email code 000004
+password email code 000005
+password email code 000006
+password email code 000007
+password email cancel
+password show
+expect recovery_email=True
+echo --- the wrong password for the recovery e-mail
+password email get wrong
+expect error
+echo --- the password changed, wrong old passwords first
+password change wrong1 pw2
+expect error
+password change wrong2 pw2
+password change wrong3 pw2
+password change wrong4 pw2
+password change wrong5 pw2
+password change pw1 pw2 newhint
+expect has_password=True
+password show
+echo --- the hint only (the same password)
+password change pw2 pw2 hint again
+password show
+echo --- a second device that signs in with the password
+account D2 +6570018601 --manual
+as D2 auth code
+as D2 expect authorizationStateWaitPassword
+as D2 expect password hint 'hint again'
+as D2 auth password pw1
+as D2 expect error 400 PASSWORD_HASH_INVALID
+as D2 auth password pw2
+as D2 expect logged in as
+echo --- the password changes while D2 is signed in: D2 stays signed in
+password change pw2 pw3
+as D2 me
+as D2 expect re id
+as D2 sessions
+echo --- a new recovery address replaces the old one
+password email set pw3 c186@example.org
+mailcode c186@example.org > C2
+password email code $C2
+password email get pw3
+expect c186@example.org
+echo --- recovery on a third device: wrong code, then the right one, then a new password
+account D3 +6570018601 --manual
+as D3 auth code
+as D3 auth recover
+as D3 expect recovery code sent to c***@example.org
+sleep 1
+mailcode c186@example.org > C3
+as D3 auth recovercheck 000000
+as D3 expect error
+as D3 auth recovercheck $C3
+as D3 expect recovery code ok
+as D3 auth recoverwith $C3 pw4
+as D3 expect logged in as
+password show
+echo --- the old address gets no code
+mailcode a186@example.org > C4
+echo --- D2 is still signed in after the recovery; the old password is gone
+as D2 me
+echo --- the removal and the same password again
+password remove wrong
+expect error
+password remove pw4
+expect has_password=False
+password set pw4 once more
+expect has_password=True
+password show
+password remove pw4

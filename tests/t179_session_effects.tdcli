@@ -1,0 +1,62 @@
+# phone: +6570017901
+# timeout: 500
+# node: HORN_NODE_FRESH_RESET_GUARD_SECS=0
+# Row 265 sweep 6A: what a terminated session does to the device that holds it. A has three devices (A, D2, D3) and B talks to A. D2 is terminated by A
+# (`terminateSession`) while it is connected: it must be told that it is logged out (authorizationStateLoggedOut or a 401 at its next call); D3 goes
+# on; a message that B sends afterwards reaches A and D3 and is not delivered to D2; D2 signs in again (a new session, a fresh login code). A
+# second termination of the same id, of the id of the current session, `terminate all` while D3 sends, the list of sessions with the device name
+# and the flags, `logout` of D3 itself (it disappears from the list of A), and the session of a device that was logged out is not in the list of B.
+account B +6570017902 --first Bob
+account D2 +6570017901
+account D3 +6570017901
+as B me > BID
+me > AID
+send +6570017902 hello bob
+as B wait hello bob 10
+sessions
+as D2 sessions
+echo --- the ids of D2 and D3 in the list of A
+as D2 sessions
+as D2 capture S2 re ^(\d+)  tdcli \(current\)
+as D3 sessions
+as D3 capture S3 re ^(\d+)  tdcli \(current\)
+terminate $S2
+sleep 3
+sessions
+as D2 me
+as D2 send $BID from the terminated device
+as D2 expect error
+echo --- B writes: A and D3 get it, D2 does not
+as B send $AID after the termination of D2
+wait after the termination of D2 10
+as D3 wait after the termination of D2 10
+as D2 history $BID 3
+as D2 expect not after the termination of D2
+echo --- terminating the same id twice, and the current session
+terminate $S2
+expect error
+call terminateSession {"session_id":0}
+call terminateSession {"session_id":9223372036854775807}
+echo --- D3 sends while A terminates all other sessions
+as D3 send $BID from D3 before
+as B wait from D3 before 10
+terminate all
+sleep 2
+as D3 me
+as D3 send $BID from D3 after terminate all
+as D3 expect error
+as B history $AID 4
+as B expect not from D3 after terminate all
+sessions
+echo --- D2 signs in again with a new code and reads what it missed
+account D2b +6570017901
+as D2b chats
+sleep 2
+as D2b history $BID 6
+as D2b expect after the termination of D2
+sessions
+echo --- logout of a device removes it from the list of the others
+as D2b logout
+sleep 2
+sessions
+as B sessions

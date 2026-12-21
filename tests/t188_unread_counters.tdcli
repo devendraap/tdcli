@@ -1,0 +1,114 @@
+# phone: +6570018801
+# timeout: 400
+# Row 265 sweep 6A: unread counters kept right by the server under deletes, edits, partial reads and a fresh device. A sends 10 messages to B; B reads up to
+# the 4th; A deletes the 2nd (already read) and the 6th and 7th (unread) with revoke: B's unread count must go from 6 to 4 on the live device and the fresh device (B2,
+# which signs in afterwards) must read the same 4 and the same last_read ids; then A deletes ALL unread ones (the counter goes to 0), sends one more (1), B marks
+# the chat as unread and reads it again, B reads with an id past the newest, a read of an id of the other side's own message, a second chat with
+# 30 messages of which 20 are deleted, and the same checks in a basic group and a supergroup (where the count is per member).
+account B +6570018802 --first Bob
+account C +6570018803 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570018802
+open +6570018803
+send $BID hello bob > H
+as B wait hello bob 10
+echo --- ten messages, B reads to the 4th
+nowait on
+repeat N 1 10
+send $BID msg @N@ > U@N@
+endrepeat
+nowait off
+sleep 3
+as B call getChat {"chat_id":$AID}
+as B expect re "unread_count": 11
+as B read $AID $U4
+sleep 1
+as B call getChat {"chat_id":$AID}
+as B expect re "unread_count": 6
+echo --- A deletes one read and two unread messages for everybody
+delete $BID $U2
+delete $BID $U6 $U7
+sleep 2
+as B call getChat {"chat_id":$AID}
+as B expect re "unread_count": 4
+echo --- a fresh device reads the same
+account B2 +6570018802
+as B2 chats
+sleep 2
+as B2 call getChat {"chat_id":$AID}
+as B2 expect re "unread_count": 4
+as B2 call getChat {"chat_id":$AID}
+echo --- everything unread is deleted: 0
+delete $BID $U5 $U8 $U9 $U10
+sleep 2
+as B call getChat {"chat_id":$AID}
+as B expect re "unread_count": 0
+as B2 call getChat {"chat_id":$AID}
+as B2 expect re "unread_count": 0
+send $BID one more > ONE
+sleep 1
+as B call getChat {"chat_id":$AID}
+as B expect re "unread_count": 1
+echo --- marked unread, read again, read past the newest, read of an old id
+as B markunread $AID
+as B call getChat {"chat_id":$AID}
+as B expect re "is_marked_as_unread": true
+as B read $AID
+as B call getChat {"chat_id":$AID}
+as B expect re "is_marked_as_unread": false
+as B expect re "unread_count": 0
+as B call viewMessages {"chat_id":$AID,"message_ids":[999999999999],"source":null,"force_read":true}
+as B call getChat {"chat_id":$AID}
+echo --- 30 messages, 20 deleted at once
+nowait on
+repeat N 1 30
+send $BID bulk @N@ > K@N@
+endrepeat
+nowait off
+sleep 3
+as B call getChat {"chat_id":$AID}
+as B expect re "unread_count": 30
+delete $BID $K1 $K2 $K3 $K4 $K5 $K6 $K7 $K8 $K9 $K10 $K11 $K12 $K13 $K14 $K15 $K16 $K17 $K18 $K19 $K20
+sleep 2
+as B call getChat {"chat_id":$AID}
+as B expect re "unread_count": 10
+as B2 call getChat {"chat_id":$AID}
+as B2 expect re "unread_count": 10
+echo --- basic group: unread per member
+group new Cnt188 $BID $CID > G
+as B wait * group created 10
+nowait on
+repeat N 1 6
+send $G g@N@ > GM@N@
+endrepeat
+nowait off
+sleep 2
+as B call getChat {"chat_id":$G}
+as C call getChat {"chat_id":$G}
+as B read $G $GM3
+delete $G $GM1 $GM5
+sleep 2
+as B call getChat {"chat_id":$G}
+as B expect re "unread_count": 2
+as C call getChat {"chat_id":$G}
+as C expect re "unread_count": 4
+echo --- supergroup
+supergroup new CntS188 x > SG
+group add $SG $BID
+group add $SG $CID
+nowait on
+repeat N 1 6
+send $SG s@N@ > SM@N@
+endrepeat
+nowait off
+sleep 2
+as B call getChat {"chat_id":$SG}
+as B read $SG $SM3
+delete $SG $SM1 $SM5
+sleep 2
+as B call getChat {"chat_id":$SG}
+as B expect re "unread_count": 2
+as C call getChat {"chat_id":$SG}
+as C expect re "unread_count": 4

@@ -1,0 +1,132 @@
+# phone: +6570016901
+# timeout: 600
+# env: TDCLI_PAGE=3
+# Row 265 sweep 6A: search by every filter with pages of 3 read to the end, in a private chat and in a basic group. 7 messages of every kind are sent
+# (photo, video, document, audio, voice, url, animation, video note, poll, mention) from two senders, 4 are pinned; every filter is searched with
+# `--all` (pages of 3), counted with `count`, searched `--from` one sender and read in a second device (A2) that signs in after the sending.
+# The numbers of messages found must be equal in all three ways (search, count, history by hand).
+account B +6570016902 --first Bob
+account A2 +6570016901
+as B me > BID
+me > AID
+setusername tdcli_a169
+as B setusername tdcli_b169
+send +6570016902 hello bob
+as B wait hello bob 10
+group new Mix169 $BID > G
+nowait on
+repeat N 1 7
+send $BID photo @N@ url https://example.org/p@N@ @tdcli_b169 > X@N@
+sendphoto $BID tests/data/pic1.png photo @N@
+sendvideo $BID tests/data/clip.mp4 video @N@
+sendfile $BID tests/data/note.txt document @N@
+sendaudio $BID tests/data/song.mp3 audio @N@
+sendvoice $BID tests/data/song.mp3 3
+sendanimation $BID tests/data/silent.mp4 animation @N@
+sendvideonote $BID tests/data/clip.mp4
+poll $G poll @N@? yes no
+as B sendphoto $AID tests/data/pic3.jpg from bob photo @N@
+as B sendvideo $AID tests/data/clip.mp4 from bob video @N@
+as B send $AID from bob @tdcli_a169 mention @N@ https://example.org/b@N@
+endrepeat
+nowait off
+send $BID end of the burst
+as B send $AID end of bob's burst
+wait end of bob's burst 30
+as B wait end of the burst 30
+sleep 3
+echo --- in the private chat: every filter to the end
+search $BID --filter photo --all
+expect 14 match
+search $BID --filter video --all
+expect re 14 match
+search $BID --filter document --all
+expect 7 match
+search $BID --filter audio --all
+expect 7 match
+search $BID --filter voice --all
+expect 7 match
+search $BID --filter videonote --all
+expect 7 match
+search $BID --filter animation --all
+expect 7 match
+search $BID --filter url --all
+expect re 14 match
+search $BID --filter mention --all
+search $BID --filter unreadmention --all
+search $BID --filter photovideo --all
+search $BID --filter pinned --all
+search $BID --filter chatphoto --all
+echo --- count agrees with search
+count $BID photo
+count $BID video
+count $BID photovideo
+count $BID document
+count $BID audio
+count $BID voice
+count $BID videonote
+count $BID animation
+count $BID url
+count $BID mention
+count $BID pinned
+echo --- from one sender
+search $BID --filter photo --from $BID --all
+expect 7 match
+search $BID --filter photo --from $AID --all
+expect 7 match
+search $BID bob --from $BID --all
+echo --- text search with an offset and a limit
+search $BID video --limit 4
+search $BID video --limit 4
+capture V4 message
+search $BID video --limit 4 --from-id $V4
+search $BID video --limit 4 --from-id 1
+search $BID --filter video --limit 1
+echo --- the second device reads the same numbers
+as A2 chats
+sleep 2
+as A2 search $BID --filter photo --all
+as A2 search $BID --filter voice --all
+as A2 count $BID url
+echo --- the group: polls
+search $G --filter poll --all
+expect 7 match
+count $G poll
+as B search $AID bob --all
+echo --- pin four and search the pinned filter in pages of 3
+send $BID pin me 1 > Y1
+send $BID pin me 2 > Y2
+send $BID pin me 3 > Y3
+send $BID pin me 4 > Y4
+pin $BID $Y1
+pin $BID $Y2
+pin $BID $Y3
+pin $BID $Y4
+sleep 1
+search $BID --filter pinned --all
+expect 4 match
+count $BID pinned
+expect count: 4
+as B search $AID --filter pinned --all
+as B expect 4 match
+unpin $BID $Y2
+search $BID --filter pinned --all
+expect 3 match
+echo --- mentions in the group: B names A twice, one is read
+as B open $G
+as B send $G hello @tdcli_a169 first
+as B send $G hello @tdcli_a169 second
+as B send $G nothing here
+sleep 2
+search $G --filter mention --all
+expect 2 match
+search $G --filter unreadmention --all
+expect 2 match
+count $G unreadmention
+mentions $G
+readmentions $G
+sleep 1
+search $G --filter unreadmention --all
+expect 0 match
+search $G --filter mention --all
+expect 2 match

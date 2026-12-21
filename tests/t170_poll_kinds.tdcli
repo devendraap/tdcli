@@ -1,0 +1,107 @@
+# phone: +6570017001
+# timeout: 500
+# Row 265 sweep 6A: poll kinds that the earlier sweeps did not combine: 10 and 12 answers (poll_answer_count_max is 12 in TDLib), 13 refused,
+# question lengths (255 and 256), option lengths (100 and 101), duplicate options, a quiz with two correct answers, a quiz with an explanation of
+# 200 and 201 characters, a quiz explanation with entities, a multi-answer public poll with five voters (retract, change, vote for all options),
+# shuffle, hide-results-until-closes, a poll closed by close date and by period read by a second device, a vote on a closed poll, a vote on a
+# deleted poll, a vote with an index past the options and with a repeated index, a poll in a private chat (refused by TDLib), a poll forwarded.
+account B +6570017002 --first Bob
+account C +6570017003 --first Cy
+account D +6570017004 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570017002
+open +6570017003
+open +6570017004
+group new Poll170 $BID $CID $DID > G
+as B wait * group created 10
+echo --- 10 and 12 answers
+poll $G "Ten answers" a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 --public > P10
+expect poll: message id
+poll $G "Twelve answers" a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 --public > P12
+expect poll: message id
+poll $G "Thirteen answers" a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13
+expect error
+echo --- text lengths
+set Q255 qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+poll $G $Q255 x y
+poll $G ${Q255}q x y
+set O100 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+poll $G "Option of 100" $O100 b
+expect poll: message id
+poll $G "Option of 101" ${O100}o b
+expect error
+poll $G "Duplicate options" same same other
+poll $G "Empty option" a ""
+echo --- quiz with two correct answers
+poll $G "Quiz two right" a b c d --quiz 0,2 --explanation "a and c"
+poll $G "Quiz one right" a b c --quiz 1 --explanation "<b>b</b> is right" --html > Q1
+expect poll: message id
+as B wait Quiz one right 10
+as B vote $G $Q1 0
+as B expect voted: 0
+as B pollinfo $G $Q1
+as C vote $G $Q1 1
+as C pollinfo $G $Q1
+as C expect re explanation|Explanation|is right
+echo --- a public multi poll with three voters
+poll $G "Pick many" o0 o1 o2 o3 --public --multi --revote > PM
+as B wait Pick many 10
+as B vote $G $PM 0 1
+as C vote $G $PM 1 2 3
+as D vote $G $PM 0 1 2 3
+sleep 2
+voters $G $PM 1
+expect 3 voter(s) of option 1
+voters $G $PM 0
+expect 2 voter(s) of option 0
+as D retract $G $PM
+sleep 1
+voters $G $PM 3
+expect 1 voter(s) of option 3
+as C vote $G $PM 0
+sleep 1
+voters $G $PM 1
+expect 1 voter(s) of option 1
+as B vote $G $PM 9
+as B expect error
+as B vote $G $PM 0 0
+poll $G "No multi" a b c --public > PN
+as B wait No multi 10
+as B vote $G $PN 0 1
+as B expect error
+echo --- shuffle and hidden results
+poll $G "Shuffled" a b c d --shuffle > PS
+expect poll: message id
+poll $G "Hidden until it closes" a b --hide-results --public --close +8 > PH
+as B wait Hidden until it closes 10
+as B vote $G $PH 1
+as B pollinfo $G $PH
+sleep 9
+as B pollinfo $G $PH
+as B expect closed
+as C vote $G $PH 0
+as C expect error
+echo --- stop and vote, delete and vote
+poll $G "To be stopped" a b > PT
+as B wait To be stopped 10
+stoppoll $G $PT
+as B vote $G $PT 0
+as B expect error
+stoppoll $G $PT
+poll $G "To be deleted" a b > PD
+as B wait To be deleted 10
+as B capture BPD message
+delete $G $PD
+sleep 2
+as B vote $G $BPD 0
+as B expect error
+echo --- polls in a private chat are refused by TDLib; a poll forwarded keeps its voters
+poll $BID "Private poll" a b
+expect error
+forward $G $G $P10
+expect forwarded:
+sleep 1
+history $G 3

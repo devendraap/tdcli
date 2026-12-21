@@ -1,0 +1,114 @@
+# phone: +6570018301
+# timeout: 500
+# Row 265 sweep 6A: drafts. 30 drafts in 30 chats (private chats are one, groups the rest) and a second device that reads them all; a draft with entities,
+# with a reply to a message, with a reply to a message that is deleted later, 4096 and 4097 characters, a draft that a send removes, a draft that a send from the
+# OTHER device removes (the first device must see the removal), a draft cleared by an empty text, a draft in Saved Messages, a draft in a chat that is
+# then deleted, the chat list order after a draft (the draft date moves the chat), `drafts clear`, and the drafts after a restart of the node.
+account B +6570018302 --first Bob
+account A2 +6570018301
+as B me > BID
+me > AID
+send +6570018302 hello bob
+as B wait hello bob 10
+nowait on
+repeat N 1 30
+group new Dr183-@N@ $BID > G@N@
+endrepeat
+nowait off
+sleep 2
+echo --- 30 drafts on device 1
+repeat N 1 30
+draft $G@N@ draft number @N@
+endrepeat
+draft $BID draft to bob
+draft $AID draft in saved messages
+sleep 2
+echo --- the second device (signed in before the drafts) has all of them from the updates
+repeat N 1 30
+as A2 call getChat {"chat_id":$G@N@}
+as A2 expect re "text": "draft number @N@"
+endrepeat
+as A2 call getChat {"chat_id":$BID}
+as A2 expect draft to bob
+as A2 call getChat {"chat_id":$AID}
+as A2 expect draft in saved messages
+echo --- a device that signs in now reads them from the server
+account A3 +6570018301
+as A3 chats 40
+sleep 3
+repeat N 1 30
+as A3 call getChat {"chat_id":$G@N@}
+as A3 expect re "text": "draft number @N@"
+endrepeat
+as A3 call getChat {"chat_id":$AID}
+as A3 expect draft in saved messages
+echo --- a draft with entities and a reply
+send $BID message to answer > Q
+as B wait message to answer 10
+draft $BID --reply $Q --md *bold* draft
+call getChat {"chat_id":$BID}
+expect re draft_message
+as A2 call getChat {"chat_id":$BID}
+as A2 expect re bold
+echo --- the reply target is deleted
+delete $BID $Q
+sleep 2
+call getChat {"chat_id":$BID}
+echo --- 4096 and 4097 characters
+set T64 0123456789012345678901234567890123456789012345678901234567890123
+draft $G1 ${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}
+call getChat {"chat_id":$G1}
+draft $G1 ${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}${T64}x
+echo --- a send removes the draft (here and on the other device)
+draft $G2 about to be sent
+sleep 1
+send $G2 --cleardraft about to be sent
+sleep 2
+call getChat {"chat_id":$G2}
+expect not re draft_message
+as A2 call getChat {"chat_id":$G2}
+as A2 expect not re draft_message
+as A3 call getChat {"chat_id":$G2}
+as A3 expect not re draft_message
+echo --- the same send WITHOUT the clear flag leaves the draft (a draft is not a message)
+draft $G6 stays after a plain send
+sleep 1
+send $G6 plain send
+sleep 2
+call getChat {"chat_id":$G6}
+expect re draft_message
+echo --- a send from the other device removes the draft of the first device
+draft $G3 typed on device one
+sleep 2
+as A2 chats 40
+as A2 send $G3 --cleardraft sent from device two
+sleep 3
+call getChat {"chat_id":$G3}
+expect not re draft_message
+echo --- an empty text clears a draft; a draft in a chat that is deleted
+draft $G4
+sleep 1
+as A2 call getChat {"chat_id":$G4}
+as A2 expect not re draft_message
+draft $G5 draft in a chat I leave
+group leave $G5
+deletechat $G5
+call getChat {"chat_id":$G5}
+echo --- the chat list order follows the draft date
+draft $G30 the newest draft moves this chat
+sleep 1
+chats 5
+echo --- drafts survive a restart of the node
+ctl restart 2
+sleep 3
+as A2 chats 40
+sleep 2
+as A2 call getChat {"chat_id":$G10}
+as A2 expect re "text": "draft number 10"
+echo --- drafts clear
+drafts clear
+sleep 2
+as A2 call getChat {"chat_id":$G10}
+as A2 expect not re draft_message
+as A3 call getChat {"chat_id":$G11}
+as A3 expect not re draft_message

@@ -1,0 +1,128 @@
+# phone: +6570018701
+# timeout: 400
+# Row 265 sweep 6A: the same value set twice. A real server answers `*_NOT_MODIFIED` for most of these and TDLib turns a known NOT_MODIFIED into success
+# (the list of names it knows is in td/telegram: MESSAGE_NOT_MODIFIED, CHAT_NOT_MODIFIED, USERNAME_NOT_MODIFIED, CHAT_ABOUT_NOT_MODIFIED, LINK_NOT_MODIFIED,
+# RIGHTS_NOT_MODIFIED, TOPIC_NOT_MODIFIED, PINNED_TOPIC_NOT_MODIFIED); another name for the same situation would reach the user as an error. Each request
+# is sent twice here and both answers must be `ok` (an error line is a finding unless TDLib itself refuses before the server). The call log of the node
+# (`calls error:...`) names the server's error of each request.
+account B +6570018702 --first Bob
+as B me > BID
+open +6570018702
+me > AID
+send $BID hello bob > M1
+as B wait hello bob 10
+group new Same187 $BID > G
+supergroup new SameS187 x > SG
+group add $SG $BID
+echo --- profile
+setbio the same bio
+setbio the same bio
+expect bio set
+setname Same Name
+setname Same Name
+expect name set
+setusername tdcli_same187
+setusername tdcli_same187
+expect username set
+setusername
+setusername
+echo --- messages
+edit $BID $M1 the same text
+edit $BID $M1 the same text
+expect edited: message id
+pin $BID $M1
+pin $BID $M1
+unpin $BID $M1
+unpin $BID $M1
+react $BID $M1 👍
+react $BID $M1 👍
+unreact $BID $M1 👍
+unreact $BID $M1 👍
+echo --- chat state
+mute $BID 3600
+mute $BID 3600
+mute $BID off
+mute $BID off
+markunread $BID
+markunread $BID
+markunread $BID off
+markunread $BID off
+archive $BID
+archive $BID
+unarchive $BID
+unarchive $BID
+pinchat $BID
+pinchat $BID
+unpinchat $BID
+unpinchat $BID
+autodelete $BID 86400
+autodelete $BID 86400
+autodelete $BID off
+autodelete $BID off
+echo --- group state
+group rename $G Same Title
+group rename $G Same Title
+describe $SG same description
+describe $SG same description
+describe $G same description
+describe $G same description
+channel username $SG tdcli_same187s
+channel username $SG tdcli_same187s
+permissions $SG send=off
+permissions $SG send=off
+permissions $SG send=on
+protect $SG on
+protect $SG on
+protect $SG off
+protect $SG off
+chatreactions $SG all
+chatreactions $SG all
+chatreactions $SG none
+chatreactions $SG none
+channel slow $SG 10
+channel slow $SG 10
+channel slow $SG 0
+channel slow $SG 0
+channel sign $SG on
+channel sign $SG on
+channel sign $SG off
+channel sign $SG off
+channel hidemembers $SG on
+channel jointosend $SG on
+channel jointosend $SG on
+channel jointosend $SG off
+channel jointosend $SG off
+echo --- people
+block $BID
+block $BID
+unblock $BID
+unblock $BID
+contact add +6570018702 Bobby
+contact add +6570018702 Bobby
+contact del $BID
+contact del $BID
+privacy status contacts
+privacy status contacts
+privacy status all
+privacy status all
+echo --- polls
+poll $G Twice? a b --public > P
+as B wait <poll> 10
+as B capture BP message
+as B vote $AID $BP 0
+as B vote $AID $BP 0
+as B retract $AID $BP
+stoppoll $G $P
+stoppoll $G $P
+echo --- folders and drafts
+folder new F187 --groups > FD
+folder edit $FD --name F187
+folder edit $FD --name F187
+folder del $FD
+folder del $FD
+draft $BID the same draft
+draft $BID the same draft
+draft $BID
+draft $BID
+echo --- the server's errors in the call log
+calls error:

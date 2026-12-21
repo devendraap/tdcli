@@ -1,0 +1,97 @@
+# phone: +6570017201
+# timeout: 500
+# Row 265 sweep 6A: reaction limits and shapes. Several reactions of one user on one message with `setMessageReactions` (TDLib 1.8.68; a non-Premium user
+# may use one, `reactions_uniq_max` of the app config), the same reaction twice, a reaction that the chat does not allow, a custom emoji reaction (Premium),
+# a paid reaction in a channel (Stars; no balance), a reaction on a service message, on an own message, on a message in Saved Messages, on a deleted
+# message, a reaction removed twice, `getMessageAddedReactions` in pages of 2 with 5 reactors, a reaction in a private chat seen by both sides,
+# and the chat with reactions turned off.
+account B +6570017202 --first Bob
+account C +6570017203 --first Cy
+account D +6570017204 --first Dan
+account E +6570017205 --first Eve
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+me > AID
+open +6570017202
+open +6570017203
+open +6570017204
+open +6570017205
+group new React172 $BID $CID $DID $EID > G
+as B wait * group created 10
+send $G message to react to > M
+as B wait message to react to 10
+as B capture BM message
+echo --- one, two and many reactions of one user (non-Premium: one)
+as B call addMessageReaction {"chat_id":$G,"message_id":$BM,"reaction_type":{"@type":"reactionTypeEmoji","emoji":"👍"},"is_big":false,"update_recent_reactions":true}
+as B call addMessageReaction {"chat_id":$G,"message_id":$BM,"reaction_type":{"@type":"reactionTypeEmoji","emoji":"👍"},"is_big":false,"update_recent_reactions":true}
+as B call addMessageReaction {"chat_id":$G,"message_id":$BM,"reaction_type":{"@type":"reactionTypeEmoji","emoji":"❤"},"is_big":false,"update_recent_reactions":true}
+as B call setMessageReactions {"chat_id":$G,"message_id":$BM,"reaction_types":[{"@type":"reactionTypeEmoji","emoji":"🔥"},{"@type":"reactionTypeEmoji","emoji":"🎉"}],"is_big":false}
+as B call setMessageReactions {"chat_id":$G,"message_id":$BM,"reaction_types":[],"is_big":false}
+as B call setMessageReactions {"chat_id":$G,"message_id":$BM,"reaction_types":[{"@type":"reactionTypeEmoji","emoji":"🔥"}],"is_big":true}
+echo --- the author sees them
+sleep 1
+message $G $M --json
+expect re ❤
+echo --- a reaction that no emoji set contains, a custom emoji reaction, an empty emoji
+as C call addMessageReaction {"chat_id":$G,"message_id":$BM,"reaction_type":{"@type":"reactionTypeEmoji","emoji":"zzz"},"is_big":false,"update_recent_reactions":false}
+as C call addMessageReaction {"chat_id":$G,"message_id":$BM,"reaction_type":{"@type":"reactionTypeEmoji","emoji":""},"is_big":false,"update_recent_reactions":false}
+as C call addMessageReaction {"chat_id":$G,"message_id":$BM,"reaction_type":{"@type":"reactionTypeCustomEmoji","custom_emoji_id":"5368324170671202286"},"is_big":false,"update_recent_reactions":false}
+echo --- 5 reactors, pages of 2
+as C react $G $BM 👍
+as D react $G $BM 👍
+as E react $G $BM ❤
+react $G $M 👍
+sleep 2
+call getMessageAddedReactions {"chat_id":$G,"message_id":$M,"offset":"","limit":2}
+call getMessageAddedReactions {"chat_id":$G,"message_id":$M,"reaction_type":{"@type":"reactionTypeEmoji","emoji":"👍"},"offset":"","limit":2}
+call getMessageAddedReactions {"chat_id":$G,"message_id":$M,"offset":"2","limit":2}
+call getMessageAddedReactions {"chat_id":$G,"message_id":$M,"offset":"4","limit":2}
+call getMessageAddedReactions {"chat_id":$G,"message_id":$M,"offset":"99","limit":2}
+call getMessageAddedReactions {"chat_id":$G,"message_id":$M,"offset":"zz","limit":2}
+reactions $G $M
+expect re 5 reaction
+reactions $G $M 👍 2
+echo --- remove twice, remove one that was never added
+as C unreact $G $BM 👍
+as C unreact $G $BM 👍
+as C call removeMessageReaction {"chat_id":$G,"message_id":$BM,"reaction_type":{"@type":"reactionTypeEmoji","emoji":"😂"}}
+echo --- reaction on the own message, on a deleted message, on a service message
+react $G $M ❤
+send $G to be deleted > DM
+delete $G $DM
+react $G $DM 👍
+history $G 12
+react $G 1 👍
+echo --- reactions in Saved Messages and a private chat seen by both
+send $AID note to self > SM
+react $AID $SM 👍
+send $BID private chat message > PM
+as B wait private chat message 10
+as B capture BPM message
+as B react $AID $BPM 😁
+sleep 1
+message $BID $PM --json
+expect re 😁
+as B react $AID $BPM 💩
+as B react $AID $BPM 🌚
+echo --- chat with reactions off
+chatreactions $G none
+sleep 1
+as B react $G $BM 🔥
+as B expect error
+chatreactions $G all
+sleep 1
+as B react $G $BM 🔥
+echo --- paid reactions: no channel yet, then a channel without Stars
+call getChatAvailablePaidMessageReactionSenders {"chat_id":$G}
+channel new Paid172 > CH
+send $CH paid reaction post > CP
+call addPendingPaidMessageReaction {"chat_id":$CH,"message_id":$CP,"star_count":1,"type":{"@type":"paidReactionTypeRegular"}}
+call commitPendingPaidMessageReactions {"chat_id":$CH,"message_id":$CP}
+call removePendingPaidMessageReactions {"chat_id":$CH,"message_id":$CP}
+call setPaidMessageReactionType {"chat_id":$CH,"message_id":$CP,"type":{"@type":"paidReactionTypeAnonymous"}}
+call addPendingPaidMessageReaction {"chat_id":$G,"message_id":$M,"star_count":1,"type":{"@type":"paidReactionTypeRegular"}}
+call addPendingPaidMessageReaction {"chat_id":$CH,"message_id":$CP,"star_count":0,"type":{"@type":"paidReactionTypeRegular"}}
+call addPendingPaidMessageReaction {"chat_id":$CH,"message_id":$CP,"star_count":100000,"type":{"@type":"paidReactionTypeRegular"}}

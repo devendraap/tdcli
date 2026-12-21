@@ -1,0 +1,86 @@
+# phone: +6570019201
+# timeout: 500
+# Row 265 sweep 6A: what is done AFTER an album is sent. An album of 10 photos with a caption on the third: B reads the 10 with one `media_album_id`; the caption of
+# the third is edited, the caption of the first added; one member is deleted for everybody (the other 9 stay an album), the album is forwarded as a whole to B's
+# chat, to a group and to Saved Messages (one `forwardMessages`: the 10 keep their order and share one new album id), forwarded without its caption, copied, partly
+# forwarded (3 of 10), a reply to a member and a reaction on one, a pin of one member, an album with 11 files (TDLib refuses), with one file (a plain message), a
+# document album, an audio album, the mix of a photo and a document (TDLib refuses), and 9 members deleted one by one.
+account B +6570019202 --first Bob
+as B me > BID
+me > AID
+open +6570019202
+group new Alb192 $BID > G
+as B wait * group created 10
+send $BID hello bob
+as B wait hello bob 10
+echo --- ten photos, the caption on the third
+album $BID tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg tests/data/pic1.png --captions "||three||||||||"
+expect album sent: ids
+capture M1 re ids \[(\d+)
+capture M2 re ids \[\d+, (\d+)
+capture M3 re ids \[\d+, \d+, (\d+)
+capture M4 re ids \[\d+, \d+, \d+, (\d+)
+capture M10 re ids \[(?:\d+, ){9}(\d+)
+sleep 2
+as B history $AID 12
+as B call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":10}
+as B expect re "media_album_id": "[1-9]
+as B capture BM3 message
+echo --- the album as the author reads it
+call getMessage {"chat_id":$BID,"message_id":$M3}
+expect re "media_album_id": "[1-9]
+call getMessages {"chat_id":$BID,"message_ids":[$M1,$M2,$M3,$M10]}
+echo --- caption edits: the third changes, the first gets one
+editcaption $BID $M3 three edited
+as B wait three edited 10
+editcaption $BID $M1 one added
+as B wait one added 10
+editcaption $BID $M3
+as B history $AID 12
+echo --- one member deleted for everybody
+delete $BID $M2
+sleep 2
+as B history $AID 12
+echo --- the whole album forwarded to the chat with B, to the group and to Saved Messages
+forward $BID $G $M1 $M3 $M4 $M10
+forward $BID $AID $M1 $M3 $M4 $M10
+forward $BID $AID $M1 $M3 $M4 $M10 --nocaption
+forward $BID $BID $M1 $M3 $M4 $M10 --copy
+sleep 2
+history $G 8
+history $AID 12
+echo --- three of the ten forwarded to B in one call
+forward $BID $BID $M4 $M10 $M3
+sleep 2
+as B history $AID 4
+echo --- a reply to a member, a reaction on one, a pin of one
+as B capture BM4 message
+as B reply $AID $BM4 reply to a member of an album
+wait reply to a member of an album 10
+as B react $AID $BM4 👍
+sleep 1
+message $BID $M4
+pin $BID $M4
+sleep 1
+as B history $AID 3
+echo --- 11 files, 1 file, a document album, an audio album, a mix
+album $BID tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png tests/data/pic1.png
+expect error
+album $BID tests/data/pic1.png
+album $BID tests/data/note.txt tests/data/one.bin tests/data/note.txt --caption "documents"
+expect album sent: ids
+album $BID tests/data/song.mp3 tests/data/song.mp3 --caption "audios"
+expect album sent: ids
+album $BID tests/data/pic1.png tests/data/note.txt
+as B wait documents 10
+echo --- the same album twice in a row
+album $BID tests/data/pic1.png tests/data/pic2.png
+album $BID tests/data/pic1.png tests/data/pic2.png
+sleep 2
+as B history $AID 6
+echo --- nine members deleted one by one (the album shrinks)
+delete $BID $M1
+delete $BID $M3
+delete $BID $M4
+sleep 2
+as B call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":30}

@@ -1,0 +1,31 @@
+# phone: +6570017601
+# timeout: 1800
+# Row 265 sweep 6A: the largest file. 2000 MiB is 4000 parts of 512 KiB, the most `upload_max_fileparts_default` (4000) allows without Premium. A random file of exactly
+# 2000 MiB is sent to B and downloaded again (sha256 equal); then a file of 2000 MiB + 1 byte (4001 parts: TDLib or the server must refuse it, not hang or lose the
+# connection), one of 3 GiB is out of range of `mkrandom` and is not tried. The files are /tmp/w275a-big-* (deleted by the person who runs the test).
+account B +6570017602 --first Bob
+as B me > BID
+open +6570017602
+me > AID
+send +6570017602 hello bob
+as B wait hello bob 10
+timeout 900
+mkrandom /tmp/w275a-big-2000.bin 2097152000
+sendfile $BID /tmp/w275a-big-2000.bin two thousand MiB
+as B wait two thousand MiB 600
+as B capture BF file
+as B fileinfo $BF
+as B expect re size=2097152000
+as B download $BF > P1
+cmpfiles /tmp/w275a-big-2000.bin $P1
+expect files equal
+as B deletefile $BF
+echo --- 2000 MiB + 1 byte
+mkrandom /tmp/w275a-big-2001.bin 2097152001
+timeout 300
+sendfile $BID /tmp/w275a-big-2001.bin one byte too many
+expect re FAILED|error
+as B history $AID 3
+echo --- the chat still works
+send $BID after the big files > Z
+as B wait after the big files 10

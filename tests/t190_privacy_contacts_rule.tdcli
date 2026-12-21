@@ -1,0 +1,63 @@
+# phone: +6570019001
+# timeout: 400
+# Row 265 sweep 6A: isolates the finding of t181. A has a bio, a birthdate and is online. The rule `contacts + deny P3` (bio, birthdate, status, phone) is read by
+# five viewers who read A for the first time after the rule is set, twice (the second read, 3 s later, shows what TDLib got from the server after its first
+# answer): P1 (A's contact, A added him by phone import), P2 (A's contact, A added him by `contact addid`), P3 (A's contact, denied), P4 (a stranger who shares a
+# group with A), P5 (a stranger who shares nothing with A and finds A by the username).
+account P1 +6570019002 --first One
+account P2 +6570019003 --first Two
+account P3 +6570019004 --first Three
+account P4 +6570019005 --first Four
+account P5 +6570019006 --first Five
+as P1 me > P1ID
+as P2 me > P2ID
+as P3 me > P3ID
+as P4 me > P4ID
+as P5 me > P5ID
+me > AID
+setusername tdcli_a190
+open +6570019002
+open +6570019003
+open +6570019004
+open +6570019005
+group new Know190 $P2ID $P4ID > G
+as P4 wait * group created 10
+contact add +6570019002 One
+contact addid $P2ID Two
+contact add +6570019004 Three
+as P1 contact add +6570019001 Alice
+as P2 contact addid $AID Alice
+as P3 contact add +6570019001 Alice
+birthdate 1990-05-17
+setbio bio of A 190
+online on
+privacy bio contacts deny $P3ID
+privacy birthdate contacts deny $P3ID
+privacy status contacts deny $P3ID
+privacy phone contacts deny $P3ID
+privacy show
+echo --- first reads
+as P1 call getUserFullInfo {"user_id":$AID}
+as P2 call getUserFullInfo {"user_id":$AID}
+as P3 call getUserFullInfo {"user_id":$AID}
+as P4 call getUserFullInfo {"user_id":$AID}
+as P5 call searchPublicChat {"username":"tdcli_a190"}
+as P5 call getUserFullInfo {"user_id":$AID}
+sleep 3
+echo --- second reads
+as P1 call getUserFullInfo {"user_id":$AID}
+as P1 expect bio of A 190
+as P2 call getUserFullInfo {"user_id":$AID}
+as P2 expect bio of A 190
+as P3 call getUserFullInfo {"user_id":$AID}
+as P3 expect not bio of A 190
+as P4 call getUserFullInfo {"user_id":$AID}
+as P4 expect not bio of A 190
+as P5 call getUserFullInfo {"user_id":$AID}
+as P5 expect not bio of A 190
+echo --- the user objects after the full info
+as P1 call getUser {"user_id":$AID}
+as P2 call getUser {"user_id":$AID}
+as P3 call getUser {"user_id":$AID}
+as P4 call getUser {"user_id":$AID}
+as P5 call getUser {"user_id":$AID}

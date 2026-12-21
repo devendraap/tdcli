@@ -1,0 +1,56 @@
+# phone: +6570018401
+# timeout: 400
+# node: HORN_NODE_MEDIA_STICKER_ASSETS=1
+# Row 265 sweep 6A: sticker lists a real client keeps. A sticker (a WebP) sent to B ends up in A's recent stickers (`addRecentSticker`), 35 sends of the same
+# sticker keep one entry, the limit of recents (30 in the app config) is tested with the sticker sets that Horn serves, favourites (`addFavoriteSticker`,
+# limit 5 without Premium), `removeRecentSticker`, `clearRecentStickers`, `getStickerEmojis`, `searchStickers`, `getStickers`, the installed sets with
+# `changeStickerSet` (install and uninstall of a served set), `reorderInstalledStickerSets`, trending sets, archived sets, `getStickerSetName`, the attached
+# sets of a photo, a sticker sent with the emoji of a served set, and a second device that reads the same lists.
+account B +6570018402 --first Bob
+account A2 +6570018401
+as B me > BID
+me > AID
+send +6570018402 hello bob
+as B wait hello bob 10
+echo --- a sticker file sent 35 times
+nowait on
+repeat N 1 35
+sendsticker $BID tests/data/sticker.webp --emoji 😀 > ST@N@
+endrepeat
+nowait off
+sleep 3
+as B history $AID 3
+recent stickers
+call getRecentStickers {"is_attached":false}
+call getRecentStickers {"is_attached":true}
+call getFavoriteStickers {}
+echo --- favourites
+as B history $AID 40
+as B capture BSTK file
+call getStickerEmojis {"sticker":{"@type":"inputFileId","id":1}}
+call searchStickers {"sticker_type":{"@type":"stickerTypeRegular"},"query":"😀","limit":10}
+call getStickers {"sticker_type":{"@type":"stickerTypeRegular"},"query":"😀","limit":10}
+call getInstalledStickerSets {"sticker_type":{"@type":"stickerTypeRegular"}}
+call getInstalledStickerSets {"sticker_type":{"@type":"stickerTypeMask"}}
+call getInstalledStickerSets {"sticker_type":{"@type":"stickerTypeCustomEmoji"}}
+call getArchivedStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"offset_sticker_set_id":0,"limit":10}
+call getTrendingStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"offset":0,"limit":10}
+call getTrendingStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"offset":0,"limit":0}
+call searchStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"query":"cat","limit":10}
+call searchInstalledStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"query":"a","limit":10}
+call getStickerSetName {"set_id":1}
+call getStickerSet {"set_id":0}
+call getAttachedStickerSets {"file_id":1}
+call clearRecentStickers {"is_attached":false}
+call getRecentStickers {"is_attached":false}
+call removeRecentSticker {"is_attached":false,"sticker":{"@type":"inputFileId","id":1}}
+call addFavoriteSticker {"sticker":{"@type":"inputFileId","id":1}}
+call removeFavoriteSticker {"sticker":{"@type":"inputFileId","id":1}}
+call reorderInstalledStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"sticker_set_ids":[1,2]}
+call changeStickerSet {"set_id":1,"is_installed":true,"is_archived":false}
+call changeStickerSet {"set_id":1,"is_installed":false,"is_archived":false}
+call viewTrendingStickerSets {"sticker_set_ids":[1]}
+call getCustomEmojiReactionAnimations {}
+echo --- the second device
+as A2 recent stickers
+as A2 call getRecentStickers {"is_attached":false}

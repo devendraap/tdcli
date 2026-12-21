@@ -1,0 +1,113 @@
+# phone: +6570017501
+# timeout: 900
+# Row 265 sweep 6A: file sizes at the edges of the upload parts. Incompressible files (`mkrandom`) of 524287, 524288 and 524289 bytes (one 512 KiB part and
+# the edge), 1048576 and 1048577, 10485759, 10485760 and 10485761 (TDLib sends a file of 10 MiB or more as big-file parts), 1 byte, and 3 files in one album;
+# every file is sent as a document to B and downloaded by B, the bytes compared with sha256 (`cmpfiles`); then the same files as a photo-less
+# document with a caption of 1024 characters (the limit of TDLib), a document with 1025 characters (refused by TDLib) and a caption with 1024
+# characters of 4-byte emoji (the server counts characters or bytes?). The files are /tmp/w275a-* and are deleted at the end.
+account B +6570017502 --first Bob
+as B me > BID
+me > AID
+send +6570017502 hello bob
+as B wait hello bob 10
+timeout 120
+set SIZES 524287 524288 524289 1048576 1048577 10485759 10485760 10485761
+mkrandom /tmp/w275a-s524287.bin 524287
+mkrandom /tmp/w275a-s524288.bin 524288
+mkrandom /tmp/w275a-s524289.bin 524289
+mkrandom /tmp/w275a-s1048576.bin 1048576
+mkrandom /tmp/w275a-s1048577.bin 1048577
+mkrandom /tmp/w275a-s10485759.bin 10485759
+mkrandom /tmp/w275a-s10485760.bin 10485760
+mkrandom /tmp/w275a-s10485761.bin 10485761
+echo --- each size up as a document, down at B, compared
+sendfile $BID /tmp/w275a-s524287.bin size 524287
+as B wait size 524287 20
+as B capture F1 file
+as B download $F1 > P1
+cmpfiles /tmp/w275a-s524287.bin $P1
+expect files equal
+sendfile $BID /tmp/w275a-s524288.bin size 524288
+as B wait size 524288 20
+as B capture F2 file
+as B download $F2 > P2
+cmpfiles /tmp/w275a-s524288.bin $P2
+expect files equal
+sendfile $BID /tmp/w275a-s524289.bin size 524289
+as B wait size 524289 20
+as B capture F3 file
+as B download $F3 > P3
+cmpfiles /tmp/w275a-s524289.bin $P3
+expect files equal
+sendfile $BID /tmp/w275a-s1048576.bin size 1048576
+as B wait size 1048576 20
+as B capture F4 file
+as B download $F4 > P4
+cmpfiles /tmp/w275a-s1048576.bin $P4
+expect files equal
+sendfile $BID /tmp/w275a-s1048577.bin size 1048577
+as B wait size 1048577 20
+as B capture F5 file
+as B download $F5 > P5
+cmpfiles /tmp/w275a-s1048577.bin $P5
+expect files equal
+sendfile $BID /tmp/w275a-s10485759.bin size 10485759
+as B wait size 10485759 30
+as B capture F6 file
+as B download $F6 > P6
+cmpfiles /tmp/w275a-s10485759.bin $P6
+expect files equal
+sendfile $BID /tmp/w275a-s10485760.bin size 10485760
+as B wait size 10485760 30
+as B capture F7 file
+as B download $F7 > P7
+cmpfiles /tmp/w275a-s10485760.bin $P7
+expect files equal
+sendfile $BID /tmp/w275a-s10485761.bin size 10485761
+as B wait size 10485761 30
+as B capture F8 file
+as B download $F8 > P8
+cmpfiles /tmp/w275a-s10485761.bin $P8
+expect files equal
+echo --- the sizes as the server reports them
+as B fileinfo $F1
+as B expect re size=524287
+as B fileinfo $F2
+as B expect re size=524288
+as B fileinfo $F3
+as B expect re size=524289
+as B fileinfo $F6
+as B expect re size=10485759
+as B fileinfo $F7
+as B expect re size=10485760
+as B fileinfo $F8
+as B expect re size=10485761
+echo --- ranges of a download that cross a part edge
+as B deletefile $F3
+as B download $F3 --offset 524287 --limit 2
+as B deletefile $F8
+as B download $F8 --offset 10485759 --limit 2 --async
+sleep 2
+as B fileinfo $F8
+echo --- an album of three files that are all one part
+album $BID /tmp/w275a-s524287.bin /tmp/w275a-s524288.bin /tmp/w275a-s524289.bin --caption "three parts"
+as B wait three parts 20
+echo --- the same file sent twice (the server may store it once) and a copy with another name
+sendfile $BID /tmp/w275a-s524288.bin same file again
+copyfile /tmp/w275a-s524288.bin "/tmp/w275a-copy of 524288 (1).bin"
+sendfile $BID "/tmp/w275a-copy of 524288 (1).bin" copy under another name
+as B wait copy under another name 20
+echo --- caption length edges (the caption of a document: 1024 in TDLib)
+set C64 0123456789012345678901234567890123456789012345678901234567890123
+sendfile $BID tests/data/note.txt ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64} > CAP1024
+expect sent: message id
+sendfile $BID tests/data/note.txt ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}x
+expect error
+sendphoto $BID tests/data/pic1.png ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}
+expect sent: message id
+echo --- caption edit to the limit and past it
+editcaption $BID $CAP1024 short caption now
+editcaption $BID $CAP1024 ${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}${C64}x
+expect error
+echo --- clean up
+call getOption {"name":"message_caption_length_max"}

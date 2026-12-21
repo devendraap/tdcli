@@ -1,0 +1,93 @@
+# phone: +6570018201
+# timeout: 500
+# Row 265 sweep 6A: notification settings and the counters that depend on them. Mute times at the edges (1 s, the largest value, a mute that ends while the
+# client runs), a scope muted and a chat that overrides it, mentions and pinned messages with their notification flags off, sound ids, the exceptions list with
+# 40 chats, `notify reset`, the unread counters of muted chats (TDLib counts them apart: `unread_unmuted_message_count` of the chat list), the same settings
+# read by a second device, and a new login that reads them from the server (no cache).
+account B +6570018202 --first Bob
+account A2 +6570018201
+as B me > BID
+me > AID
+send +6570018202 hello bob
+as B wait hello bob 10
+group new N182 $BID > G
+as B wait * group created 10
+echo --- mute at the edges
+mute $G 1
+call getChat {"chat_id":$G}
+sleep 3
+call getChat {"chat_id":$G}
+mute $G 2147483647
+call getChat {"chat_id":$G}
+mute $G 31622400
+mute $G 31622401
+mute $G off
+echo --- scope muted, chat overrides
+notify group mute=3600
+notify chat $G mute=off
+as A2 chats
+sleep 2
+as A2 call getChat {"chat_id":$G}
+as A2 call getScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopeGroupChats"}}
+as B send $G message into a group where the chat unmutes
+sleep 1
+call getChats {"chat_list":{"@type":"chatListMain"},"limit":5}
+echo --- mentions and pinned messages with flags off
+notify chat $G mentions=off pinned=off preview=off sound=5
+call getChat {"chat_id":$G}
+as B send $G @nobody mention flag test
+as B send $G to be pinned > PM
+sleep 1
+as B pin $G $PM
+sleep 1
+history $G 4
+echo --- counters of a muted chat in the main list and in a folder
+mute $G 3600
+as B send $G unread one in a muted chat
+as B send $G unread two in a muted chat
+sleep 2
+call getChat {"chat_id":$G}
+expect re "unread_count": [2-9]
+call getChats {"chat_list":{"@type":"chatListMain"},"limit":5}
+folder new Muted182 --groups > FD
+sleep 1
+call getChats {"chat_list":{"@type":"chatListFolder","chat_folder_id":$FD},"limit":5}
+folder count $FD
+read $G
+sleep 1
+call getChat {"chat_id":$G}
+expect re "unread_count": 0
+echo --- exceptions list with 40 chats
+nowait on
+repeat N 1 40
+group new Ex182-@N@ $BID > X@N@
+endrepeat
+nowait off
+sleep 2
+repeat N 1 40
+notify chat $X@N@ mute=7200
+endrepeat
+notify exceptions group
+notify exceptions private
+notify exceptions channel
+call getChatNotificationSettingsExceptions {"scope":{"@type":"notificationSettingsScopeGroupChats"},"compare_sound":false}
+call getChatNotificationSettingsExceptions {"scope":{"@type":"notificationSettingsScopeGroupChats"},"compare_sound":true}
+echo --- reset: every setting is back to the default
+notify reset
+notify exceptions group
+call getScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopeGroupChats"}}
+call getChat {"chat_id":$G}
+echo --- the second device reads the reset
+as A2 notify exceptions group
+as A2 call getScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopeGroupChats"}}
+echo --- reaction notifications and the story notification scopes
+notify reactions messages=none polls=none
+call getReactionNotificationSettings {}
+notify reactions messages=all polls=contacts sound=3 preview=off
+call getReactionNotificationSettings {}
+notify reactions messages=all
+call setScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopeChannelChats"},"notification_settings":{"@type":"scopeNotificationSettings","mute_for":600,"sound_id":0,"show_preview":true,"use_default_mute_stories":true,"mute_stories":false,"story_sound_id":0,"show_story_poster":true,"disable_pinned_message_notifications":false,"disable_mention_notifications":false}}
+call getScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopeChannelChats"}}
+call setScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopePrivateChats"},"notification_settings":{"@type":"scopeNotificationSettings","mute_for":-5,"sound_id":0,"show_preview":true,"use_default_mute_stories":true,"mute_stories":false,"story_sound_id":0,"show_story_poster":true,"disable_pinned_message_notifications":false,"disable_mention_notifications":false}}
+call setScopeNotificationSettings {"scope":{"@type":"notificationSettingsScopePrivateChats"},"notification_settings":{"@type":"scopeNotificationSettings","mute_for":0,"sound_id":999999999999,"show_preview":true,"use_default_mute_stories":true,"mute_stories":false,"story_sound_id":0,"show_story_poster":true,"disable_pinned_message_notifications":false,"disable_mention_notifications":false}}
+notify reset

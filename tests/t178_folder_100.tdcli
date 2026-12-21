@@ -1,0 +1,65 @@
+# phone: +6570017801
+# timeout: 600
+# Row 265 sweep 6A: a chat folder with 100 chats (the default limit of `dialog_filters_chats_limit_default`) and what happens at 101: 101 groups are made, a folder
+# takes 100 of them (the folder list read back, the count of the chats of the folder, the chat list of the folder in pages), the 101st is refused,
+# pinned chats of a folder count towards the limit, an exclude list of 100, a folder that only has rules (groups, unmuted), a chat moved
+# between three folders, a folder deleted with its chats (they stay), the order of the folders after a reorder, a second device that reads the same
+# folders, and the unread counters of a folder.
+account B +6570017802 --first Bob
+account A2 +6570017801
+as B me > BID
+me > AID
+send +6570017802 hello bob
+as B wait hello bob 10
+nowait on
+repeat N 1 101
+group new Fd178-@N@ $BID > G@N@
+endrepeat
+nowait off
+sleep 3
+chats 120
+echo --- a folder of 100 chats
+folder new Big178 --add $G1 --add $G2 --add $G3 --add $G4 --add $G5 --add $G6 --add $G7 --add $G8 --add $G9 --add $G10 --add $G11 --add $G12 --add $G13 --add $G14 --add $G15 --add $G16 --add $G17 --add $G18 --add $G19 --add $G20 --add $G21 --add $G22 --add $G23 --add $G24 --add $G25 --add $G26 --add $G27 --add $G28 --add $G29 --add $G30 --add $G31 --add $G32 --add $G33 --add $G34 --add $G35 --add $G36 --add $G37 --add $G38 --add $G39 --add $G40 --add $G41 --add $G42 --add $G43 --add $G44 --add $G45 --add $G46 --add $G47 --add $G48 --add $G49 --add $G50 --add $G51 --add $G52 --add $G53 --add $G54 --add $G55 --add $G56 --add $G57 --add $G58 --add $G59 --add $G60 --add $G61 --add $G62 --add $G63 --add $G64 --add $G65 --add $G66 --add $G67 --add $G68 --add $G69 --add $G70 --add $G71 --add $G72 --add $G73 --add $G74 --add $G75 --add $G76 --add $G77 --add $G78 --add $G79 --add $G80 --add $G81 --add $G82 --add $G83 --add $G84 --add $G85 --add $G86 --add $G87 --add $G88 --add $G89 --add $G90 --add $G91 --add $G92 --add $G93 --add $G94 --add $G95 --add $G96 --add $G97 --add $G98 --add $G99 --add $G100 > FD1
+expect folder
+folder list
+call getChatFolder {"chat_folder_id":$FD1}
+folder count $FD1
+call getChats {"chat_list":{"@type":"chatListFolder","chat_folder_id":$FD1},"limit":200}
+call getChats {"chat_list":{"@type":"chatListFolder","chat_folder_id":$FD1},"limit":10}
+echo --- the 101st chat is refused (folder edit and a new folder)
+folder edit $FD1 --add $G101
+expect error
+folder new Big178b --add $G1 --add $G2 --add $G3 --add $G4 --add $G5 --add $G6 --add $G7 --add $G8 --add $G9 --add $G10 --add $G11 --add $G12 --add $G13 --add $G14 --add $G15 --add $G16 --add $G17 --add $G18 --add $G19 --add $G20 --add $G21 --add $G22 --add $G23 --add $G24 --add $G25 --add $G26 --add $G27 --add $G28 --add $G29 --add $G30 --add $G31 --add $G32 --add $G33 --add $G34 --add $G35 --add $G36 --add $G37 --add $G38 --add $G39 --add $G40 --add $G41 --add $G42 --add $G43 --add $G44 --add $G45 --add $G46 --add $G47 --add $G48 --add $G49 --add $G50 --add $G51 --add $G52 --add $G53 --add $G54 --add $G55 --add $G56 --add $G57 --add $G58 --add $G59 --add $G60 --add $G61 --add $G62 --add $G63 --add $G64 --add $G65 --add $G66 --add $G67 --add $G68 --add $G69 --add $G70 --add $G71 --add $G72 --add $G73 --add $G74 --add $G75 --add $G76 --add $G77 --add $G78 --add $G79 --add $G80 --add $G81 --add $G82 --add $G83 --add $G84 --add $G85 --add $G86 --add $G87 --add $G88 --add $G89 --add $G90 --add $G91 --add $G92 --add $G93 --add $G94 --add $G95 --add $G96 --add $G97 --add $G98 --add $G99 --add $G100 --add $G101
+expect error
+echo --- pinned chats count towards the limit
+folder new Pins178 --pin $G1 --pin $G2 --pin $G3 --pin $G4 --pin $G5 --add $G6 --add $G7 > FD2
+expect folder
+folder list
+folder edit $FD2 --add $G101 --add $G6 --add $G7 --add $G8 --add $G9 --add $G10 --add $G11 --add $G12 --add $G13 --add $G14 --add $G15 --add $G16 --add $G17 --add $G18 --add $G19 --add $G20 --add $G21 --add $G22 --add $G23 --add $G24 --add $G25 --add $G26 --add $G27 --add $G28 --add $G29 --add $G30 --add $G31 --add $G32 --add $G33 --add $G34 --add $G35 --add $G36 --add $G37 --add $G38 --add $G39 --add $G40 --add $G41 --add $G42 --add $G43 --add $G44 --add $G45 --add $G46 --add $G47 --add $G48 --add $G49 --add $G50 --add $G51 --add $G52 --add $G53 --add $G54 --add $G55 --add $G56 --add $G57 --add $G58 --add $G59 --add $G60 --add $G61 --add $G62 --add $G63 --add $G64 --add $G65 --add $G66 --add $G67 --add $G68 --add $G69 --add $G70 --add $G71 --add $G72 --add $G73 --add $G74 --add $G75 --add $G76 --add $G77 --add $G78 --add $G79 --add $G80 --add $G81 --add $G82 --add $G83 --add $G84 --add $G85 --add $G86 --add $G87 --add $G88 --add $G89 --add $G90 --add $G91 --add $G92 --add $G93 --add $G94 --add $G95
+echo --- an exclude list and rule folders
+folder new Rules178 --groups --nomuted --noread > FD3
+folder edit $FD3 --exclude $G1 --exclude $G2 --exclude $G3
+folder list
+echo --- a chat in three folders, then removed from one
+folder edit $FD3 --add $G101
+folder edit $FD3 --remove $G101
+folder list
+echo --- send into a chat of the folder: its order and unread counter
+as B send $G1 unread one
+as B send $G2 unread two
+sleep 2
+call getChats {"chat_list":{"@type":"chatListFolder","chat_folder_id":$FD1},"limit":3}
+folder count $FD1
+echo --- reorder, second device, delete
+folder reorder $FD3 $FD2 $FD1
+folder list
+as A2 chats 5
+sleep 2
+as A2 folder list
+folder del $FD3
+folder del $FD2
+folder list
+chats 120
+call getChats {"chat_list":{"@type":"chatListFolder","chat_folder_id":$FD1},"limit":200}
+folder del $FD1
+folder list

@@ -1,0 +1,94 @@
+# phone: +6570018001
+# timeout: 500
+# node: HORN_NODE_FRESH_RESET_GUARD_SECS=0
+# Row 265 sweep 6A: an account deleted while things are pending. B has unread messages to A, is a member of a basic group and a supergroup of A, owns a
+# basic group and a supergroup with A as a member, owns a channel, has a poll that A voted on, a message A replied to, a forwarded message in Saved
+# Messages of A, and is a contact of A. B deletes the account. A then sends to B (error), edits and deletes old messages of the chat, reads the member lists,
+# the owner-less groups (the owner's role after the deletion), the poll, the forwarded message, the contact list, the saved topics; a second device
+# of A reads the same; a new user takes the number of B (t158 did that) and does not inherit any of it.
+account B +6570018002 --first Bob
+account A2 +6570018001
+as B me > BID
+me > AID
+open +6570018002
+contact add +6570018002 Bobby
+send $BID hello bob
+as B wait hello bob 10
+as B open +6570018001
+echo --- groups of both
+group new GA180 $BID > GA
+supergroup new SA180 x > SA
+group add $SA $BID
+as B group new GB180 $AID > GB
+as B supergroup new SB180 x > SB
+as B group add $SB $AID
+as B channel new CB180 > CB
+as B wait * group created 10
+echo --- messages, a poll, a reply, a forward to Saved Messages
+as B send $AID unread one from bob
+as B send $AID unread two from bob
+as B send $GB message of bob in his group > BG
+as B send $SB message of bob in his supergroup > BS
+as B poll $SB Poll by Bob? yes no --public
+sleep 2
+call getChatHistory {"chat_id":$SB,"from_message_id":0,"offset":0,"limit":5}
+capture PM message
+send $SB reply to the poll of bob > RP
+reply $SB $PM voting next to it
+vote $SB $PM 0
+history $BID 5
+capture LB message
+forward $BID $AID 1-$LB
+forward $GB $AID $BG
+as B reply $SB $RP bob answers the reply
+wait bob answers the reply 10
+send $BID last words before deletion > LW
+as B wait last words before deletion 10
+saved topics
+echo --- B deletes the account
+as B deleteaccount --password none leaving
+sleep 3
+echo --- A sends to B, edits and deletes in the dead chat
+send $BID is anybody there
+expect error
+edit $BID $LW last words edited after deletion
+history $BID 10
+call getUser {"user_id":$BID}
+call getUserFullInfo {"user_id":$BID}
+delete $BID $LW
+history $BID 5
+markread $BID
+contacts
+echo --- member lists and the groups B owned
+members $GA
+members $SA
+members $GB
+members $SB
+info $GB
+info $SB
+send $GB anybody still owns this
+send $SB anybody still owns this
+admins $SB
+history $SB 10
+history $GB 10
+channel info $CB
+echo --- the poll of a deleted user, the forward from him, the saved topics
+pollinfo $SB $PM
+voters $SB $PM 0
+saved topics
+call getSavedMessagesTopicHistory {"saved_messages_topic_id":$BID,"from_message_id":0,"offset":0,"limit":10}
+search $SB bob
+searchall bob
+echo --- the second device of A reads the same
+as A2 chats
+sleep 2
+as A2 history $BID 5
+as A2 members $GB
+as A2 contacts
+echo --- a new user takes the number and the chat of the old one is not his
+account B2 +6570018002 --first Newbob
+as B2 me > NID
+as B2 history $AID 3
+history $BID 3
+send +6570018002 hello new bob
+as B2 wait hello new bob 10

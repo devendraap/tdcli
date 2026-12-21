@@ -1,0 +1,76 @@
+# phone: +6570017301
+# timeout: 400
+# node: HORN_NODE_MEDIA_STICKER_ASSETS=1
+# Row 265 sweep 6A: dice and animated emoji. Every dice emoji is rolled 30 times (a private chat, a group, a channel, Saved Messages); the value must be inside
+# the range of that emoji (dice 1 to 6, darts 1 to 6, basketball 1 to 5, football 1 to 5, bowling 1 to 6, slot machine 1 to 64) and both sides must read the same
+# value; the values vary (a fixed value is a finding); an emoji that is no dice (a balloon), an empty emoji, a dice with a variation selector, a dice with
+# a timer, a reply with a dice, a dice forwarded (value kept) and copied (a copy of a dice is a new roll in the real service: the value is read), an edit of
+# a dice (TDLib refuses), a dice in an album (TDLib refuses), `getMessageProperties` of a dice and `diceinfo`.
+account B +6570017302 --first Bob
+as B me > BID
+me > AID
+send +6570017302 hello bob
+as B wait hello bob 10
+group new Dice173 $BID > G
+channel new Dice173c > CH
+echo --- 30 rolls of every emoji to B
+repeat N 1 30
+senddice $BID 🎲 > D@N@
+senddice $BID 🎯 > T@N@
+senddice $BID 🏀 > K@N@
+senddice $BID ⚽ > F@N@
+senddice $BID 🎳 > W@N@
+senddice $BID 🎰 > S@N@
+endrepeat
+sleep 3
+history $BID 200
+echo --- what B reads
+as B history $AID 200
+echo --- the value in raw JSON of the first roll of each emoji (A and B)
+message $BID $D1 --json
+expect re "value": [1-6]\b
+message $BID $T1 --json
+message $BID $K1 --json
+message $BID $F1 --json
+message $BID $W1 --json
+message $BID $S1 --json
+as B call getChatHistory {"chat_id":$AID,"from_message_id":0,"offset":0,"limit":100}
+echo --- group and channel
+senddice $G 🎲
+senddice $G 🎰
+senddice $CH 🎯
+senddice $AID 🏀
+echo --- not a dice, empty, with a variation selector, extra characters
+senddice $BID 🎈
+senddice $BID ❤
+senddice $BID "🎲🎲"
+call sendMessage {"chat_id":$BID,"input_message_content":{"@type":"inputMessageDice","emoji":"","clear_draft":false}}
+call sendMessage {"chat_id":$BID,"input_message_content":{"@type":"inputMessageDice","emoji":"🎲️","clear_draft":false}}
+call sendMessage {"chat_id":$BID,"input_message_content":{"@type":"inputMessageDice","emoji":"⚽️","clear_draft":false}}
+call sendMessage {"chat_id":$BID,"input_message_content":{"@type":"inputMessageDice","emoji":"🏀️","clear_draft":false}}
+echo --- reply with a dice, forward and copy of a dice
+as B send $AID roll something > RS
+wait roll something 10
+capture RSA message
+senddice $BID 🎲 --reply $RSA
+forward $BID $BID $D1
+forward $BID $BID $D2 --copy
+senddice $BID 🎲 --silent --protect
+echo --- edit of a dice
+edit $BID $D1 not a dice any more
+expect error
+echo --- properties and diceinfo
+call getMessageProperties {"chat_id":$BID,"message_id":$D1}
+diceinfo $BID $D1
+diceinfo $BID $T1
+diceinfo $BID $K1
+diceinfo $BID $F1
+diceinfo $BID $W1
+diceinfo $BID $S1
+call getOption {"name":"dice_emojis"}
+echo --- animated emoji
+animatedemoji 🎲
+animatedemoji 👍
+animatedemoji 🎰
+animatedemoji zzz
+animatedemoji

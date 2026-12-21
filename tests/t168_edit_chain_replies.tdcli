@@ -1,0 +1,80 @@
+# phone: +6570016801
+# timeout: 400
+# Row 265 sweep 6A: edit chains and replies to messages that are gone. 25 edits of one message in a row, entities added and removed by edits,
+# an edit of somebody else's message, a reply to a message the sender deleted for everybody and one deleted for one side only, a forward of a
+# deleted message, a forward chain and a reply chain of 30 read back by the other side.
+account B +6570016802 --first Bob
+as B me > BID
+me > AID
+open +6570016802
+as B open +6570016801
+send $BID chain start > M1
+as B wait chain start 10
+echo --- 25 edits in a row, the last one is what B reads
+repeat N 1 25
+edit $BID $M1 edit number @N@ of the same message
+endrepeat
+as B wait edit number 25 of the same message 20
+as B history $AID 3
+as B expect edit number 25 of the same message
+echo --- entities by edit, then removed by an edit
+edit $BID $M1 --md *bold* and _italic_ and `code`
+as B wait bold and italic and code 10
+as B message $AID $M1
+as B expect entities: bold@0+4, italic@9+6, code@20+4
+edit $BID $M1 plain again with no entity
+as B wait plain again with no entity 10
+as B message $AID $M1
+as B expect not entities:
+echo --- B edits the message of A (TDLib refuses)
+as B edit $AID $M1 bob changes it
+as B expect error
+echo --- reply to a message that A deleted for everybody (TDLib no longer has the target: it sends a plain message, TC-46)
+send $BID to be deleted for all > D1
+as B wait to be deleted for all 10
+as B capture BD1 message
+delete $BID $D1
+sleep 2
+as B history $AID 3
+as B expect not to be deleted for all
+as B reply $AID $BD1 reply to a gone message
+as B expect replied: message id
+wait reply to a gone message 10
+expect not re replied to
+echo --- reply to a message that A deleted for herself only (B still has it)
+send $BID deleted for A only > D2
+as B wait deleted for A only 10
+as B capture BD2 message
+delete $BID $D2 me
+as B reply $AID $BD2 reply to a message A hides
+as B expect replied: message id
+wait reply to a message A hides 10
+echo --- A forwards a message that is gone (TDLib has no copy of it: it forwards nothing)
+forward $BID $BID $D1
+expect forwarded:
+expect not re forwarded: \d
+echo --- forward chain: A to B, B back to A, A to Saved Messages, Saved to B
+send $BID origin of the chain > F0
+as B wait origin of the chain 10
+as B capture BF0 message
+as B forward $AID $AID $BF0
+wait +6570016802: origin of the chain 10
+capture F1 message
+forward $AID $AID $F1
+sleep 1
+history $AID 4
+message $BID $F1
+expect forwarded
+as B forward $AID $AID $BF0 --copy
+sleep 1
+history $AID 4
+echo --- a reply chain of 30 replies
+send $BID reply chain root > R0
+as B wait reply chain root 10
+as B capture BRM message
+repeat N 1 30
+as B reply $AID $BRM reply number @N@
+endrepeat
+sleep 3
+history $BID 5
+expect reply number 30

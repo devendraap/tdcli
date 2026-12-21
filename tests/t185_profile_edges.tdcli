@@ -1,0 +1,82 @@
+# phone: +6570018501
+# timeout: 500
+# Row 265 sweep 6A: the profile. Names at 1 and 64 characters (65 refused), a first name of spaces only, emoji and right-to-left names, a bio of 70 and 71
+# characters (the limit without Premium) and with line breaks, five profile photos in a row (the list and its order, a page of 2, the delete of the middle
+# one, the delete of the current one: the previous becomes the photo), a photo that is not an image, a 1 by 1 pixel photo, a very large photo (huge8000.png),
+# the same changes read by B (a contact of A) live and by a stranger C (who sees them only after the next read), the photo of A in a chat of A with B after the
+# deletion, `getUserProfilePhotos` with an offset beyond the list, and the birthdate and the emoji status limits.
+account B +6570018502 --first Bob
+account C +6570018503 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570018502
+contact add +6570018502 Bobby
+as B contact add +6570018501 Alice
+send $BID hello bob
+as B wait hello bob 10
+echo --- names
+setname A
+expect name set
+setname Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+setname Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+expect name set
+call setName {"first_name":"   ","last_name":""}
+expect error
+call setName {"first_name":"","last_name":"Only"}
+expect error
+setname 🙂 😀
+setname אבג דהו
+setname Alice Liddell
+echo --- bio of 70 and 71 characters and with line breaks
+setbio 1234567890123456789012345678901234567890123456789012345678901234567890
+expect bio set
+setbio 12345678901234567890123456789012345678901234567890123456789012345678901
+call getUserFullInfo {"user_id":$AID}
+expect re "text": "(1234567890){7}1?"
+call setBio {"bio":"line one\nline two\nline three"}
+call setBio {"bio":"\n\n\n"}
+call setBio {"bio":""}
+echo --- five photos in a row
+setphoto tests/data/pic1.png
+setphoto tests/data/pic2.png
+setphoto tests/data/pic3.jpg
+setphoto tests/data/pic1.png
+setphoto tests/data/pic2.png
+photos
+expect re 5 photo|5 profile
+call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":2}
+call getUserProfilePhotos {"user_id":$AID,"offset":2,"limit":2}
+call getUserProfilePhotos {"user_id":$AID,"offset":5,"limit":2}
+call getUserProfilePhotos {"user_id":$AID,"offset":100,"limit":2}
+call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":0}
+call getUserProfilePhotos {"user_id":$AID,"offset":-1,"limit":5}
+call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":101}
+as B call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":10}
+as C open +6570018501
+as C call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":10}
+echo --- not an image, tiny, huge
+setphoto tests/data/note.txt
+setphoto tests/data/fake.png
+setphoto tests/data/dot.gif
+setphoto tests/data/huge8000.png
+photos
+echo --- delete the current photo and a middle one
+photos
+capture PH1 re ^photo (\d+)
+delphoto $PH1
+photos
+expect 5 photo(s)
+call getUserFullInfo {"user_id":$AID}
+call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":10}
+expect re "total_count": 5
+call getUserFullInfo {"user_id":$AID}
+call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":3}
+echo --- B reads A's photos and the chat photo of A in the chat
+as B call getUserFullInfo {"user_id":$AID}
+as B call getChat {"chat_id":$AID}
+as C call getUserFullInfo {"user_id":$AID}
+echo --- the emoji status limit and the birthdate
+call setEmojiStatus {"emoji_status":{"@type":"emojiStatus","type":{"@type":"emojiStatusTypeCustomEmoji","custom_emoji_id":"5368324170671202286"},"expiration_date":0}}
+birthdate 1990-05-17
+birthdate -
