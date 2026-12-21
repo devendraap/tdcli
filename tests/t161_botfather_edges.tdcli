@@ -110,8 +110,8 @@ as newbot expect sent: message id
 as newbot send $AID --kb 'A=a,B=b,C=c,D=d,E=e,F=f,G=g,H=h,I=i' nine in a row > KB9
 as newbot expect re FAILED sent: message id \d+: 400 REPLY_MARKUP_TOO_LONG
 as newbot send $AID --kb 'A=a;B=b;C=c;D=d;E=e;F=f;G=g;H=h;I=i;J=j;K=k;L=l;M=m;N=n;O=o;P=p;Q=q;R=r;S=s;T=t;U=u;V=v;W=w;X=x;Y=y;Z=z' many rows > KBM
-# TC-79 (server, open, confidence low): 26 rows of one button are refused, `MARKUP_ROWS_MAX` is 12 (the Bot API documents 100 buttons and 8 per row, no limit of rows)
-as newbot expect re FAILED sent: message id \d+: 400 REPLY_MARKUP_TOO_LONG
+# TC-79 FIXED (fix round 6): the keyboard limit counts buttons (100), not rows, so 26 rows of one button are sent
+as newbot expect sent: message id
 as newbot send $AID --kb 'Label with spaces=d' a label with spaces > KBS
 as newbot expect sent: message id
 as newbot send $AID --kb '=empty' empty label > KBE
