@@ -1,0 +1,43 @@
+# phone: +6570073601
+# timeout: 600
+# Row 265 sweep 7A+7B: a send made WHILE the node is down. TDLib keeps the message pending and sends it when the connection is back; B must get each exactly once. Three rounds:
+# SIGKILL (down 6 s) with a text, SIGTERM (down 6 s) with a text, and SIGKILL with a text, a document and a voice note in a row. t228 saw the pending messages never leave the client
+# after the node returned (60 s); this script isolates it (`seqcheck` counts: none lost, none doubled).
+account B +6570073602 --first Bob
+as B me > BID
+me > AID
+send +6570073602 hello bob
+as B wait hello bob 10
+nowait on
+echo --- round 1: SIGKILL, a text sent while the node is down
+ctl kill9 6 --async
+sleep 2
+send $BID r1 1
+sleep 1
+ctl wait
+sleep 40
+as B seqcheck $AID r1 1
+as B expect seqcheck OK
+echo --- round 2: SIGTERM
+ctl restart 6 --async
+sleep 2
+send $BID r2 1
+sleep 1
+ctl wait
+sleep 40
+as B seqcheck $AID r2 1
+as B expect seqcheck OK
+echo --- round 3: SIGKILL, a text, a document, a voice note
+ctl kill9 6 --async
+sleep 2
+send $BID r3 1
+sendfile $BID tests/data/note.txt r3 document
+sendvoice $BID tests/data/song.mp3
+sleep 1
+ctl wait
+sleep 45
+as B seqcheck $AID r3 1
+as B expect seqcheck OK
+as B history $AID 12
+as B expect <Document>
+as B expect <VoiceNote>

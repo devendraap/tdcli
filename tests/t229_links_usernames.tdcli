@@ -1,0 +1,136 @@
+# phone: +6570072901
+# timeout: 500
+# Row 265 sweep 7A+7B: message links and usernames. A public supergroup, a private supergroup, a public channel with a discussion group: `getMessageLink` (plain, thread,
+# comment, album) and `getMessageLinkInfo` of each link as the owner, as a member, as a stranger who is not in the chat (a public chat's message is readable, a private
+# one is `is_public=no` with no message) and as a member who left; the link of a deleted message; a username in other cases (upper, mixed, with `@`, a trailing blank); a
+# username change makes the old link dead and the new one live; `checkChatUsername` for names too short, too long, starting with a digit, with a double or trailing
+# underscore, a reserved word, taken names in other cases; a username released by a deleted chat can be taken again.
+account B +6570072902 --first Bob
+account S +6570072903 --first Stranger
+as B me > BID
+as S me > SID
+me > AID
+open +6570072902
+open +6570072903
+as S open +6570072901
+echo --- the chats
+supergroup new Pub229 public > PUB
+channel username $PUB tdcli229pub
+supergroup new Priv229 private > PRIV
+channel new Chan229 > CH
+channel username $CH tdcli229chan
+supergroup new Disc229 discussion > DG
+channel username $DG tdcli229disc
+discussion $CH $DG
+group add $PUB $BID
+group add $PRIV $BID
+as B open $PUB
+as B open $PRIV
+sleep 1
+send $PUB message in the public group > PM1
+send $PRIV message in the private group > QM1
+send $CH a post > CM1
+sleep 1
+echo --- the links as the owner
+link $PUB $PM1
+expect public
+expect tdcli229pub
+capture PUBLINK re link: (\S+) \(public\)
+link $PRIV $QM1
+expect private
+capture PRIVLINK re link: (\S+) \(private\)
+link $CH $CM1
+expect tdcli229chan
+link $PUB $PM1 --thread
+link $CH $CM1 --thread
+echo --- the link the server hands out is read back by the same client (TDLib keeps the host of `t_me_url`; a link of another host is `Invalid message link URL`)
+option t_me_url
+# TC-102 (by design, low): the host of the links of `getMessageLink` is `t_me_url` (horn.example in dev) and TDLib's `getMessageLinkInfo` refuses it
+linkinfo $PUBLINK
+expect Invalid message link URL
+echo --- the info of each link, as owner, member and stranger
+linkinfo https://t.me/tdcli229pub/2
+expect public=yes
+expect message in the public group
+as S linkinfo https://t.me/tdcli229pub/2
+as S expect public=yes
+as S expect message in the public group
+as S linkinfo https://t.me/tdcli229chan/2
+as S expect a post
+as S call getMessageLinkInfo {"url":"https://t.me/TDCLI229PUB/2"}
+as S expect message in the public group
+as S call getMessageLinkInfo {"url":"t.me/tdcli229pub/2"}
+as S expect message in the public group
+as S call getMessageLinkInfo {"url":"tg://resolve?domain=tdcli229pub&post=2"}
+as S expect message in the public group
+as S call getMessageLinkInfo {"url":"https://t.me/tdcli229pub/2?single"}
+as S expect message in the public group
+as S call getMessageLinkInfo {"url":"https://t.me/tdcli229pub/99999"}
+as S expect not "text"
+echo --- a link of a message that is deleted
+send $PUB deleted message > PM2
+delete $PUB $PM2
+sleep 1
+as S call getMessageLinkInfo {"url":"https://t.me/tdcli229pub/3"}
+as S expect not deleted message
+echo --- names in other cases and shapes
+as S open @TDCLI229PUB
+as S open @tdcli229Pub
+as S call searchPublicChat {"username":"tdcli229pub "}
+as S call searchPublicChat {"username":"@tdcli229pub"}
+as S call searchPublicChat {"username":"TdCli229Chan"}
+as S call searchPublicChat {"username":"tdcli229nobody"}
+as S expect USERNAME_NOT_OCCUPIED
+echo --- change the username: old link dead, new one live
+channel username $PUB tdcli229new
+sleep 1
+# TDLib keeps the resolved name of a public chat for a while: `searchPublicChat` of the old name still answers from its cache (by design); the link info asks the server
+as S open @tdcli229new
+as S linkinfo https://t.me/tdcli229new/2
+as S expect message in the public group
+as S call getMessageLinkInfo {"url":"https://t.me/tdcli229pub/2"}
+as S expect re "chat_id": 0
+echo --- check the names
+checkusername ab
+expect re short|invalid
+checkusername abcd
+expect re short|invalid
+checkusername abcde
+expect re ok|free|available
+checkusername 1startsdigit
+expect re invalid
+checkusername has__double
+expect re invalid
+checkusername trailing_
+expect re invalid
+checkusername _leading
+expect re invalid
+checkusername abcdefghijklmnopqrstuvwxyz1234567
+expect re invalid|long
+checkusername abcdefghijklmnopqrstuvwxyz123456
+expect re ok|free|available
+checkusername tdcli229new
+expect re occupied|taken
+checkusername TDCLI229NEW
+expect re occupied|taken
+checkusername TdCli229Chan
+expect re occupied|taken
+checkusername tdcli229new $PUB
+expect re ok|free|available|occupied
+checkusername telegram
+expect re occupied|invalid|taken
+checkusername admin
+checkusername support
+checkusername BotFather
+expect re occupied|taken
+checkusername has-dash
+expect re invalid
+checkusername naïve1234
+expect re invalid
+echo --- a deleted chat releases its name
+deletechat $PRIV
+channel username $CH tdcli229released
+channel username $CH tdcli229chan
+channel username $PUB tdcli229pub
+as S open @tdcli229pub
+as S open @tdcli229released

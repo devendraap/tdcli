@@ -1,0 +1,184 @@
+# phone: +6570073001
+# env: TDCLI_DUMP_NOREACT=1
+# timeout: 900
+# Row 265 sweep 7B: live against fresh, in groups. A (owner), B and C work in a basic group, a supergroup and a channel with comments: texts with entities, edits by the
+# author, deletes by an admin and by the author, replies with quotes, forwards between the chats, a public poll with votes and a stop, a quiz, an album, a document, reactions
+# by several users (changes and removals), pins, a rename, a member added and removed, a leave, an admin promoted and demoted, comments to a post. Then fresh devices
+# (A2 of the owner, B2 of a member) read each chat from the server and `histdump` must write the same lines as the live devices (ids, senders, texts, entities, files,
+# reactions, replies, forward origin, poll counts, pins, edit flags, comment counts) and the same chat counters.
+account B +6570073002 --first Bob
+account C +6570073003 --first Cy
+account D +6570073004 --first Dee
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570073002
+open +6570073003
+open +6570073004
+as B open +6570073003
+echo --- the chats
+group new Basic230 $BID $CID > BG
+supergroup new Super230 parity > SG
+channel username $SG super230pub
+group add $SG $BID
+group add $SG $CID
+channel new Chan230 > CH
+channel username $CH chan230pub
+supergroup new Disc230 comments > DG
+channel username $DG disc230pub
+discussion $CH $DG
+as B channel join @chan230pub
+as C channel join @chan230pub
+as B channel join @disc230pub
+as C channel join @disc230pub
+sleep 2
+as B open $BG
+as C open $BG
+as B open $SG
+as C open $SG
+as B open $CH
+as C open $CH
+as B open $DG
+as C open $DG
+echo --- workload: basic group
+send $BG hello basic > B1
+as B send $BG --md *bold* from bob and _italic_ > B2
+as C send $BG from cy with a link https://example.org/x > B3
+as B edit $BG $B2 bob edited text
+as B reply $BG $B1 reply by bob > B4
+as C react $BG $B1 👍
+as B react $BG $B1 👍
+react $BG $B1 ❤
+as B react $BG $B1 🔥
+as B unreact $BG $B1 🔥
+pin $BG $B2
+poll $BG "Which one?" A B C --public --multi --revote > BPOLL
+as B wait Which one 10
+as B vote $BG $BPOLL 0 1
+as C vote $BG $BPOLL 2
+as C retract $BG $BPOLL
+as C vote $BG $BPOLL 1
+poll $BG "Quiz?" Q1 Q2 Q3 --quiz 1 --explanation because > BQUIZ
+as B wait Quiz 10
+as B vote $BG $BQUIZ 1
+sendphoto $BG tests/data/pic1.png a photo > BP1
+as B sendfile $BG tests/data/note.txt a note from bob > BD1
+album $BG tests/data/pic1.png tests/data/pic2.png --caption "two photos" > BAL
+send $BG to be deleted by admin > BX
+as B send $BG bob own to delete > BY
+as C send $BG cy message deleted by admin > BZ
+delete $BG $BZ
+as B delete $BG $BY
+group rename $BG Basic230 renamed
+group add $BG $DID
+group kick $BG $DID
+as C group leave $BG
+stoppoll $BG $BPOLL
+echo --- workload: supergroup
+send $SG hello super > S1
+as B send $SG from bob in super > S2
+as C reply $SG $S2 cy replies bob > S3
+as B edit $SG $S2 from bob in super edited
+send $SG --entity bold:0:8 --entity code:9:4 boldtext code here > S4
+as C react $SG $S1 😂
+react $SG $S2 👍
+as B react $SG $S3 👍
+forward $BG $SG $B1 $B3
+forward $SG $BG $S1 --copy
+pin $SG $S1
+pin $SG $S4
+unpin $SG $S1
+poll $SG "Public poll?" Y N --public --revote > SPOLL
+as B wait Public poll 10
+as B vote $SG $SPOLL 0
+as C vote $SG $SPOLL 1
+as B retract $SG $SPOLL
+as B vote $SG $SPOLL 1
+send $SG to be deleted > SX
+delete $SG $SX
+as C send $SG cy own to delete > SY
+as C delete $SG $SY
+channel promote $SG $BID delete pin
+channel restrict $SG $CID send=off
+channel restrict $SG $CID send=on
+channel promote $SG $BID delete=off pin=off
+group rename $SG Super230 renamed
+echo --- workload: channel with comments
+send $CH post one > P1
+send $CH --md *post* two > P2
+send $CH post three > P3
+sleep 2
+as B history @disc230pub 6
+as B capture BDM message
+as B capture BDG chat
+as B reply $BDG $BDM comment one by bob > CM1
+as C wait comment one by bob 10
+as C capture CDM message
+as C reply $BDG $CDM comment two by cy > CM2
+as B react $BDG $CM2 👍
+as B edit $BDG $CM1 comment one by bob edited
+as C send $BDG --md *loose* message in the discussion group > CM3
+as B send $BDG bob comment to delete > CM4
+delete $BDG $CM4
+edit $CH $P1 post one edited
+as C react $CH $P1 🔥
+as B react $CH $P2 👍
+pin $CH $P3
+sendphoto $CH tests/data/pic1.png channel photo post > P4
+poll $CH "Channel poll?" Yes No > CPOLL
+as B vote $CH $CPOLL 1
+delete $CH $P2
+group add $DG $DID
+sleep 3
+echo --- what the owner's counters say, and the mentions of B in the basic group (TC-99 unread counters differ between live and fresh: the lines of the chat counters are skipped below)
+as B mentions $BG
+account A2 +6570073001
+account B2 +6570073002
+as A2 chats 30
+as B2 chats 30
+as A2 open $BG
+as A2 open $SG
+as A2 open $CH
+as A2 open $DG
+as B2 open $BG
+as B2 open $SG
+as B2 open $CH
+as B2 open $DG
+sleep 3
+as B2 mentions $BG
+echo --- the dumps
+histdump $BG /tmp/w278a-scratch/t230.bg.a1
+as A2 histdump $BG /tmp/w278a-scratch/t230.bg.a2
+as B histdump $BG /tmp/w278a-scratch/t230.bg.b1
+as B2 histdump $BG /tmp/w278a-scratch/t230.bg.b2
+histdump $SG /tmp/w278a-scratch/t230.sg.a1
+as A2 histdump $SG /tmp/w278a-scratch/t230.sg.a2
+as B histdump $SG /tmp/w278a-scratch/t230.sg.b1
+as B2 histdump $SG /tmp/w278a-scratch/t230.sg.b2
+histdump $CH /tmp/w278a-scratch/t230.ch.a1
+as A2 histdump $CH /tmp/w278a-scratch/t230.ch.a2
+as B histdump $CH /tmp/w278a-scratch/t230.ch.b1
+as B2 histdump $CH /tmp/w278a-scratch/t230.ch.b2
+histdump $DG /tmp/w278a-scratch/t230.dg.a1
+as A2 histdump $DG /tmp/w278a-scratch/t230.dg.a2
+as B histdump $DG /tmp/w278a-scratch/t230.dg.b1
+as B2 histdump $DG /tmp/w278a-scratch/t230.dg.b2
+echo --- owner live against owner fresh
+difffiles /tmp/w278a-scratch/t230.bg.a1 /tmp/w278a-scratch/t230.bg.a2
+expect files equal
+difffiles /tmp/w278a-scratch/t230.sg.a1 /tmp/w278a-scratch/t230.sg.a2
+expect files equal
+difffiles /tmp/w278a-scratch/t230.ch.a1 /tmp/w278a-scratch/t230.ch.a2
+expect files equal
+difffiles /tmp/w278a-scratch/t230.dg.a1 /tmp/w278a-scratch/t230.dg.a2 --skip ^chat\|
+expect files equal
+echo --- member live against member fresh
+difffiles /tmp/w278a-scratch/t230.bg.b1 /tmp/w278a-scratch/t230.bg.b2 --skip ^chat\|
+expect files equal
+difffiles /tmp/w278a-scratch/t230.sg.b1 /tmp/w278a-scratch/t230.sg.b2 --skip ^chat\|
+expect files equal
+difffiles /tmp/w278a-scratch/t230.ch.b1 /tmp/w278a-scratch/t230.ch.b2
+expect files equal
+difffiles /tmp/w278a-scratch/t230.dg.b1 /tmp/w278a-scratch/t230.dg.b2
+expect files equal

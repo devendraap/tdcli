@@ -1,0 +1,174 @@
+# phone: +6570073401
+# timeout: 600
+# Row 265 sweep 7A (TC-186 found that the member search of a supergroup matched only the start of the username): the search of PEOPLE and CHATS by name. Five users with names of
+# one word, two words, a particle ("van der Berg"), accents, Cyrillic and CJK, usernames that share a prefix; A has them as contacts under the same names. `searchContacts`
+# (whois), `searchChats`, `searchChatsOnServer` and `searchPublicChats` are asked with the first name, the last name, the second word, a prefix of each, the other case,
+# the accent stripped, the username with and without the `@`, a part of the phone number, a word that matches nobody; a group is found by the second and third word of its title;
+# a name changed by the user is found by the new name and no more by the old one; a blocked user and a user deleted are not listed.
+account U1 +6570073402 --first Alice --last Alpha
+account U2 +6570073403 --first Bob --last "van der Berg"
+account U3 +6570073404 --first Zoë --last Müller
+account U4 +6570073405 --first Иван --last Петров
+account U5 +6570073406 --first 李 --last 雷
+as U1 me > U1ID
+as U2 me > U2ID
+as U3 me > U3ID
+as U4 me > U4ID
+as U5 me > U5ID
+as U1 setusername tdcli234alpha
+as U2 setusername tdcli234bravo
+as U3 setusername tdcli234bravissimo
+as U4 setusername tdcli234delta
+as U5 setusername tdcli234echo
+contact add +6570073402 Alice Alpha
+contact add +6570073403 Bob van der Berg
+contact add +6570073404 Zoë Müller
+contact add +6570073405 Иван Петров
+contact add +6570073406 李 雷
+sleep 2
+echo --- contacts search: first, last, second word, prefixes, case
+whois Alice
+expect Alice
+expect 1 match
+whois alpha
+expect Alice
+whois ALPHA
+expect Alice
+whois alp
+expect Alice
+whois van
+expect Bob
+whois der
+expect Bob
+whois berg
+expect Bob
+whois ber
+expect Bob
+whois van der
+expect Bob
+whois der berg
+expect Bob
+whois bob berg
+expect Bob
+whois zoë
+expect Zoë
+whois zoe
+expect Zoë
+whois ZOË
+expect Zoë
+whois müller
+expect Zoë
+whois muller
+expect Zoë
+whois mü
+expect Zoë
+whois иван
+expect Иван
+whois ПЕТРОВ
+expect Иван
+whois петр
+expect Иван
+whois 李
+expect 李
+whois 雷
+expect 李
+whois nobodyhere
+expect 0 match
+echo --- usernames
+whois tdcli234
+expect 5 match
+whois @tdcli234br
+expect 2 match
+whois tdcli234bravo
+expect Bob
+whois TDCLI234ECHO
+expect 李
+echo --- the server search of people (contacts.search): the same questions as above
+chatsearch --server alice
+expect Alice
+chatsearch --server alpha
+expect Alice
+chatsearch --server van
+expect Bob
+# TC-94 (open, server, low): contacts.search matches the start of the first name and of the last name only: not the second word of a last name (der, berg), not Cyrillic and CJK last names, not müller written muller
+chatsearch --server der
+expect 0 chat
+chatsearch --server berg
+expect 0 chat
+chatsearch --server "van der"
+expect Bob
+chatsearch --server müller
+expect Zoë
+chatsearch --server muller
+expect 0 chat
+chatsearch --server петров
+expect 0 chat
+chatsearch --server 雷
+expect 0 chat
+chatsearch --server tdcli234
+expect 5 chat
+chatsearch --server tdcli234bravo
+expect Bob
+echo --- the local search of chats once the private chats exist
+repeat N 1 5
+open $U@N@ID
+endrepeat
+send $U1ID hello
+send $U2ID hello
+send $U3ID hello
+send $U4ID hello
+send $U5ID hello
+chatsearch alice
+expect Alice
+chatsearch berg
+expect Bob
+chatsearch "van der"
+expect Bob
+chatsearch müller
+expect Zoë
+chatsearch tdcli234bravo
+echo --- public chats by username prefix (record only)
+call searchPublicChats {"query":"tdcli234"}
+call searchPublicChats {"query":"tdcli234brav"}
+call searchPublicChats {"query":"@tdcli234echo"}
+echo --- a group by the words of its title
+group new "Team Rocket Launch234" $U1ID > G
+supergroup new "Pad Control Tower234" x > SG
+sleep 1
+chatsearch rocket
+expect Team Rocket
+chatsearch launch
+expect Launch234
+chatsearch "rocket launch"
+expect Team Rocket
+chatsearch control
+expect Pad Control
+chatsearch tower
+expect Pad Control
+chatsearch "pad tower"
+expect Pad Control
+echo --- a user changes the name
+as U2 setname Robert Renamed
+sleep 3
+# the contact keeps the name A gave him; the user's own name shows only for people who have no contact name for him
+whois Robert
+expect 0 match
+whois bob
+expect Bob
+echo --- block and delete
+block $U5ID
+whois 李
+chatsearch 李
+unblock $U5ID
+as U4 deleteaccount gone
+sleep 3
+whois Иван
+chatsearch Иван
+echo --- a user who is NOT a contact is found by the username only
+account U6 +6570073407 --first Stranger --last Unknown
+as U6 setusername tdcli234stranger
+sleep 1
+whois Stranger
+expect 0 match
+chatsearch --server tdcli234stranger
+call searchPublicChats {"query":"tdcli234stranger"}

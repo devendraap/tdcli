@@ -1,0 +1,85 @@
+# phone: +6570072301
+# timeout: 600
+# Row 265 sweep 7A: a LIVE device and a FRESH device of the same account must read the same history. Alice and Bob exchange every kind of message in one private chat
+# (text with entities, edits, a delete for everybody, a delete for self, replies, forwards, a photo, an album, a document, a voice note, a sticker, dice, a location, a contact,
+# reactions, pins, an auto-delete time); the same in Saved Messages. Then A2 and B2 sign in (fresh devices) and `histdump` writes one normalised line per message
+# (id, sender, text, entities, file size and unique id, reactions, reply, forward, pin, edit flag, ttl, album flag) plus the counters of the chat; the live and the fresh
+# dump of each account must be equal.
+account B +6570072302 --first Bob
+as B me > BID
+me > AID
+send +6570072302 hello bob
+as B wait hello bob 10
+echo --- the workload
+send $BID --md *bold* _italic_ `code` plain > M1
+as B reply $AID $M1 reply from bob > R1
+wait reply from bob 10
+send $BID --entity bold:0:4 --entity spoiler:5:5 bold spoil text > M2
+edit $BID $M2 edited bold spoil text
+send $BID to delete for everybody > M3
+send $BID to delete for self > M4
+delete $BID $M3
+sleep 1
+as B send $AID bob to delete > R2
+wait bob to delete 10
+as B delete $AID $R2
+sendphoto $BID tests/data/pic1.png a photo caption > P1
+sendfile $BID tests/data/note.txt a document > D1
+sendvoice $BID tests/data/song.mp3 > V1
+sendsticker $BID tests/data/sticker.webp > S1
+senddice $BID > DICE1
+sendlocation $BID 1.25 103.75 > L1
+sendcontact $BID +6570072399 Carl Contact > C1
+album $BID tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg --caption "album caption" > AL1
+as B sendphoto $AID tests/data/pic2.png from bob photo > BP1
+wait from bob photo 10
+echo --- reactions, pins, forwards, replies
+react $BID $M1 👍
+as B react $AID $M1 ❤
+as B react $AID $R1 🔥
+react $AID $R1 👍
+pin $BID $M1
+as B pin $AID $R1
+forward $BID $BID $M1
+forward $BID $AID $M1
+reply $BID $R1 reply with quote > RQ1
+as B wait reply with quote 10
+echo --- auto-delete time then a message with it
+autodelete $BID 604800
+sleep 1
+send $BID with ttl > T1
+as B wait with ttl 10
+as B send $AID bob with ttl > T2
+wait bob with ttl 10
+echo --- saved messages
+send $AID note to self > SM1
+send $AID second note > SM2
+edit $AID $SM1 note to self edited
+sendphoto $AID tests/data/pic1.png saved photo
+react $AID $SM2 👍
+pin $AID $SM2
+forward $BID $AID $M1
+send $AID another > SM3
+delete $AID $SM3
+sleep 3
+echo --- fresh devices
+account A2 +6570072301
+account B2 +6570072302
+as A2 chats
+as B2 chats
+as A2 open $BID
+as B2 open $AID
+sleep 3
+echo --- dump live and fresh
+histdump $BID /tmp/w278a-scratch/t223.a1
+as A2 histdump $BID /tmp/w278a-scratch/t223.a2
+as B histdump $AID /tmp/w278a-scratch/t223.b1
+as B2 histdump $AID /tmp/w278a-scratch/t223.b2
+histdump $AID /tmp/w278a-scratch/t223.s1
+as A2 histdump $AID /tmp/w278a-scratch/t223.s2
+difffiles /tmp/w278a-scratch/t223.a1 /tmp/w278a-scratch/t223.a2
+expect files equal
+difffiles /tmp/w278a-scratch/t223.b1 /tmp/w278a-scratch/t223.b2
+expect files equal
+difffiles /tmp/w278a-scratch/t223.s1 /tmp/w278a-scratch/t223.s2
+expect files equal

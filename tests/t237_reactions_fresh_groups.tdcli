@@ -1,0 +1,88 @@
+# phone: +6570073701
+# timeout: 400
+# Row 265 sweep 7B (found by t230): the reactions of a message in a group, read by a FRESH device. B and C react to a message of A in a basic group, a supergroup and a channel
+# (on the post and on the discussion copy); the live devices show the counts; a device that signs in afterwards must read the same counts in `getChatHistory`, in `getMessage` and
+# `getMessages`, and the chat's unread reaction counter for the author (A) must agree.
+account B +6570073702 --first Bob
+account C +6570073703 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570073702
+open +6570073703
+group new Basic237 $BID $CID > BG
+supergroup new Super237 x > SG
+group add $SG $BID
+group add $SG $CID
+channel new Chan237 > CH
+channel username $CH chan237pub
+as B channel join @chan237pub
+as C channel join @chan237pub
+sleep 1
+as B open $BG
+as C open $BG
+as B open $SG
+as C open $SG
+as B open $CH
+as C open $CH
+send $BG basic message > BM
+send $SG super message > SM
+send $CH channel post > CM
+sleep 1
+as B react $BG $BM 👍
+as C react $BG $BM ❤
+as B react $SG $SM 👍
+as C react $SG $SM 🔥
+as B react $CH $CM 👍
+as C react $CH $CM ❤
+sleep 3
+echo --- the live device of A
+call getMessage {"chat_id":$BG,"message_id":$BM}
+expect re "total_count": 1
+call getChat {"chat_id":$BG}
+expect re "unread_reaction_count": 1
+echo --- a fresh device of A: first without the full info of the chats
+# TC-89 (open, server, medium): a message of a group or channel comes without its reactions in every read (`fill_reactions` serves private chats only); the live devices have them from the updates
+account A2 +6570073701
+as A2 chats
+as A2 open $BG
+as A2 open $SG
+as A2 open $CH
+sleep 2
+as A2 call getChatHistory {"chat_id":$BG,"from_message_id":0,"offset":0,"limit":5}
+as A2 expect not "reactions": {
+as A2 call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":5}
+as A2 expect not "reactions": {
+as A2 call getChatHistory {"chat_id":$CH,"from_message_id":0,"offset":0,"limit":5}
+as A2 expect not "reactions": {
+echo --- then with the full info loaded (TDLib may hold the reactions back until it knows the available reactions of the chat)
+as A2 info $BG
+as A2 info $SG
+as A2 info $CH
+as A2 call getChatHistory {"chat_id":$BG,"from_message_id":0,"offset":0,"limit":5}
+as A2 expect not "reactions": {
+as A2 call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":5}
+as A2 expect not "reactions": {
+echo --- the fresh device opens the chat and views the message: does TDLib learn the reactions by itself (messages.getMessagesReactions)?
+as A2 call openChat {"chat_id":$BG}
+as A2 call viewMessages {"chat_id":$BG,"message_ids":[$BM],"source":{"@type":"messageSourceChatHistory"},"force_read":true}
+sleep 8
+as A2 call getMessage {"chat_id":$BG,"message_id":$BM}
+as A2 expect not "reactions": {
+as A2 call openChat {"chat_id":$SG}
+as A2 call viewMessages {"chat_id":$SG,"message_ids":[$SM],"source":{"@type":"messageSourceChatHistory"},"force_read":true}
+sleep 8
+as A2 call getMessage {"chat_id":$SG,"message_id":$SM}
+as A2 expect not "reactions": {
+echo --- the reactor's fresh device
+account B2 +6570073702
+as B2 chats
+as B2 open $BG
+as B2 info $BG
+as B2 call getChatHistory {"chat_id":$BG,"from_message_id":0,"offset":0,"limit":5}
+as B2 expect not "is_chosen": true
+as B2 call openChat {"chat_id":$BG}
+as B2 call viewMessages {"chat_id":$BG,"message_ids":[$BM],"source":{"@type":"messageSourceChatHistory"},"force_read":true}
+sleep 8
+as B2 call getMessage {"chat_id":$BG,"message_id":$BM}
+as B2 expect not "is_chosen": true

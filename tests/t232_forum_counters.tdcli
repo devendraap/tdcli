@@ -1,0 +1,107 @@
+# phone: +6570073201
+# timeout: 600
+# Row 265 sweep 7B: the unread, mention and reaction counters of forum topics, exactly. A forum with three topics; B and C are members. A and C write into the topics, A
+# mentions B in one, C reacts to a message of B in another. B's counters per topic must be 5, 3 and 4 unread, 1 mention in the second topic, 1 unread reaction in the first; reading the last
+# message of a topic empties that topic only; deleting an unread message lowers the count by one; the chat total is the sum of the topics. A second device of B that signs in
+# AFTER the writing reads the same numbers from the server. The topic is closed and a message is edited: counters stay. A topic marked as unread by hand.
+account B +6570073202 --first Bob
+account C +6570073203 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570073202
+open +6570073203
+supergroup new Forum232 counters > SG
+channel forum $SG on
+group add $SG $BID
+group add $SG $CID
+as B open $SG
+as C open $SG
+sleep 1
+topic new $SG TopicOne > T1
+topic new $SG TopicTwo > T2
+topic new $SG TopicThree > T3
+as B send $SG --topic $T1 bob own message in one > BM1
+sleep 1
+repeat N 1 5
+send $SG --topic $T1 one @N@ > X1_@N@
+endrepeat
+repeat N 1 3
+send $SG --topic $T2 two @N@ > X2_@N@
+endrepeat
+repeat N 1 2
+send $SG --topic $T3 three a @N@ > X3_@N@
+as C send $SG --topic $T3 three c @N@ > Y3_@N@
+endrepeat
+send $SG --topic $T2 --entity mentionname:0:3:$BID Bob mention in two > MN2
+as C react $SG $BM1 👍
+sleep 3
+echo --- B counters per topic
+as B topic info $SG $T1
+as B expect re unread=5 mentions=0 reactions=1
+as B topic info $SG $T2
+as B expect re unread=4 mentions=1 reactions=0
+as B topic info $SG $T3
+as B expect re unread=4 mentions=0 reactions=0
+echo --- a fresh device of B reads the same
+account B2 +6570073202
+as B2 chats
+as B2 open $SG
+as B2 topic info $SG $T1
+as B2 expect re unread=5 mentions=0 reactions=1
+as B2 topic info $SG $T2
+as B2 expect re unread=4 mentions=1 reactions=0
+as B2 topic info $SG $T3
+as B2 expect re unread=4 mentions=0 reactions=0
+echo --- delete one unread message in topic one
+delete $SG $X1_5
+sleep 2
+as B topic info $SG $T1
+as B expect re unread=4
+as B2 topic info $SG $T1
+as B2 expect re unread=4
+echo --- B reads the last message of topic one
+as B read $SG $X1_4
+sleep 2
+as B topic info $SG $T1
+as B expect re unread=0
+as B topic info $SG $T2
+as B expect re unread=4
+as B2 topic info $SG $T1
+as B2 expect re unread=0
+as B chats
+echo --- B reads the mention
+as B read $SG $MN2
+sleep 2
+as B topic info $SG $T2
+as B expect re unread=0 mentions=0
+as B2 topic info $SG $T2
+as B2 expect re unread=0 mentions=0
+echo --- edit and close do not change counters
+edit $SG $Y3_2 edited three c 2
+topic close $SG $T3
+sleep 2
+as B topic info $SG $T3
+as B expect re unread=4
+topic reopen $SG $T3
+echo --- B reads topic three and reads the reaction
+as B read $SG $Y3_2
+sleep 2
+as B topic info $SG $T3
+as B expect re unread=0
+as B readreactions $SG
+sleep 1
+as B topic info $SG $T1
+as B expect re reactions=0
+echo --- a new message after reading counts again
+send $SG --topic $T1 one after the read > X1_6
+sleep 2
+as B topic info $SG $T1
+as B expect re unread=1
+as B2 topic info $SG $T1
+as B2 expect re unread=1
+echo --- a third device signs in after all topics were read: the chat list shows the unread count the server holds for the forum (the sum over the topics: 1)
+account B3 +6570073202
+as B3 chats
+# TC-90 (open, server, medium, t239): reading topics does not lower the unread count of the forum chat on the server
+as B chats

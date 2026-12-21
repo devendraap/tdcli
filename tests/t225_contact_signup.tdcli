@@ -1,0 +1,50 @@
+# phone: +6570072501
+# timeout: 400
+# Row 265 sweep 7A: contacts and phone numbers. (1) A imports numbers that nobody owns yet; the owners sign up afterwards. A real server tells the importer when such a contact
+# registers (`messageContactRegistered`, the contact in the list); Horn keeps only the preference `account.getContactSignUpNotification` and sends nothing (docs/design/22 row 23: no
+# update), so this script ASSERTS TODAY'S BEHAVIOUR (TC-97, no notice and no contact) and says so. (2) The same people, now registered, are imported with their numbers written
+# four ways (plain, with spaces and dashes, with 00 for +, without the plus): each must find the account; a number imported twice under two names stays one contact; the contact name
+# of A is not the name the user chose; renaming the contact on A's side does not change the user's own name for B; a number with letters or too short imports nothing.
+echo --- 1: numbers that nobody owns yet
+contact add +6570072502 Zed Unregistered
+contact add +6570072503 Yan Unregistered
+contact add +6570072504 Xan Unregistered
+account Z +6570072502 --first Zedreal
+account Y +6570072503 --first Yanreal
+account X +6570072504 --first Xanreal
+sleep 3
+contacts
+# TC-97 (open, server, low): no sign-up notice and the imported number is not made a contact
+expect 0 contact(s)
+chats
+expect 0 chat(s)
+echo --- 2: the registered numbers, written four ways
+contact add +6570072502 Zed One
+contact add "+65 7007 2503" Yan Spaces
+contact add +65-7007-2504 Xan Dashes
+contact add 006570072504 Xan DoubleZero
+contact add 6570072503 Yan NoPlus
+sleep 2
+contacts
+expect 3 contact(s)
+expect Zed
+expect Yan
+expect Xan
+echo --- 3: the same number twice under two names is one contact
+contact add +6570072502 Zed Second Name
+sleep 1
+contacts
+expect 3 contact(s)
+echo --- 4: bad numbers import nothing
+contact add +65700ABC Bad Letters
+contact add +65 Bad Short
+contact add "" Bad Empty
+contacts
+expect 3 contact(s)
+echo --- 5: the contact name of A is private
+as Z me
+as Z open +6570072501
+send +6570072502 hello zed
+as Z wait hello zed 10
+as Z chats
+as Z expect re unread=1

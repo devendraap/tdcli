@@ -1,0 +1,30 @@
+# phone: +6570074001
+# timeout: 600
+# args: --verbosity 4
+# Row 265 sweep 7A+7B (found by t228; t236 alone does not show it): after a SIGKILL in the middle of a download and a second SIGKILL right after the restart, the texts that A sends
+# while the node is down are never delivered (60 s after the node is back, the node has not seen one `messages.sendMessage`). t236 (SIGKILLs without a transfer in between) passes.
+# This script cuts the sequence down to find the part that matters: a 30 MB file, one kill in the middle of its download, a second kill and a send while down.
+account B +6570074002 --first Bob
+as B me > BID
+me > AID
+send +6570074002 hello bob
+as B wait hello bob 10
+mkfile /tmp/w278a-scratch/t240.bin 30
+sendfile $BID /tmp/w278a-scratch/t240.bin thirty megabytes
+as B wait thirty megabytes 60
+as B capture BF file
+echo --- kill during the download
+as B download $BF --async
+ctl kill9 2 --async
+ctl wait
+sleep 5
+echo --- the second kill right after the restart, a text sent while the node is down
+ctl kill9 6 --async
+sleep 2
+nowait on
+send $BID small note while down > S1
+nowait off
+ctl wait
+as B wait small note while down 90
+echo --- the TDLib log of A, the lines of the send
+tdlog (sendMessage|send_message|Send.*Message)

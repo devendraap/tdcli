@@ -1,0 +1,144 @@
+# phone: +6570072401
+# timeout: 400
+# Row 265 sweep 7A: the text search with characters that a database treats as special (LIKE wildcards % and _, backslash, quotes, a semicolon, an SQL comment),
+# unicode (accents, upper and lower case, emoji, Cyrillic, CJK, a zero-width joiner), hashtags, @names and URLs; a search must find a message by what it holds,
+# not by a pattern: `100%` must not match `1000`, `a_b` must not match `axb`. After an edit the new text is found and the old one is not; after a delete nothing is
+# found; Saved Messages and the global search follow the same rules. A query of 1 character, of 256 and of 1000 characters, and a query of spaces.
+account B +6570072402 --first Bob
+as B me > BID
+me > AID
+send +6570072402 hello bob
+as B wait hello bob 10
+echo --- the messages
+send $BID discount 100% today > A1
+send $BID plate 1000 units > A2
+send $BID snake_case word > A3
+send $BID snakeXcase word > A4
+send $BID back\slash path > A5
+send $BID it's a quote "double" > A6
+send $BID drop table; -- comment > A7
+send $BID Café crème brûlée > A8
+send $BID cafe creme brulee > A9
+send $BID ПРИВЕТ мир > A10
+send $BID 你好世界 > A11
+send $BID #hashtag and #другой > A12
+send $BID mail me@example.com or https://example.org/path?q=1 > A13
+send $BID emoji 🎉🎉 party > A14
+send $BID zero​width joined > A15
+send $BID UPPER lower MiXeD > A16
+send $BID wildcard [a-z] and * and ? > A17
+send $BID percent%underscore_mix > A18
+sleep 2
+echo --- wildcards: punctuation is no query; a prefix of a word matches the word (100 is a prefix of 1000, as for every word-prefix search)
+search $BID 100%
+expect discount 100% today
+search $BID %
+expect 0 match
+search $BID _
+expect 0 match
+search $BID snake_c
+expect snake_case word
+expect not snakeXcase
+search $BID snake
+expect 2 match
+search $BID a_b
+expect 0 match
+search $BID %%
+expect 0 match
+search $BID \
+expect 0 match
+search $BID [a-z]
+expect wildcard
+search $BID *
+expect 0 match
+search $BID ?
+expect 0 match
+echo --- quotes and sql
+search $BID it's
+expect it's a quote
+search $BID "double"
+expect double
+search $BID ';
+expect 0 match
+search $BID table;
+expect drop table
+search $BID --
+expect 0 match
+search $BID ' OR '1'='1
+echo --- unicode and case
+search $BID café
+expect Café crème
+search $BID CAFÉ
+expect Café crème
+search $BID cafe
+expect cafe creme
+search $BID приве
+expect ПРИВЕТ
+search $BID ПРИВЕТ
+expect ПРИВЕТ
+search $BID привет
+expect ПРИВЕТ
+search $BID 你好
+expect 你好世界
+search $BID 世界
+expect 你好世界
+search $BID 🎉
+expect emoji
+search $BID upper
+expect UPPER lower
+search $BID MIXED
+expect MiXeD
+search $BID #hashtag
+expect hashtag and
+# TC-96 (open, server, low, confidence low): the word without the # does not find the hashtag message; real Telegram finds `#hashtag` by `hashtag`
+search $BID hashtag
+expect 0 match
+search $BID другой
+expect 0 match
+search $BID #другой
+expect hashtag and
+search $BID xample
+expect 0 match
+search $BID example
+expect mail me
+search $BID org
+expect mail me
+search $BID example.org
+expect https://example.org
+search $BID me@example.com
+expect mail me
+echo --- edit and delete
+edit $BID $A3 renamed_word here
+sleep 2
+search $BID snake_case
+expect not renamed_word
+search $BID renamed_word
+expect renamed_word here
+delete $BID $A1
+sleep 1
+search $BID 100%
+expect not discount 100% today
+echo --- lengths
+search $BID a
+expect match
+search $BID aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+expect 0 match
+search $BID    
+echo --- saved messages and global
+send $AID saved 100% note
+send $AID saved 1000 note
+sleep 2
+search $AID 100%
+expect saved 100% note
+searchall 100%
+expect saved 100% note
+searchall snake_c
+searchall café
+expect Café crème
+echo --- the other side
+as B search $AID snakeXcase
+as B expect snakeXcase
+as B search $AID 100%
+as B expect not discount 100% today
+as B searchall 100%
+as B expect not saved 100%

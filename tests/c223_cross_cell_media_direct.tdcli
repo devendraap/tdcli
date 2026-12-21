@@ -1,0 +1,144 @@
+# phone: +6570074401
+# timeout: 900
+# cell: a
+# Row 265 sweep 7B (run with tests/run_cells.sh): direct messages and media across two cells. A and B live in cell 1, C and D in cell 2. Everything a user does in a chat
+# with someone of the other cell must arrive live and read alike: text, edits, deletes (for both), reactions, read receipts, typing, a photo, a 6 MB document (12 parts), a
+# voice note, a sticker and a round video (each downloaded by the other side and compared by sha256), a profile photo set by a user of the other cell, a name and a bio
+# change, a block and an unblock, the privacy of the last seen across the cells, a contact import by phone across the cells, a forward of a media message, an album, and
+# a group of four with members of both cells that carries the same media.
+account B +6570074402 --first Bob
+cell b
+account C +6570074403 --first Cy
+account D +6570074404 --first Dan
+cell a
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570074402
+open +6570074403
+open +6570074404
+as C open +6570074401
+as D open +6570074401
+as C open +6570074402
+mkfile /tmp/w278a-scratch/c223.bin 6
+echo --- 1: text, edit, delete, react, read receipts across the cells
+send $CID hello cy in cell 2 > M1
+as C expect -t 15 hello cy in cell 2
+as C capture CM1 message
+as C react $AID $CM1 👍
+as C reply $AID $CM1 cy answers from cell 2 > CR1
+expect -t 15 cy answers from cell 2
+edit $CID $M1 hello cy edited
+as C expect -t 15 hello cy edited
+react $CID $M1 ❤
+sleep 2
+message $CID $M1
+expect re 👍|❤
+as C message $AID $CM1
+as C read $AID
+sleep 2
+call getMessage {"chat_id":$CID,"message_id":$M1}
+expect is_outgoing
+send $CID to be deleted for both > M2
+as C expect -t 15 to be deleted for both
+delete $CID $M2
+sleep 2
+as C history $AID 10
+as C expect not to be deleted for both
+echo --- 2: typing and status across the cells
+as C typing $AID
+sleep 1
+echo --- 3: a photo, a 6 MB document, a voice note, a sticker, a round video
+sendphoto $CID tests/data/pic1.png photo to cell 2 > F1
+sendfile $CID /tmp/w278a-scratch/c223.bin six megabytes to cell 2 > F2
+sendvoice $CID tests/data/song.mp3 > F3
+sendsticker $CID tests/data/sticker.webp > F4
+sendvideonote $CID tests/data/clip.mp4 > F5
+as C wait six megabytes to cell 2 60
+as C capture CF message
+as C capture CFID file
+as C download $CFID > CPATH
+cmpfiles /tmp/w278a-scratch/c223.bin $CPATH
+expect files equal
+as C history $AID 12
+as C expect <Photo>
+as C expect <VoiceNote>
+as C expect <Sticker>
+echo --- 4: the other way: media from cell 2 to cell 1
+as C sendphoto $AID tests/data/pic2.png photo from cell 2
+expect -t 15 photo from cell 2
+capture AFID file
+download $AFID > APATH
+cmpfiles tests/data/pic2.png $APATH
+expect files equal
+as C sendfile $AID /tmp/w278a-scratch/c223.bin six from cell 2
+expect -t 30 six from cell 2
+capture AF2 file
+download $AF2 > APATH2
+cmpfiles /tmp/w278a-scratch/c223.bin $APATH2
+expect files equal
+echo --- 5: an album and a forward of media across the cells
+album $CID tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg --caption "album to cell 2"
+as C expect -t 15 album to cell 2
+as C history $AID 5
+forward $CID $BID $F1
+sleep 2
+as B history $AID 3
+echo --- 6: profile of a user of the other cell: photo, name, bio
+as C setphoto tests/data/pic3.jpg
+as C setname Cy Renamed
+as C setbio bio set in cell 2
+sleep 2
+photos $CID
+whois Renamed
+as C me
+call getUserFullInfo {"user_id":$CID}
+expect bio set in cell 2
+echo --- 7: block, unblock, privacy of the status across the cells
+as C block $AID
+sleep 1
+send $CID blocked me
+as C unblock $AID
+send $CID unblocked me
+as C expect -t 15 unblocked me
+as C privacy status nobody
+sleep 1
+call getUser {"user_id":$CID}
+as C privacy status all
+echo --- 8: a group of four, both cells, with the same media
+group new Four223 $BID $CID $DID > G
+as C wait * group created 10
+send $G group text from cell 1
+as C expect -t 15 group text from cell 1
+as D expect -t 15 group text from cell 1
+as C sendphoto $G tests/data/pic1.png group photo from cell 2
+expect -t 15 group photo from cell 2
+as B expect -t 15 group photo from cell 2
+as D sendfile $G /tmp/w278a-scratch/c223.bin group six from cell 2
+expect -t 30 group six from cell 2
+capture GF file
+download $GF > GPATH
+cmpfiles /tmp/w278a-scratch/c223.bin $GPATH
+expect files equal
+as B capture GBF file
+as B download $GBF > GBPATH
+poll $G "Cells?" a b --public
+as C expect -t 15 <poll>
+echo --- 9: fresh devices of C and A read the same history
+account C2 +6570074403
+as C2 chats
+as C2 open $AID
+sleep 2
+histdump $CID /tmp/w278a-scratch/c223.a1
+account A2 +6570074401
+as A2 chats
+as A2 open $CID
+sleep 2
+as A2 histdump $CID /tmp/w278a-scratch/c223.a2
+difffiles /tmp/w278a-scratch/c223.a1 /tmp/w278a-scratch/c223.a2
+expect files equal
+as C histdump $AID /tmp/w278a-scratch/c223.c1
+as C2 histdump $AID /tmp/w278a-scratch/c223.c2
+difffiles /tmp/w278a-scratch/c223.c1 /tmp/w278a-scratch/c223.c2
+expect files equal

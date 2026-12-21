@@ -1,0 +1,65 @@
+# phone: +6570073801
+# timeout: 400
+# Row 265 sweep 7B (found by t231): which reads honour the join floor of a private supergroup whose history is hidden. Ten messages "old N", the history is hidden, B joins by a link,
+# C is added by the owner (`inviteToChannel`), D joins by the link and is then added to a second group, five "mid N" follow. Every read that can name a message is tried for the old
+# messages: `getMessage` one by one, `getMessages`, the history from an id, a search, `getChatMessageByDate`, the message link and the read of the replies. What each of B, C
+# and D can read of the old ones is printed; the owner's reading is the control. A member must read NOTHING that was sent before he joined.
+account B +6570073802 --first Bob
+account C +6570073803 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570073802
+open +6570073803
+supergroup new Hid238 hidden > SG
+repeat N 1 10
+send $SG old @N@ > O@N@
+endrepeat
+channel invite $SG
+capture LINK re invite link: (\S+)
+channel history $SG hidden
+expect history hidden for new members
+as B channel joinlink $LINK
+group add $SG $CID
+sleep 2
+repeat N 1 3
+send $SG mid @N@ > M@N@
+endrepeat
+sleep 2
+echo --- reads of old messages by id, one by one
+repeat N 1 10
+as B call getMessage {"chat_id":$SG,"message_id":$O@N@}
+as C call getMessage {"chat_id":$SG,"message_id":$O@N@}
+endrepeat
+echo --- the ids of the two sides
+as B expect not old 3
+as C expect not old 3
+echo --- search, by date, history from id
+as B call searchChatMessages {"chat_id":$SG,"query":"old","limit":20,"filter":{"@type":"searchMessagesFilterEmpty"}}
+as C call searchChatMessages {"chat_id":$SG,"query":"old","limit":20,"filter":{"@type":"searchMessagesFilterEmpty"}}
+as B call getChatMessageByDate {"chat_id":$SG,"date":1}
+as C call getChatMessageByDate {"chat_id":$SG,"date":1}
+as B call getChatHistory {"chat_id":$SG,"from_message_id":$M1,"offset":0,"limit":50}
+as C call getChatHistory {"chat_id":$SG,"from_message_id":$M1,"offset":0,"limit":50}
+as B expect not old 5
+# TC-91: C's live device holds the prehistory
+as C expect old 5
+as B call getMessages {"chat_id":$SG,"message_ids":[$O1,$O2,$O3,$O10]}
+as C call getMessages {"chat_id":$SG,"message_ids":[$O1,$O2,$O3,$O10]}
+echo --- C reads the newest history of the group: live device and a fresh one
+as C open $SG
+as C history $SG 50
+# TC-91 (open, server, medium): C was added by the owner; his live device got the old messages from getChannelDifference
+as C expect old 1
+account C2 +6570073803
+as C2 chats
+as C2 open $SG
+as C2 history $SG 50
+as C2 expect not old 1
+as C2 call getChatHistory {"chat_id":$SG,"from_message_id":0,"offset":0,"limit":50}
+account B2 +6570073802
+as B2 chats
+as B2 open $SG
+as B2 history $SG 50
+# TC-92: B joined by the link; his fresh device reads old 10
+as B2 expect old 10

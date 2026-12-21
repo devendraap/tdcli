@@ -1,0 +1,111 @@
+# phone: +6570073501
+# timeout: 600
+# Row 265 sweep 7B: inline keyboards of a bot that is an administrator of a CHANNEL and of a supergroup. The bot posts with a callback keyboard; two subscribers press it at the same time
+# (each query has its own id and each user gets only his own answer); the bot edits the post and the keyboard, and the subscribers' open clients show the new keyboard without a reload; the
+# owner deletes the post and a press on it is answered with an error; the bot removed from the channel can no more edit; the same in the supergroup with a reply keyboard that the bot
+# removes; a fresh device of a subscriber reads the keyboard that the bot left on the post.
+account B +6570073502 --first Bob
+account C +6570073503 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570073502
+open +6570073503
+echo --- the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Chan Bot
+wait choose a username 15
+send @BotFather tdclich235bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+open @tdclich235bot
+channel new Chan235 > CH
+channel username $CH chan235pub
+supergroup new Super235 keyboards > SG
+channel username $SG super235pub
+as B channel join @chan235pub
+as C channel join @chan235pub
+as B channel join @super235pub
+as C channel join @super235pub
+# a bot cannot be added to a channel as a member (USER_BOT, as on Telegram), only made an administrator
+group add $CH $BOTID
+channel promote $CH $BOTID post edit delete
+group add $SG $BOTID
+channel promote $SG $BOTID delete pin
+sleep 2
+as B open $CH
+as C open $CH
+as B open $SG
+as C open $SG
+send $CH first post by the owner
+as bot wait first post by the owner 20
+send $SG first message in the group
+as bot wait first message in the group 20
+echo --- 1: the bot posts with a keyboard in the channel
+as bot send $CH --kb Plus=plus,Minus=minus;Link=url:https://example.com Counter: 0 > BP1
+as bot expect sent: message id
+as B wait Counter: 0 15
+as B capture BPM message
+as B capture BPC chat
+as C wait Counter: 0 15
+as C capture CPM message
+as C capture CPC chat
+as B keyboard $BPC $BPM
+as B expect [0] row 1 callback "Plus" data=plus
+as B expect [2] row 2 url "Link"
+echo --- 2: two subscribers press at once
+as B press $BPC $BPM 0 &
+as C press $CPC $CPM 1 &
+as bot wait callback-query 20
+as bot capture Q1 query
+as bot wait callback-query 20
+as bot capture Q2 query
+as bot answercb $Q1 answer for the first
+as bot answercb $Q2 answer for the second --alert
+as B wait answer: 20
+as C wait answer: 20
+as B expect re answer: (toast|alert) "answer for (the first|the second)"
+as C expect re answer: (toast|alert) "answer for (the first|the second)"
+echo --- 3: the bot edits the post and the keyboard
+as bot edit $CH $BP1 --kb Reset=reset Counter: 2
+as B wait Counter: 2 15
+as B keyboard $BPC $BPM
+as B expect [0] row 1 callback "Reset" data=reset
+as C keyboard $CPC $CPM
+as C expect [0] row 1 callback "Reset" data=reset
+echo --- 4: a fresh device of B reads the keyboard
+account B2 +6570073502
+as B2 chats
+as B2 open $CH
+as B2 history $CH 3
+as B2 keyboard $CH $BP1
+as B2 expect [0] row 1 callback "Reset" data=reset
+echo --- 5: the owner deletes the post, a press on it fails
+delete $CH $BP1
+sleep 2
+as B press $BPC $BPM 0
+as B expect re error|not found|invalid
+echo --- 6: the same in the supergroup, with a bot that is no more an administrator
+as bot send $SG --kb Go=go Group keyboard > BG1
+as B wait Group keyboard 15
+as B capture BGM message
+as C wait Group keyboard 15
+as bot edit $SG $BG1 --kb Go2=go2 Group keyboard edited
+as B wait Group keyboard edited 15
+as B keyboard $SG $BGM
+as B expect [0] row 1 callback "Go2" data=go2
+channel promote $SG $BOTID delete=off pin=off
+sleep 1
+as bot edit $SG $BG1 --kb Go3=go3 still mine
+as bot expect edited
+as bot edit $CH $BP1 --kb Gone=gone nothing
+as bot expect re error
+group kick $CH $BOTID
+sleep 1
+as bot send $CH --kb X=x after removal
+as bot expect re error|FAILED
+as bot send $CH after removal plain
+as bot expect re error|FAILED

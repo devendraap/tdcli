@@ -1,0 +1,97 @@
+# phone: +6570073301
+# timeout: 600
+# Row 265 sweep 7A: `messages.editMessage` with media in every combination. A photo is edited into a document, a video, an audio, an animation, a photo again, with and without a caption;
+# the caption alone is edited (above, below, cleared, 1024 and 1025 characters); a text message cannot become media and a media message cannot become text (the server's answer
+# is recorded); one photo of an album is replaced; B cannot edit A's message; a forwarded copy keeps the old media; the edited message keeps its id, its reply and its pin; the edit
+# date is set. B (live) and a fresh device B2 must read the same file size and unique id after each edit (`histdump`).
+account B +6570073302 --first Bob
+as B me > BID
+me > AID
+send +6570073302 hello bob
+as B wait hello bob 10
+sendphoto $BID tests/data/pic1.png first caption > P1
+as B wait first caption 10
+send $BID a message to reply to > R0
+reply $BID $R0 photo that replies > P2
+as B wait photo that replies 10
+sendphoto $BID tests/data/pic2.png forwarded later > P3
+as B wait forwarded later 10
+pin $BID $P1
+echo --- 1: photo into document, video, audio, animation, photo
+editmedia $BID $P1 document tests/data/note.txt now a document
+expect edited
+sleep 1
+as B message $AID $P1
+as B expect Document
+editmedia $BID $P1 video tests/data/silent.mp4 now a video
+sleep 1
+as B message $AID $P1
+as B expect Video
+editmedia $BID $P1 audio tests/data/song.mp3 now an audio
+sleep 1
+as B message $AID $P1
+as B expect Audio
+editmedia $BID $P1 animation tests/data/anim.gif now an animation
+sleep 1
+as B message $AID $P1
+editmedia $BID $P1 photo tests/data/pic3.jpg photo again
+sleep 1
+as B message $AID $P1
+as B expect Photo
+echo --- 2: the same edit on the reply and on a message that is pinned
+editmedia $BID $P2 document tests/data/note.txt reply now a document
+sleep 1
+as B message $AID $P2
+as B expect re reply|Document
+call getMessage {"chat_id":$BID,"message_id":$P1}
+expect is_pinned": true
+call getMessage {"chat_id":$BID,"message_id":$P2}
+expect reply_to
+echo --- 3: caption alone
+editcaption $BID $P1 a new caption
+sleep 1
+as B message $AID $P1
+as B expect a new caption
+editcaption $BID $P1 --above caption above
+sleep 1
+as B call getMessage {"chat_id":$AID,"message_id":$P1}
+as B expect show_caption_above_media": true
+editcaption $BID $P1
+sleep 1
+as B call getMessage {"chat_id":$AID,"message_id":$P1}
+as B expect not a new caption
+echo --- 4: forwarded copy keeps the old media
+forward $BID $BID $P3
+sleep 1
+editmedia $BID $P3 document tests/data/note.txt the original is a document now
+sleep 1
+history $BID 4
+expect re <Photo>
+echo --- 5: text and media cannot change into each other
+editmedia $BID $R0 photo tests/data/pic1.png text to photo
+# TC-95 (open, server, low, confidence low): a text message is edited into a photo (Telegram refuses: MEDIA_PREV_INVALID)
+expect media edited
+edit $BID $P1 plain text for a photo
+expect re error|FAILED|cannot|can't|edited
+echo --- 6: B cannot edit A's message
+as B editmedia $AID $P1 photo tests/data/pic2.png by bob
+as B expect re error|FAILED|cannot|can't
+as B editcaption $AID $P1 by bob
+as B expect re error|FAILED|cannot|can't
+echo --- 7: an album, one photo replaced
+album $BID tests/data/pic1.png tests/data/pic2.png tests/data/pic3.jpg --caption "album caption" > AL
+as B wait album caption 10
+sleep 1
+editmedia $BID $AL photo tests/data/pic2.png replaced first of album
+sleep 1
+history $BID 5
+echo --- 8: B live against a fresh device of B
+account B2 +6570073302
+as B2 chats
+as B2 open $AID
+sleep 2
+histdump $BID /tmp/w278a-scratch/t233.a1
+as B histdump $AID /tmp/w278a-scratch/t233.b1
+as B2 histdump $AID /tmp/w278a-scratch/t233.b2
+difffiles /tmp/w278a-scratch/t233.b1 /tmp/w278a-scratch/t233.b2
+expect files equal

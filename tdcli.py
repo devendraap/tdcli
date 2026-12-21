@@ -978,15 +978,21 @@ def cmd_read(rest):
     chat = resolve_chat(p[0]) if p else None
     if chat is None:
         return
+    source = {"@type": "messageSourceChatHistory"}
     if len(p) > 1:
         ids = [int(p[1])]
+        m = request({"@type": "getMessage", "chat_id": chat, "message_id": ids[0]})
+        # sweep 7: a message of a forum topic is read through the topic (messages.readDiscussion), not through the history of the whole chat
+        # (channels.readHistory, which reads every topic up to that id)
+        if m.get("@type") == "message" and (m.get("topic_id") or {}).get("@type") == "messageTopicForum":
+            source = {"@type": "messageSourceForumTopicHistory"}
     else:  # every unread incoming message in the last page
         h = request({"@type": "getChatHistory", "chat_id": chat, "from_message_id": 0, "offset": 0, "limit": 50,
                      "only_local": False})
         ids = [m["id"] for m in h.get("messages") or [] if not m.get("is_outgoing")]
     if ids:
         check(request({"@type": "viewMessages", "chat_id": chat, "message_ids": ids, "force_read": True,
-                       "source": {"@type": "messageSourceChatHistory"}}), "read %d message(s)" % len(ids))
+                       "source": source}), "read %d message(s)%s" % (len(ids), " in the topic" if source["@type"] != "messageSourceChatHistory" else ""))
     else:
         out("nothing to read")
 
@@ -3365,7 +3371,10 @@ SEARCH_SPEC = {"--filter": 1, "--from": 1, "--from-id": 1, "--offset": 1, "--lim
 
 
 def cmd_search(rest):
-    toks = shlex.split(rest) if rest.strip() else []
+    try:
+        toks = shlex.split(rest) if rest.strip() else []
+    except ValueError:   # a lone quote or a trailing backslash in the query (sweep 7: a search for it's, or for \\): split on blanks instead
+        toks = rest.split()
     ref = toks[0] if toks else ""
     chat = resolve_chat(ref) if ref else None
     if chat is None:
@@ -7732,6 +7741,111 @@ def cmd_seqcheck(rest):
 
 
 COMMANDS["seqcheck"] = cmd_seqcheck
+
+
+def _files_in(o, acc):
+    """Every TDLib `file` object (a dict with `remote` and `size`) inside a content object."""
+    if isinstance(o, dict):
+        if "remote" in o and "size" in o:
+            acc.append("%s/%s" % (o.get("size"), (o.get("remote") or {}).get("unique_id")))
+        else:
+            for v in o.values():
+                _files_in(v, acc)
+    elif isinstance(o, list):
+        for v in o:
+            _files_in(v, acc)
+    return acc
+
+
+def _dump_line(m):
+    """One normalised line for a message: what two devices of the same account must read alike (sweep 7: a live device against a fresh one)."""
+    c = m.get("content") or {}
+    try:
+        txt = text_of(c)
+    except Exception:  # pylint: disable=broad-except
+        txt = "<%s>" % c.get("@type")
+    ents = ",".join("%s:%s:%s" % ((e.get("type") or {}).get("@type", "?")[10:], e.get("offset"), e.get("length"))
+                    for e in ((c.get("text") if isinstance(c.get("text"), dict) else None) or
+                              (c.get("caption") if isinstance(c.get("caption"), dict) else None) or {}).get("entities") or [])
+    cc = {k: v for k, v in c.items() if k not in ("text", "caption")}
+    if isinstance(cc.get("photo"), dict) and cc["photo"].get("sizes"):   # the sender's own device keeps the sizes it made itself: compare the largest only,
+        cc["photo"] = {"sizes": [cc["photo"]["sizes"][-1]]} if not m.get("is_outgoing") else {}   # and for an outgoing photo not even that
+    media = ",".join(sorted(_files_in(cc, [])))
+    poll = ""
+    if c.get("@type") == "messagePoll":
+        pl = c["poll"]
+        poll = "poll:%s:%s:%s" % (pl.get("total_voter_count"), "closed" if pl.get("is_closed") else "open",
+                                  ",".join("%s/%s" % (o.get("voter_count"), "1" if o.get("is_chosen") else "0") for o in pl.get("options", [])))
+    ii = m.get("interaction_info") or {}
+    reacts = ",".join(sorted("%s=%s%s" % ((r.get("type") or {}).get("emoji") or (r.get("type") or {}).get("@type"), r.get("total_count"),
+                                          "*" if r.get("is_chosen") else "") for r in ((ii.get("reactions") or {}).get("reactions") or [])))
+    rep = ii.get("reply_info") or {}
+    rt = m.get("reply_to") or {}
+    fw = (m.get("forward_info") or {}).get("origin") or {}
+    s = m.get("sender_id") or {}
+    return "|".join(str(x) for x in (
+        m["id"], s.get("user_id") or s.get("chat_id"), "out" if m.get("is_outgoing") else "in", m.get("date"), txt, ents, media, poll,
+        ("views=%s" % ii.get("view_count", 0) + " fw=%s" % ii.get("forward_count", 0)) if os.environ.get("TDCLI_DUMP_VIEWS") else "-",
+        ("rep=%s/%s" % (rep.get("reply_count", 0), "-" if os.environ.get("TDCLI_DUMP_NOREACT") else rep.get("last_read_inbox_message_id", 0))) if rep else "rep=-",
+        "react=%s" % ("-" if os.environ.get("TDCLI_DUMP_NOREACT") else reacts), "to=%s" % (rt.get("message_id") or 0), "fwd=%s" % (fw.get("@type", "-")), "pin" if m.get("is_pinned") else "-",
+        "edit=%s" % (1 if m.get("edit_date") else 0), "ttl=%s" % m.get("auto_delete_time", 0),
+        "album=%s" % (1 if m.get("media_album_id") not in (None, "0", 0) else 0), "topic=%s" % ((m.get("topic_id") or {}).get("forum_topic_id") or (m.get("topic_id") or {}).get("message_thread_id") or 0),
+        "via=%s" % m.get("via_bot_user_id", 0), "unread_m=%s" % (1 if m.get("contains_unread_mention") else 0),
+        "unread_r=%s" % ("-" if os.environ.get("TDCLI_DUMP_NOREACT") else len(m.get("unread_reactions") or []))))
+
+
+def cmd_histdump(rest):
+    """histdump CHAT PATH [--max N]: write the history of a chat (read page by page to its first message) to PATH, one normalised line per
+    message, oldest first, and a last line with the counters of the chat; `difffiles A B` compares two such files."""
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--max": 1})
+    if len(p) != 2:
+        return out("usage: histdump CHAT PATH [--max N]")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    limit = int(o.get("--max", 100000))
+    msgs, from_id, seen = [], 0, set()
+    while len(msgs) < limit:
+        r = request({"@type": "getChatHistory", "chat_id": chat, "from_message_id": from_id, "offset": 0, "limit": 100, "only_local": False})
+        if not check(r):
+            return
+        batch = [m for m in (r.get("messages") or []) if m["id"] not in seen]
+        if not batch:
+            break
+        seen.update(m["id"] for m in batch)
+        msgs += batch
+        from_id = min(m["id"] for m in batch)
+    msgs.sort(key=lambda m: m["id"])
+    lines = [_dump_line(m) for m in msgs]
+    ch = request({"@type": "getChat", "chat_id": chat})
+    if check(ch):
+        lines.append("chat|unread=%s|mentions=%s|reactions=%s|pinned_flag=%s" % (
+            ch.get("unread_count"), ch.get("unread_mention_count"), ch.get("unread_reaction_count"), 1 if ch.get("is_pinned") else 0))
+    with open(p[1], "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    out("histdump: %d message(s) to %s" % (len(msgs), p[1]))
+
+
+def cmd_difffiles(rest):
+    """difffiles A B [--skip REGEX]: print the lines that differ between two text files (the first 12), then `files equal` or `files differ`."""
+    import difflib
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--skip": 1})
+    if len(p) != 2:
+        return out("usage: difffiles A B [--skip REGEX]")
+    rx = re.compile(o["--skip"]) if o.get("--skip") else None
+    try:
+        a = [l for l in open(p[0], encoding="utf-8").read().splitlines() if not (rx and rx.search(l))]
+        b = [l for l in open(p[1], encoding="utf-8").read().splitlines() if not (rx and rx.search(l))]
+    except OSError as e:
+        return out("difffiles: %s" % e)
+    d = [l for l in difflib.unified_diff(a, b, lineterm="", n=0) if not l.startswith(("---", "+++", "@@"))]
+    for l in d[:12]:
+        out("  " + l)
+    out("files equal (%d lines)" % len(a) if not d else "files differ (%d lines of difference)" % len(d))
+
+
+COMMANDS["histdump"] = cmd_histdump
+COMMANDS["difffiles"] = cmd_difffiles
 
 
 def cmd_tdlog(rest):

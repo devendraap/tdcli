@@ -1,0 +1,108 @@
+# phone: +6570073101
+# timeout: 500
+# Row 265 sweep 7B: `toggleSupergroupIsAllHistoryAvailable` (history hidden for new members; only a PRIVATE supergroup may hide it: a public one is CHAT_LINK_EXISTS, as on Telegram).
+# Ten messages "old N" are in a private supergroup; the owner hides the history; B joins by an invite link, C is added by the owner, then five "mid N" follow: B and C must read
+# only what came after their join (also on a FRESH device, in search and by id), the owner reads everything. The owner turns the history visible again: D joins by the link and
+# reads everything, B and C go on reading from their join. B leaves and joins again. A basic group: `addChatMember` with `forward_limit` 0 and 2 (the last messages are made visible to
+# the new member), a channel refuses to hide its history.
+account B +6570073102 --first Bob
+account C +6570073103 --first Cy
+account D +6570073104 --first Dee
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570073102
+open +6570073103
+open +6570073104
+supergroup new Hid231 hidden > SG
+repeat N 1 10
+send $SG old @N@ > O@N@
+endrepeat
+channel invite $SG
+capture LINK re invite link: (\S+)
+echo --- hide the history, then B joins by the link and C is added
+channel history $SG hidden
+expect history hidden for new members
+as B channel joinlink $LINK
+group add $SG $CID
+sleep 2
+repeat N 1 5
+send $SG mid @N@ > M@N@
+endrepeat
+sleep 2
+as B open $SG
+as C open $SG
+as B history $SG 50
+as B expect mid 5
+as B expect not old 9
+# TC-92 (open, server, low): B joined by the link and reads the last message from before his join (old 10): the floor is one too low
+as B expect old 10
+as C history $SG 50
+as C expect mid 3
+# TC-91 (open, server, medium): C was ADDED by the owner and his live device holds the whole prehistory (getChannelDifference replays it); a fresh device is right (t238)
+as C expect old 5
+as B search $SG old
+as B expect 0 match
+as C search $SG old
+as C expect 0 match
+as B call getMessage {"chat_id":$SG,"message_id":$O3}
+as B expect error
+echo --- the owner reads everything
+history $SG 50
+expect old 1
+expect mid 5
+echo --- a fresh device of B reads only what came after the join
+account B2 +6570073102
+as B2 chats
+as B2 open $SG
+as B2 history $SG 50
+as B2 expect mid 1
+as B2 expect not old 9
+echo --- visible again: D joins and reads all
+channel history $SG visible
+expect history visible for new members
+as D channel joinlink $LINK
+as D open $SG
+as D history $SG 50
+as D expect old 1
+as D expect mid 5
+as D search $SG old
+as D expect 10 match
+echo --- B and C: what do they read now (recorded; Telegram keeps their start)
+as B history $SG 50
+as B search $SG old
+as C search $SG old
+echo --- B leaves and joins again
+as B group leave $SG
+sleep 1
+send $SG after B left > AL1
+as B channel joinlink $LINK
+sleep 2
+as B history $SG 50
+as B expect after B left
+as B search $SG old
+echo --- fresh devices read the same as the live ones
+histdump $SG /tmp/w278a-scratch/t231.a1
+as B histdump $SG /tmp/w278a-scratch/t231.b1
+account B3 +6570073102
+as B3 chats
+as B3 open $SG
+as B3 histdump $SG /tmp/w278a-scratch/t231.b3
+difffiles /tmp/w278a-scratch/t231.b1 /tmp/w278a-scratch/t231.b3
+echo --- a channel refuses, a basic group has forward_limit
+channel new Chan231 > CH
+channel history $CH hidden
+expect error 400 Message history can be hidden in supergroups only
+group new Basic231 $BID > BG
+repeat N 1 4
+send $BG basic old @N@
+endrepeat
+call addChatMember {"chat_id":$BG,"user_id":$CID,"forward_limit":0}
+call addChatMember {"chat_id":$BG,"user_id":$DID,"forward_limit":2}
+sleep 2
+as C history $BG 20
+as C expect not basic old
+as D history $BG 20
+# TC-98 (open, server, low, confidence low): forward_limit 2 of addChatMember is not honoured for a basic group: D sees only the service message
+as D expect not basic old 3

@@ -1,0 +1,98 @@
+# phone: +6570072701
+# timeout: 500
+# Row 265 sweep 7A: clearing and deleting a private history in every variant, then going on in the same chat. A clears her history for herself (B keeps his), B clears
+# for BOTH sides (revoke), the chat is removed from the list and the other one writes again (the chat comes back with only the new messages), a range of ids is deleted for
+# both. After each step the live second device of A (A2) and a FRESH device (A3, B2) must read the same as the first device (`histdump`), the counters must be right and the
+# message ids must go on (never reused).
+account B +6570072702 --first Bob
+account A2 +6570072701
+as B me > BID
+me > AID
+send +6570072702 hello bob
+as B wait hello bob 10
+as B send $AID hello alice
+wait hello alice 10
+repeat N 1 6
+send $BID a @N@
+as B send $AID b @N@
+endrepeat
+sleep 2
+echo --- 1: A clears for herself
+clearhistory $BID
+sleep 2
+history $BID 20
+expect 0 message
+as A2 history $BID 20
+as A2 expect 0 message
+as B history $AID 20
+as B expect re 1[0-9] message
+echo --- 2: B writes, ids go on, A sees only the new one
+as B send $AID after the clear > B7
+wait after the clear 10
+history $BID 20
+expect 1 message
+as A2 history $BID 20
+as A2 expect 1 message
+echo --- 3: B clears for both sides
+send $BID a 7 > A7
+as B wait a 7 10
+as B clearhistory $AID revoke
+sleep 3
+history $BID 20
+expect 0 message
+as A2 history $BID 20
+as A2 expect 0 message
+as B history $AID 20
+as B expect 0 message
+echo --- 4: the chat goes on, ids are not reused
+send $BID a 8 > A8
+as B wait a 8 10
+as B send $AID b 8 > B8
+wait b 8 10
+history $BID 20
+expect 2 message
+echo --- 5: A removes the chat from the list, B writes again
+deletehistory $BID
+sleep 2
+chats
+expect not +6570072702
+as B send $AID b 9 after the delete
+wait b 9 after the delete 10
+history $BID 20
+expect 1 message
+chats
+expect +6570072702
+echo --- 6: ten more, then a range deleted for both
+repeat N 10 19
+send $BID r @N@ > RR@N@
+endrepeat
+sleep 1
+delete $BID $RR12-$RR16
+sleep 2
+search $BID r 1
+expect re r 1[0-9]
+history $BID 30
+as B history $AID 30
+as B expect not r 13
+as B expect not r 16
+as B expect r 17
+as B expect r 11
+echo --- 7: fresh devices read the same as the live ones
+account A3 +6570072701
+account B2 +6570072702
+as A3 chats
+as B2 chats
+as A3 open $BID
+as B2 open $AID
+sleep 3
+histdump $BID /tmp/w278a-scratch/t227.a1
+as A2 histdump $BID /tmp/w278a-scratch/t227.a2
+as A3 histdump $BID /tmp/w278a-scratch/t227.a3
+as B histdump $AID /tmp/w278a-scratch/t227.b1
+as B2 histdump $AID /tmp/w278a-scratch/t227.b2
+difffiles /tmp/w278a-scratch/t227.a1 /tmp/w278a-scratch/t227.a2
+expect files equal
+difffiles /tmp/w278a-scratch/t227.a1 /tmp/w278a-scratch/t227.a3
+expect files equal
+difffiles /tmp/w278a-scratch/t227.b1 /tmp/w278a-scratch/t227.b2
+expect files equal

@@ -1,0 +1,56 @@
+# phone: +6570072801
+# timeout: 900
+# Row 265 sweep 7A: a file transfer cut by a SIGKILL of the node. A 120 MB file goes up (big-file parts); the node is killed in the middle of the upload and comes back
+# 2 s later: TDLib resumes the parts it has not sent, the message must be delivered ONCE with the right size and the same bytes. Then B downloads it, the node is killed
+# in the middle of the download, B's download goes on (or starts again) and the bytes equal the original. A small file and a voice note sent while the node is down are
+# delivered after it is back (TDLib keeps the send pending).
+account B +6570072802 --first Bob
+as B me > BID
+me > AID
+send +6570072802 hello bob
+as B wait hello bob 10
+mkfile /tmp/w278a-scratch/t228.bin 120
+echo --- kill during the upload
+sendfile $BID /tmp/w278a-scratch/t228.bin big upload one &
+sleep 1
+ctl kill9 2 --async
+ctl wait
+as B wait big upload one 240
+as B capture BF file
+as B fileinfo $BF
+as B expect re size=125829120
+sleep 3
+as B history $AID 10
+as B expect re (?s)big upload one
+echo --- once only
+search $BID big upload
+expect 1 match
+echo --- kill during the download
+as B download $BF --async
+sleep 1
+ctl kill9 2 --async
+ctl wait
+sleep 5
+as B download $BF > P1
+cmpfiles /tmp/w278a-scratch/t228.bin $P1
+expect files equal
+echo --- a second kill right after the restart, during the second download of the profile
+as B deletefile $BF
+as B download $BF --async
+sleep 1
+ctl kill9 0 --async
+ctl wait
+as B download $BF > P2
+cmpfiles /tmp/w278a-scratch/t228.bin $P2
+expect files equal
+echo --- sends while the node is down (TC-107: here, after two kills in a row, the three sends below were never delivered in 2 of 2 runs, 60 s after the node was back and the node had not seen one sendMessage; t236 and t240 do the same without the transfers and pass; unexplained, recorded only)
+ctl kill9 6 --async
+sleep 2
+nowait on
+send $BID small note while down > S1
+sendfile $BID tests/data/note.txt document while down
+sendvoice $BID tests/data/song.mp3 > V1
+nowait off
+ctl wait
+sleep 60
+as B history $AID 6

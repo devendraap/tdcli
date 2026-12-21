@@ -1,0 +1,94 @@
+# phone: +6570072601
+# timeout: 900
+# Row 265 sweep 7A+7B: a device that stays offline while far more than one page of updates pile up (the difference is cut into slices; for a channel TDLib asks
+# `updates.getChannelDifference` and may get `channelDifferenceTooLong`). While B is offline A sends 600 messages to B, A and C send 300 each to a supergroup, A posts
+# 500 times in a channel B follows, edits 20 of them, deletes 10, reacts to 10. B comes back: unread counters, the last message of every chat and the whole history
+# (`seqcheck`: nothing lost, none doubled, in order) must be right, and a fresh device C2 of B reads the same.
+account B +6570072602 --first Bob
+account C +6570072603 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570072602 hello bob
+as B wait hello bob 10
+send +6570072603 hello cy
+as C wait hello cy 10
+supergroup new Back226 big > SG
+group add $SG $BID
+group add $SG $CID
+channel new Chan226 > CH
+channel username $CH chan226pub
+as B channel join @chan226pub
+as C channel join @chan226pub
+sleep 1
+as B open $SG
+as B open $CH
+echo --- B goes offline
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+sleep 2
+nowait on
+as C nowait on
+repeat N 1 600
+send $BID pa @N@
+endrepeat
+repeat N 1 300
+send $SG sa @N@
+as C send $SG sc @N@
+endrepeat
+repeat N 1 500
+send $CH ca @N@
+endrepeat
+nowait off
+as C nowait off
+sleep 5
+echo --- edits, deletes and reactions made while B is away
+repeat N 1 20
+send $SG edit me @N@ > E@N@
+endrepeat
+repeat N 1 10
+send $SG delete me @N@ > D@N@
+endrepeat
+repeat N 1 10
+send $SG react me @N@ > R@N@
+endrepeat
+repeat N 1 20
+edit $SG $E@N@ edited @N@
+endrepeat
+repeat N 1 10
+delete $SG $D@N@
+endrepeat
+repeat N 1 10
+react $SG $R@N@ 👍
+endrepeat
+send $SG last of the group > LASTG
+send $CH last of the channel > LASTC
+send $BID last of the chat > LASTP
+echo --- B comes back
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 30
+sleep 20
+as B chats 10
+as B expect re unread=6[0-9][0-9]
+as B expect last of the chat
+as B expect last of the group
+as B expect last of the channel
+echo --- B's whole history
+as B seqcheck $AID pa 600
+as B expect seqcheck OK
+as B seqcheck $SG sa,sc 300
+as B expect seqcheck OK
+as B seqcheck $CH ca 500
+as B expect seqcheck OK
+as B search $SG edited 7
+as B expect edited 7
+as B expect not delete me 3
+echo --- a fresh device of B reads the same
+account B2 +6570072602
+as B2 chats 10
+as B2 expect re unread=6[0-9][0-9]
+as B2 seqcheck $AID pa 600
+as B2 expect seqcheck OK
+as B2 seqcheck $SG sa,sc 300
+as B2 expect seqcheck OK
+as B2 seqcheck $CH ca 500
+as B2 expect seqcheck OK

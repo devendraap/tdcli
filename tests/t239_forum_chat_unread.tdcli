@@ -1,0 +1,51 @@
+# phone: +6570073901
+# timeout: 400
+# Row 265 sweep 7B (found by t232): the unread counter of a FORUM chat in the chat list. B is a member of a forum with two topics; A sends 3 messages in each. B's chat
+# list entry must say 6 (plus the topic-created service messages the server counts), a fresh device must say the same as the live one, and after B has read both topics
+# (`messages.readDiscussion`) the chat's counter must be 0 on every device and on a device that signs in afterwards (the topics' counters are 0). A plain supergroup is the control.
+account B +6570073902 --first Bob
+as B me > BID
+as B me > BID
+me > AID
+open +6570073902
+supergroup new Forum239 x > SG
+channel forum $SG on
+group add $SG $BID
+supergroup new Plain239 x > PG
+group add $PG $BID
+as B open $SG
+as B topic list $SG
+as B open $PG
+topic new $SG TopicOne > T1
+topic new $SG TopicTwo > T2
+repeat N 1 3
+send $SG --topic $T1 one @N@ > X1_@N@
+send $SG --topic $T2 two @N@ > X2_@N@
+send $PG plain @N@ > XP_@N@
+endrepeat
+sleep 3
+echo --- the live device and a fresh one before any read
+as B chats
+account B2 +6570073902
+as B2 chats
+as B2 call getChat {"chat_id":$SG}
+as B2 topic list $SG
+as B2 chats
+echo --- B reads both topics and the plain group (TDLib reads a topic only after it has loaded the list of topics)
+as B topic list $SG
+sleep 1
+as B read $SG $X1_3
+as B read $SG $X2_3
+as B read $PG $XP_3
+sleep 3
+as B topic info $SG $T1
+as B topic info $SG $T2
+as B chats
+as B2 chats
+as B2 call getChat {"chat_id":$SG}
+echo --- a device that signs in now
+account B3 +6570073902
+as B3 chats
+as B3 call getChat {"chat_id":$SG}
+# TC-90 (open, server, medium): the topics are read (0 and 0) but the forum chat still counts 8 on the live, the second and the third device
+as B3 expect re "unread_count": 8
