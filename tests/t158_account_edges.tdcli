@@ -53,7 +53,7 @@ expect re "user_id": $CID
 setusername tdcli_a158x
 expect error 400 USERNAME_OCCUPIED
 as C setusername
-echo --- TC-67: failed claims count towards the 5 changes a day (a valid claim after 5 failed ones is refused with 429; E is a fresh account)
+echo --- TC-67 (fixed): refused claims do not count towards the 5 changes a day (E is a fresh account)
 account E +6570015806 --first Eve
 as E me > EID
 setusername tdcli_a158x
@@ -64,7 +64,8 @@ as E setusername tdcli_a158x
 as E setusername tdcli_a158x
 as E setusername tdcli_a158x
 as E setusername tdcli_e158
-as E expect error 429
+# TC-67 FIXED (fix round 6): a refused claim is not charged, the valid claim after five refused ones goes through
+as E expect username set
 echo --- usernames: the name of a chat and the name of a user (F is a fresh account)
 account F +6570015807 --first Fay
 as F me > FID

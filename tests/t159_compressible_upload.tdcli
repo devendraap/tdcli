@@ -4,7 +4,7 @@
 # with gzip when that saves 10 percent (NetQueryCreator.cpp); the edge refuses a `gzip_packed` message that inflates to more than
 # `max_gzip_ratio` (100) times its packed size (horn-mtproto session.rs `inflate`) and the part is answered with INPUT_METHOD_INVALID, so TDLib
 # fails the message (the answer of the edge is `on_bare_over_limit` in horn-mtproto session.rs; 5,000 zero bytes pass, 10,000 fail). A zero-filled file, a file of one repeated line and a PNG of one flat colour (8000x8000) all fail; a file that
-# compresses less (a CSV of 1 MB, a random file) is fine. These lines assert today's failure; when TC-66 is fixed they must say `sent`.
+# compresses less (a CSV of 1 MB, a random file) is fine. TC-66 is FIXED (fix round 6, ratio floor and an inflate budget per packet): the lines say `sent`.
 account B +6570015902 --first Bob
 as B me > BID
 me > AID
@@ -20,14 +20,13 @@ expect sent document
 sendfile $BID /tmp/w273a-compress/csv.csv csv 1 MB
 expect sent document
 sendfile $BID /tmp/w273a-compress/zeros100k.bin zeros 100 KB
-expect FAILED sent document
-expect 400 INPUT_METHOD_INVALID
+expect sent document
 sendfile $BID /tmp/w273a-compress/zeros1m.bin zeros 1 MB
-expect FAILED sent document
+expect sent document
 sendfile $BID /tmp/w273a-compress/lines2m.txt one repeated line, 2 MB
-expect FAILED sent document
+expect sent document
 sendfile $BID tests/data/huge8000.png flat png 8000x8000
-expect FAILED sent document
+expect sent document
 sendphoto $BID tests/data/huge8000.png flat png as photo
 expect error 400 Dimensions of the photo are too big
 echo --- the node log shows the dropped parts

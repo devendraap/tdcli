@@ -53,7 +53,8 @@ as B sendphoto $SG tests/data/pic1.png photo ok again
 # TC-68 (server, open): a silent MP4 sent as an animation is classed as a video by the permission gate (the input flag nosound_video is not read),
 # so it is refused under videos=off although animations are the `send_gifs` right; a GIF file below passes
 as B sendanimation $SG tests/data/silent.mp4 animation under videos off
-as B expect re FAILED sent animation.*CHAT_SEND_VIDEOS_FORBIDDEN
+# TC-68 FIXED (fix round 6): the animation class is read from the document attributes, so the silent MP4 is sent under videos=off
+as B expect re sent animation: message id
 as B sendanimation $SG tests/data/anim.gif gif animation under videos off
 permissions $SG videos=on audios=off
 as B sendaudio $SG tests/data/song.mp3 no audio
