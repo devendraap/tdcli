@@ -28,11 +28,9 @@ password show
 expect recovery_email=True
 password email get pw1
 expect a186@example.org
-echo --- the password changed, wrong old passwords first
+echo --- the password changed, a wrong old password first (five wrong attempts of an account in a quarter of an hour make a flood wait of 14 minutes, so the script keeps below)
 password change wrong1 pw2
 expect error
-password change wrong2 pw2
-password change wrong3 pw2
 password change pw1 pw2
 expect has_password=True
 password show
