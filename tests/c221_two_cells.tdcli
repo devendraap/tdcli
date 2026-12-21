@@ -22,9 +22,9 @@ as D open +6570022101
 as C open +6570022102
 echo --- 1: a direct message across the cells
 send +6570022103 hello cy in cell 2
-as C wait hello cy in cell 2 15
+as C expect -t 15 hello cy in cell 2
 as C send +6570022101 hello back from cell 2
-wait hello back from cell 2 15
+expect -t 15 hello back from cell 2
 echo --- 2: a supergroup of four, two cells
 supergroup new Cells221 across > SG
 channel username $SG cells221pub
@@ -36,11 +36,14 @@ as B open $SG
 as C open $SG
 as D open $SG
 send $SG from A in cell 1
-as C wait from A in cell 1 15
+as C expect -t 15 from A in cell 1
+as C history $SG 5
+as C members $SG
+as C info $SG
 as C send $SG from C in cell 2
 as D send $SG from D in cell 2
-wait from C in cell 2 15
-as B wait from D in cell 2 15
+expect -t 15 from C in cell 2
+as B expect -t 15 from D in cell 2
 members $SG
 as C members $SG
 echo --- 3: rights across cells: restrict C, promote D, then C and D act
@@ -83,7 +86,7 @@ as B channel join @news221pub
 as C channel join @news221pub
 as C channel join @disc221pub
 send $CH a post for two cells > P1
-as C wait a post for two cells 15
+as C expect -t 15 a post for two cells
 as C history @disc221pub 3
 as C capture CDM message
 as C capture CDG chat
@@ -93,10 +96,10 @@ replies $CH $P1
 as B channel info @news221pub
 echo --- 7: a poll voted from both cells
 poll $SG "Two cells?" yes no --public > PL
-as C wait <poll> 15
+as C expect -t 15 <poll>
 as C capture CP message
 as C vote $SG $CP 0
-as B wait <poll> 15
+as B expect -t 15 <poll>
 as B capture BP message
 as B vote $SG $BP 1
 sleep 4
