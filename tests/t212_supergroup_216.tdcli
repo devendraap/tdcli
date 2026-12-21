@@ -174,7 +174,7 @@ expect re 216
 echo --- the member list: pages
 members $SG
 channel members $SG recent
-members $SG search:V10
+members $SG search:V01
 members $SG search:V215
 members $SG search:Member
 members $SG search:nomatchzz
@@ -190,6 +190,12 @@ members $SG recent --offset 300 --limit 50
 members $SG recent --offset 0 --limit 1
 members $SG search:V1 --offset 0 --limit 200
 members $SG search:V1 --offset 100 --limit 200
+echo --- the clients that act below start again on their saved profiles (the batch clients were closed)
+repeat I 51 53
+account V@I:03@ +6570212@I:03@ --retries 3
+endrepeat
+account V021 +6570212021 --retries 3
+account V031 +6570212031 --retries 3
 echo --- ban 5, restrict 5, promote 3 more, 3 leave
 repeat I 21 25
 ban $SG $V@I:03@ID forever
