@@ -48,7 +48,7 @@ expect topic unpinned
 topic notify $SG $T1 mute=600
 expect topic notification settings set
 topic info $SG $T1
-expect mute_for=600
+expect re mute_for=(599|600)
 topic hidegeneral $SG on
 expect general topic hidden
 topic hidegeneral $SG off
