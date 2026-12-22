@@ -170,6 +170,7 @@ expect re "my_chat_member"
 botapi $TOKEN setWebhook {"url":"http://127.0.0.1:9/hook"}
 expect re "ok":false
 expect re HTTPS
+expect re bad webhook
 botapi $TOKEN getWebhookInfo
 expect re "ok":true
 botapi $TOKEN deleteWebhook

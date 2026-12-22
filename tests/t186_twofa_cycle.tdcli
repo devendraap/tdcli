@@ -90,9 +90,8 @@ expect recovery_email=True
 sleep 61
 password email set pw5 d186@example.org
 password show
-# the recovery e-mail is one slot (None, Pending, Confirmed): the pending address replaced the confirmed e186, so has_recovery is false until the new one is
-# confirmed; real Telegram keeps the confirmed one working (confidence low). This asserts today's behaviour.
-expect recovery_email=False
+# TC-82 (fixed, batch round): a pending address does not replace the confirmed one; the confirmed e186 stays in force until the new one is confirmed
+expect recovery_email=True
 expect pending_email_code=d***@example.org
 echo --- seven wrong codes: the code is burned (EMAIL_HASH_EXPIRED after the fifth), then a flood wait of a day on the confirmation (every address)
 password email code 000001

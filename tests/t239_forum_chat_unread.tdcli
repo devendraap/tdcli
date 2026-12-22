@@ -43,9 +43,12 @@ as B topic info $SG $T2
 as B chats
 as B2 chats
 as B2 call getChat {"chat_id":$SG}
+as B call getChat {"chat_id":$SG}
+as B expect re "unread_count": 0
+as B2 expect re "unread_count": 0
 echo --- a device that signs in now
 account B3 +6570073902
 as B3 chats
 as B3 call getChat {"chat_id":$SG}
-# TC-90 (open, server, medium): the topics are read (0 and 0) but the forum chat still counts 8 on the live, the second and the third device
-as B3 expect re "unread_count": 8
+# TC-90 (fixed, fix round 8 part A): the forum chat counts what its topics count: 0 on the live device, on the second one and on one that signs in afterwards
+as B3 expect re "unread_count": 0

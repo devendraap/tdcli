@@ -94,15 +94,17 @@ as D open +6570074403
 as D photos $CID
 as D call getUserFullInfo {"user_id":$CID}
 as D expect bio set in cell 2
-# TC-107 (open, server, medium): a user of cell 1 reads NO photo and an empty bio of the user of cell 2 (D, in his cell, reads both)
+# TC-107 (fixed, fix round 8 part B): the profile of a user of cell 2 (photo, bio, name) is pushed to a user of cell 1 who holds him
 photos $CID
-expect 0 photo
+expect 1 photo(s)
 call getUser {"user_id":$CID}
-# the name change is not pushed either: A still holds the old name
-expect not Renamed
+# the name change is pushed too (TC-107): the user of cell 1 reads the new name
+expect re Renamed
 as C me
 call getUserFullInfo {"user_id":$CID}
-expect not bio set in cell 2
+sleep 3
+call getUserFullInfo {"user_id":$CID}
+expect bio set in cell 2
 echo --- 7: block, unblock, privacy of the status across the cells
 as C block $AID
 sleep 1

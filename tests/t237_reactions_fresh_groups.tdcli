@@ -42,7 +42,7 @@ expect re "total_count": 1
 call getChat {"chat_id":$BG}
 expect re "unread_reaction_count": 1
 echo --- a fresh device of A: first without the full info of the chats
-# TC-89 (open, server, medium): a message of a group or channel comes without its reactions in every read (`fill_reactions` serves private chats only); the live devices have them from the updates
+# TC-89 (fixed, fix round 8 part A): the server now sends the reactions in every read of a group or channel message; TDLib shows them only after it has polled them (`viewMessages`), so the reads before the view still show none
 account A2 +6570073701
 as A2 chats
 as A2 open $BG
@@ -68,12 +68,12 @@ as A2 call openChat {"chat_id":$BG}
 as A2 call viewMessages {"chat_id":$BG,"message_ids":[$BM],"source":{"@type":"messageSourceChatHistory"},"force_read":true}
 sleep 8
 as A2 call getMessage {"chat_id":$BG,"message_id":$BM}
-as A2 expect not "reactions": {
+as A2 expect re "reactions": {
 as A2 call openChat {"chat_id":$SG}
 as A2 call viewMessages {"chat_id":$SG,"message_ids":[$SM],"source":{"@type":"messageSourceChatHistory"},"force_read":true}
 sleep 8
 as A2 call getMessage {"chat_id":$SG,"message_id":$SM}
-as A2 expect not "reactions": {
+as A2 expect re "reactions": {
 echo --- the reactor's fresh device
 account B2 +6570073702
 as B2 chats
@@ -85,4 +85,4 @@ as B2 call openChat {"chat_id":$BG}
 as B2 call viewMessages {"chat_id":$BG,"message_ids":[$BM],"source":{"@type":"messageSourceChatHistory"},"force_read":true}
 sleep 8
 as B2 call getMessage {"chat_id":$BG,"message_id":$BM}
-as B2 expect not "is_chosen": true
+as B2 expect re "is_chosen": true
