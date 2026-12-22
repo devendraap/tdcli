@@ -1,0 +1,43 @@
+# phone: +6570027601
+# timeout: 200
+# Row 265 fix round 7 (TC-83): the voice and video note rule of A. V1 is denied (A's contact), V2 is a contact, V3 a stranger: voice notes and round videos of V1
+# and V3 are refused with VOICE_MESSAGES_FORBIDDEN, those of V2 go; text still goes; after the rule is lifted the voice note of V1 goes. (TDLib shows
+# has_restricted_voice_and_video_note_messages only when the owner of the rule is Premium, so the flag is not asserted.)
+account V1 +6570027602 --first One
+account V2 +6570027603 --first Two
+account V3 +6570027604 --first Three
+as V1 me > V1ID
+as V2 me > V2ID
+as V3 me > V3ID
+me > AID
+as V1 open +6570027601
+as V1 group new Know276 $AID > G1
+wait * group created 10
+as V2 open +6570027601
+as V2 group new Know276b $AID > G2
+wait * group created 10
+as V3 open +6570027601
+as V3 group new Know276c $AID > G3
+wait * group created 10
+contact add +6570027602 One
+contact add +6570027603 Two
+privacy voicemessages contacts deny $V1ID
+sleep 2
+echo --- sends
+as V1 send $AID text from the denied one
+as V1 wait send-ok 15
+as V1 sendvoice $AID tests/data/song.mp3 3
+as V1 wait VOICE_MESSAGES_FORBIDDEN 15
+as V2 sendvoice $AID tests/data/song.mp3 3
+as V2 wait send-ok 15
+as V3 sendvoice $AID tests/data/song.mp3 3
+as V3 wait VOICE_MESSAGES_FORBIDDEN 15
+as V1 sendvideonote $AID tests/data/clip.mp4
+as V1 wait VOICE_MESSAGES_FORBIDDEN 15
+as V2 sendvideonote $AID tests/data/clip.mp4
+as V2 wait send-ok 15
+echo --- lifted
+privacy voicemessages all
+sleep 2
+as V1 sendvoice $AID tests/data/song.mp3 3
+as V1 wait send-ok 15

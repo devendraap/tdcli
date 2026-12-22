@@ -89,14 +89,12 @@ as E group leave $SG
 as E channel join @hier200pub
 as E expect joined
 sleep 1
-# TC-181 (server, medium, confidence medium): Telegram keeps the restriction of a member who leaves (channelParticipantBanned with `left`, the
-# member stays restricted when he joins again); Horn's design (volume 17: Restricted --> Left on leave) drops it, so the rejoined member writes again.
-# The lines assert Horn's behaviour as it is; a fix turns them round.
+# TC-181 (fixed, row 265 fix round 7 part B): the restriction is kept on the left row (channelParticipantBanned with `left`) and applies again when
+# the member joins, by any way; the rejoined member is still restricted and cannot write.
 as E send $SG muted after the rejoin
-as E expect sent: message id
+as E expect re error 400|FAILED
 member $SG $EID
-expect not restricted
-channel restrict $SG $EID send=off photos=off
+expect re restricted
 echo --- 7: lift it
 channel restrict $SG $EID send=on photos=on
 sleep 1

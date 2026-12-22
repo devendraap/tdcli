@@ -53,6 +53,6 @@ as E expect re joined|error
 sleep 1
 as E info $SG
 as E channel info $SG
-echo --- 5: TC-182 (open, server): the node answered getFullChannel with INTERNAL; the fix turns the last line round (0 calls)
+echo --- 5: TC-182 (fixed, row 265 fix round 7 part B): no getFullChannel of a member who joined after the upgrade answers INTERNAL
 calls error:INTERNAL
-expect re [1-9][0-9]* call
+expect re : 0 call

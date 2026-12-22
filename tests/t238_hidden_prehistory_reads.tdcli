@@ -42,15 +42,14 @@ as C call getChatMessageByDate {"chat_id":$SG,"date":1}
 as B call getChatHistory {"chat_id":$SG,"from_message_id":$M1,"offset":0,"limit":50}
 as C call getChatHistory {"chat_id":$SG,"from_message_id":$M1,"offset":0,"limit":50}
 as B expect not old 5
-# TC-91: C's live device holds the prehistory
-as C expect old 5
+# TC-91 (seen before part A, gone with it): C's live device held the prehistory
+as C expect not old 5
 as B call getMessages {"chat_id":$SG,"message_ids":[$O1,$O2,$O3,$O10]}
 as C call getMessages {"chat_id":$SG,"message_ids":[$O1,$O2,$O3,$O10]}
 echo --- C reads the newest history of the group: live device and a fresh one
 as C open $SG
 as C history $SG 50
-# TC-91 (open, server, medium): C was added by the owner; his live device got the old messages from getChannelDifference
-as C expect old 1
+as C expect not old 1
 account C2 +6570073803
 as C2 chats
 as C2 open $SG
@@ -61,5 +60,4 @@ account B2 +6570073802
 as B2 chats
 as B2 open $SG
 as B2 history $SG 50
-# TC-92: B joined by the link; his fresh device reads old 10
-as B2 expect old 10
+as B2 expect not old 10

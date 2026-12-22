@@ -1,7 +1,7 @@
 # phone: +6570022101
 # timeout: 900
 # cell: a
-# exit: 1
+# exit: 0
 # Row 265 sweep 6B (tests/run_cells.sh, two cells behind one forwarder): the group and channel features across two cells. The main account A lives in cell 1, B in cell 1,
 # C and D in cell 2 (`cell b` before their sign-up). A group with members of both cells: messages, the member list, a restriction and a ban of a user of the other
 # cell, admin rights for him, an invite link used by a user of the other cell, a join request across cells, a supergroup, a channel with subscribers of both cells and a

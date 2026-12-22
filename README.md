@@ -537,3 +537,13 @@ area B (groups, channels, forums, bots, big groups, soak, restarts, two cells; T
 the two-cell scripts c221 and c222, new commands `botapi`, `eventlog`, `answerinlinegen`, `botcommandsgen`, `cell`; `README-6b.md`,
 `tests/run_cells.sh` starts two cells). Counts after the merge: 244 commands, 186 scripts (`tests/t*.tdcli`), 2 two-cell scripts
 (`tests/c*.tdcli`, not part of `run_all.sh`) and 4 partner scripts. Four scripts changed by both sweepers (t157, t158, t159, t161) keep sweeper A's text.
+
+## Sweep 7 (2026-12-22, one worker, both areas)
+
+New scripts `t223` to `t240` (live device against fresh device in a private chat and in groups, search text specials, contacts of numbers not yet registered, an offline backlog of 1,500 updates,
+clearing history in every variant, transfers cut by a SIGKILL, links and usernames, hidden history, forum counters, edits of media, search of people by name, a bot's keyboards in a channel, sends while the
+node is down, reactions read by a fresh device, reads of a hidden history, the unread count of a forum, sends after two kills) and the two-cell script `c223` (media, profile and group across cells).
+New commands: `histdump CHAT PATH [--max N]` writes one normalised line per message of a chat and the chat's counters (`TDCLI_DUMP_NOREACT=1` leaves the reactions, the comment read mark out;
+`TDCLI_DUMP_VIEWS=1` adds views and forwards); `difffiles A B [--skip REGEX]` prints the lines that differ. `read CHAT MSGID` of a message in a forum topic reads through the topic
+(`messages.readDiscussion`; TDLib needs `topic list` first); `search` takes a query with a lone quote or a trailing backslash. `FINDINGS.md` has the table (TC-89 to TC-110); t228 and t240 are
+informational (TC-106: TDLib's reconnect back-off after two kills 5 s apart).

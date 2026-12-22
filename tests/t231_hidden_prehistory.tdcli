@@ -40,8 +40,8 @@ as B expect not old 9
 as B expect old 10
 as C history $SG 50
 as C expect mid 3
-# TC-91 (open, server, medium): C was ADDED by the owner and his live device holds the whole prehistory (getChannelDifference replays it); a fresh device is right (t238)
-as C expect old 5
+# TC-91: C was ADDED by the owner; on the tree before fix round 7 part A his live device held the whole prehistory (replayed by getChannelDifference); with part A it does not
+as C expect not old 5
 as B search $SG old
 as B expect 0 match
 as C search $SG old

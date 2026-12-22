@@ -1094,6 +1094,10 @@ def cmd_group(rest):
         r = request({"@type": "createNewBasicGroupChat", "title": p[1], "user_ids": [int(x) for x in p[2:]]})
         if check(r):
             out("group chat %s" % r.get("chat_id", r.get("chat", {}).get("id")))
+            fl = r.get("failed_to_add_members")   # sweep 7: members the server did not add (failedToAddMembers)
+            fl = fl.get("failed_to_add_members") if isinstance(fl, dict) else fl
+            if fl:
+                out("failed to add: %s" % ", ".join(str(f.get("user_id")) for f in fl if isinstance(f, dict)))
             publish("chat", r.get("chat_id", r.get("chat", {}).get("id")))
     elif sub in ("add", "kick") and len(p) == 3:
         chat = resolve_chat(p[1])

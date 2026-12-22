@@ -93,10 +93,15 @@ as V6 call getUser {"user_id":$AID}
 as V6 expect re userStatusRecently|userStatusLastMonth|userStatusLastWeek|userStatusEmpty
 echo --- voice and video notes to A: the key voicemessages (round 2: V4 denied, V5 contact, V6 stranger)
 as V4 sendvoice $AID tests/data/song.mp3 3
+as V4 wait VOICE_MESSAGES_FORBIDDEN 15
 as V5 sendvoice $AID tests/data/song.mp3 3
+as V5 wait send-ok 15
 as V6 sendvoice $AID tests/data/song.mp3 3
+as V6 wait VOICE_MESSAGES_FORBIDDEN 15
 as V4 sendvideonote $AID tests/data/clip.mp4
+as V4 wait VOICE_MESSAGES_FORBIDDEN 15
 as V5 sendvideonote $AID tests/data/clip.mp4
+as V5 wait send-ok 15
 as V6 send $AID plain text from a stranger
 echo --- new chats: only contacts may start a chat with A (V7 is new, V5 is a contact)
 call setNewChatPrivacySettings {"settings":{"@type":"newChatPrivacySettings","allow_new_chats_from_unknown_users":false,"incoming_paid_message_star_count":0}}

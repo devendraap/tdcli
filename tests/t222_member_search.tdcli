@@ -1,6 +1,6 @@
 # phone: +6570022201
 # timeout: 600
-# Row 265 sweep 6B (found by t212: `members CHAT search:V215` and `search:Member` found nobody among 216 members): the member search of a supergroup, a channel and a basic
+# Row 265 sweep 6B (TC-186 fixed in fix round 7 part B: the lines of section 1 expect one member) (found by t212: `members CHAT search:V215` and `search:Member` found nobody among 216 members): the member search of a supergroup, a channel and a basic
 # group by first name, last name, a part of a word, upper and lower case, a username, a second word, a unicode name and an empty query, and with `--offset/--limit`.
 account B +6570022202 --first Alice --last Anderson
 account C +6570022203 --first Bobby --last Brown
@@ -37,16 +37,24 @@ members $SG search:alice
 members $SG search:ALICE
 members $SG search:Ali
 members $SG search:Anderson
+expect 1 of 1
 members $SG search:And
+expect 1 of 1
 members $SG search:Brown
+expect 1 of 1
 members $SG search:Zeta
+expect 1 of 1
 members $SG search:van
+expect 1 of 1
 members $SG search:lodie
+expect 0 of 0
 members $SG search:Élodie
+expect 1 of 1
 members $SG search:elodie
 members $SG search:alice_search222
 members $SG search:bobby_search
 members $SG search:Dupont
+expect 1 of 1
 echo --- 2: nothing matches, an empty query, with an offset
 members $SG search:nomatchzz
 members $SG search:

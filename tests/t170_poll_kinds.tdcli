@@ -20,8 +20,10 @@ as B wait * group created 10
 echo --- 10 and 12 answers
 poll $G "Ten answers" a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 --public > P10
 expect poll: message id
+wait send-ok 15
 poll $G "Twelve answers" a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 --public > P12
 expect poll: message id
+wait send-ok 15
 poll $G "Thirteen answers" a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13
 expect error
 echo --- text lengths

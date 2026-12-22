@@ -102,7 +102,7 @@ expect re A: 36
 expect re C: 36
 expect re B: 0
 echo --- 3: a quiz, correct answer B, 20 right and 16 wrong
-poll $SG "Q3 quiz?" A B C --public --quiz 1 --explanation because B > P3
+poll $SG "Q3 quiz?" A B C --public --quiz 1 --explanation because > P3
 sleep 3
 repeat I 1 36
 as V@I:02@ history $SG 1
