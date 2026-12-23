@@ -1,0 +1,114 @@
+# phone: +6570022501
+# timeout: 900
+# cell: a
+# Row 265 sweep 8 (run with HORN_MOVE_BIN=.../horn-move tests/run_cells.sh): the MOVE of a user to another cell (docs/runbooks/move-user.md; tdcli commands `movecell`, `movestatus`).
+# C lives in cell 1 with A and B. C has a private chat with A and with B, a supergroup of A (A owner, B and C members), a channel he follows, a contact (B), a two-step password, a
+# draft, a pinned chat, a muted chat, an unread count. After `movecell $CID 2` the nodes end C's sessions (AccountMoved); C signs in again, now in cell 2 (`cell b`), with his password:
+# his chat list (counts, last messages, pins, mute, drafts) must be what it was (chatsdump before and after), the history of every chat is the same (histdump), the messages that A and B
+# send after the move arrive live through the relay, C's messages reach both of them, a new supergroup message of C is read by all, and `movestatus` shows the user in cell 2.
+account B +6570022502 --first Bob
+account C +6570022503 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570022502
+open +6570022503
+as B open +6570022503
+as C open +6570022501
+as C open +6570022502
+as C contact add +6570022502 Bobby
+echo --- 1: the life of C in cell 1
+send $CID hello cy from a > M1
+as C wait hello cy from a 15
+as C send $AID hello a from cy > M2
+as B send $CID hello cy from b > M3
+as C wait hello cy from b 15
+supergroup new Move225 sg > SG
+channel username $SG move225pub
+group add $SG $BID
+group add $SG $CID
+as B open $SG
+as C open $SG
+send $SG sg from a 225 > S1
+as B send $SG sg from b 225 > S2
+as C send $SG sg from c 225 > S3
+as B react $SG $S1 👍
+as C react $SG $S1 ❤
+channel new Chan225 > CH
+channel username $CH move225chan
+as C channel join @move225chan
+send $CH post one 225
+send $CH post two 225
+sleep 3
+as C read $CID
+as C pinchat $CID
+as C mute $SG 7200
+as C draft $AID a draft of cy 225
+send $CID unread one for cy 225
+send $CID unread two for cy 225
+as C password set movepw hint
+sleep 3
+as C chats
+as C chatsdump /tmp/c225-C-before.txt
+as C histdump $AID /tmp/c225-hist-A-before.txt
+as C histdump $SG /tmp/c225-hist-SG-before.txt
+as C histdump $CH /tmp/c225-hist-CH-before.txt
+echo --- 2: the move
+movestatus $CID
+movecell $CID 2 --settle 2
+expect movecell: exit 0
+sleep 8
+movestatus $CID
+echo --- 3: C is signed out, signs in again in cell 2 with his password
+cell b
+account C2 +6570022503 --password movepw
+as C2 me
+as C2 expect "id": $CID
+as C2 chats
+as C2 open $AID
+as C2 call getChat {"chat_id":$SG}
+as C2 call getChat {"chat_id":$CH}
+sleep 10
+as C2 chats
+as C2 open $SG
+as C2 open $CH
+as C2 chatsdump /tmp/c225-C-after.txt
+as C2 histdump $AID /tmp/c225-hist-A-after.txt
+as C2 histdump $SG /tmp/c225-hist-SG-after.txt
+as C2 histdump $CH /tmp/c225-hist-CH-after.txt
+difffiles /tmp/c225-hist-A-before.txt /tmp/c225-hist-A-after.txt --skip ^chat
+expect files equal
+difffiles /tmp/c225-hist-SG-before.txt /tmp/c225-hist-SG-after.txt --skip ^chat
+expect files equal
+difffiles /tmp/c225-hist-CH-before.txt /tmp/c225-hist-CH-after.txt --skip ^chat
+expect files equal
+difffiles /tmp/c225-C-before.txt /tmp/c225-C-after.txt
+as C2 contacts
+as C2 expect Bobby
+as C2 password show
+members $SG
+expect Cy
+echo --- 4: traffic after the move, in both directions
+send $CID after the move, a to cy 225
+as C2 wait after the move, a to cy 225 20
+as B send $CID after the move, b to cy 225
+as C2 wait after the move, b to cy 225 20
+as C2 send $AID after the move, cy to a 225
+wait after the move, cy to a 225 20
+as C2 send $BID after the move, cy to b 225
+as B wait after the move, cy to b 225 20
+as C2 send $SG after the move, cy in the group 225
+wait after the move, cy in the group 225 20
+as B wait after the move, cy in the group 225 20
+send $SG a to the group after the move 225
+as C2 wait a to the group after the move 225 20
+as C2 react $SG $S2 🔥
+sleep 3
+reactions $SG $S2
+as C2 send $CH never a post 225
+echo --- 5: a user of cell 1 adds him to a new group; the old window of C on a cell-1 client is closed
+supergroup new Move225b second > SG2
+group add $SG2 $CID
+sleep 3
+as C2 chats
+as C2 expect Move225b

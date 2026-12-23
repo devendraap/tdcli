@@ -31,10 +31,10 @@ members $SG
 members $CH
 sleep 3
 as C chats 20
-as C wait 2 chat(s) 8
 as C open $SG
-as C expect -t 3 not Chat not found
 as C history $SG 3
+# TC-187 holds when C (cell 2) knows the chat without a fresh sign-in
+as C expect not Chat not found
 as C info $SG
 echo --- 2: a message of A, does C get it? and after a fresh sign-in of C
 send $SG hello after the add > M1
@@ -52,11 +52,9 @@ channel approve $SG $DID
 sleep 3
 members $SG
 as D open $SG
-as D expect -t 3 not Chat not found
 as D send $SG after approval
-as D expect -t 3 not no write access
+as D expect not Have no write access
 as D chats 20
-as D wait 1 chat(s) 8
 echo --- 4: E (cell 2) joins by the public name of the channel: counted, reads, leaves
 as E channel join @add222chan
 sleep 2

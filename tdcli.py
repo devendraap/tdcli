@@ -7622,6 +7622,7 @@ def cmd_mkfile(rest):
     p = shlex.split(rest)
     if len(p) != 2 or not p[1].isdigit() or not 0 < int(p[1]) <= 2048:
         return out("usage: mkfile PATH MEGABYTES   (1 to 2048)")
+    os.makedirs(os.path.dirname(os.path.abspath(p[0])), exist_ok=True)   # sweep 8: the scratch directory of a script need not exist
     with open(p[0], "wb") as fh:
         for _ in range(int(p[1])):
             fh.write(os.urandom(1024 * 1024))
@@ -7654,6 +7655,7 @@ def cmd_mkrandom(rest):
         return out("usage: mkrandom PATH BYTES")
     n = int(p[1])
     os.makedirs(os.path.dirname(os.path.abspath(p[0])), exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(p[0])), exist_ok=True)   # sweep 8: the scratch directory of a script need not exist
     with open(p[0], "wb") as fh:
         while n > 0:
             c = min(n, 1024 * 1024)
@@ -7678,6 +7680,7 @@ def cmd_mkzero(rest):
         unit = b"the quick brown fox jumps over the lazy dog\n" * 1000
     else:
         unit = None
+    os.makedirs(os.path.dirname(os.path.abspath(p[0])), exist_ok=True)   # sweep 8: the scratch directory of a script need not exist
     with open(p[0], "wb") as fh:
         left, i = n, 0
         while left > 0:
@@ -7825,6 +7828,7 @@ def cmd_histdump(rest):
     if check(ch):
         lines.append("chat|unread=%s|mentions=%s|reactions=%s|pinned_flag=%s" % (
             ch.get("unread_count"), ch.get("unread_mention_count"), ch.get("unread_reaction_count"), 1 if ch.get("is_pinned") else 0))
+    os.makedirs(os.path.dirname(os.path.abspath(p[1])), exist_ok=True)   # sweep 8: the scratch directory of a script need not exist
     with open(p[1], "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     out("histdump: %d message(s) to %s" % (len(msgs), p[1]))
@@ -7850,6 +7854,57 @@ def cmd_difffiles(rest):
 
 COMMANDS["histdump"] = cmd_histdump
 COMMANDS["difffiles"] = cmd_difffiles
+
+
+def cmd_chatsdump(rest):
+    """chatsdump PATH [main|archive] [--folder ID]: write the chat list of this device to PATH, one normalised line per chat in list order (id, type, title, unread counts,
+    marked-unread flag, mute, pin, draft text, last message id and text, read marks, the positions), then `difffiles` compares two such files. Sweep 8: the chat list of
+    a live device against the one of a fresh device of the same account."""
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--folder": 1})
+    if not p:
+        return out("usage: chatsdump PATH [main|archive] [--folder ID]")
+    lst = {"@type": "chatListMain"}
+    if len(p) > 1 and p[1] == "archive":
+        lst = {"@type": "chatListArchive"}
+    if o.get("--folder"):
+        lst = {"@type": "chatListFolder", "chat_folder_id": int(o["--folder"])}
+    for _ in range(20):
+        r = request({"@type": "loadChats", "chat_list": lst, "limit": 100})
+        if is_error(r):
+            break
+    r = request({"@type": "getChats", "chat_list": lst, "limit": 1000})
+    if not check(r):
+        return
+    lines = []
+    for c in r.get("chat_ids", []):
+        ch = request({"@type": "getChat", "chat_id": c})
+        lm = ch.get("last_message") or {}
+        dr = ch.get("draft_message") or {}
+        dtxt = ""
+        try:
+            dtxt = ((dr.get("input_message_text") or dr.get("input_message_content") or {}).get("text") or {}).get("text", "")
+        except AttributeError:
+            dtxt = "?"
+        ns = ch.get("notification_settings") or {}
+        pins = ",".join("%s:%s" % ((pp.get("list") or {}).get("@type", "?")[8:], "pin" if pp.get("is_pinned") else "-") for pp in (ch.get("positions") or []))
+        try:
+            ltxt = text_of(lm["content"]) if lm else "-"
+        except Exception:  # pylint: disable=broad-except
+            ltxt = "<%s>" % (lm.get("content") or {}).get("@type")
+        lines.append("|".join(str(x) for x in (
+            c, (ch.get("type") or {}).get("@type", "?")[8:], ch.get("title"), "unread=%s" % ch.get("unread_count"), "men=%s" % ch.get("unread_mention_count"),
+            "rea=%s" % ch.get("unread_reaction_count"), "mark=%s" % (1 if ch.get("is_marked_as_unread") else 0), "mute=%s" % (1 if (ns.get("mute_for") or 0) > 0 else 0),
+            "pos=%s" % pins, "draft=%s" % dtxt, "last=%s" % lm.get("id", 0), ltxt,
+            ("in=%s" % ch.get("last_read_inbox_message_id")) if not os.environ.get("TDCLI_DUMP_NOMARKS") else "in=-",
+            ("out=%s" % ch.get("last_read_outbox_message_id")) if not os.environ.get("TDCLI_DUMP_NOMARKS") else "out=-", "ttl=%s" % ch.get("message_auto_delete_time"), "nofwd=%s" % (1 if ch.get("has_protected_content") else 0),
+            "send=%s" % (1 if (ch.get("permissions") or {}).get("can_send_basic_messages") else 0), "reply_markup=%s" % ch.get("reply_markup_message_id", 0))))
+    os.makedirs(os.path.dirname(os.path.abspath(p[0])), exist_ok=True)   # sweep 8: the scratch directory of a script need not exist
+    with open(p[0], "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    out("chatsdump: %d chat(s) to %s" % (len(lines), p[0]))
+
+
+COMMANDS["chatsdump"] = cmd_chatsdump
 
 
 def cmd_tdlog(rest):
@@ -8416,6 +8471,48 @@ def cmd_cell(rest):
 
 
 COMMANDS["cell"] = cmd_cell
+
+
+def cmd_movecell(rest):
+    """movecell USER_ID CELL [--settle S] [--target open|closed]: move a user to another cell with the `horn-move` tool of the Horn repo (tests/run_cells.sh gives it the
+    database URLs of the two cells and of the global plane: $TDCLI_MOVE_BIN, $TDCLI_MOVE_GLOBAL, $TDCLI_MOVE_CELL1, $TDCLI_MOVE_CELL2). Prints the tool's output and
+    `movecell: exit N`. After a move the user's clients are signed out by the nodes (AccountMoved); `cell a|b` then sends new connections to the new cell."""
+    import subprocess
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--settle": 1, "--target": 1})
+    need = ("TDCLI_MOVE_BIN", "TDCLI_MOVE_GLOBAL", "TDCLI_MOVE_CELL1", "TDCLI_MOVE_CELL2")
+    if len(p) != 2 or not p[0].isdigit() or p[1] not in ("1", "2"):
+        return out("usage: movecell USER_ID 1|2 [--settle SECONDS] [--target open|closed]")
+    if any(not os.environ.get(k) for k in need):
+        return out("movecell: no move harness (tests/run_cells.sh with HORN_MOVE_BIN set)")
+    cmd = [os.environ["TDCLI_MOVE_BIN"], "move", "--global", os.environ["TDCLI_MOVE_GLOBAL"], "--cell", "1=" + os.environ["TDCLI_MOVE_CELL1"],
+           "--cell", "2=" + os.environ["TDCLI_MOVE_CELL2"], "--user", p[0], "--to", p[1], "--settle-secs", o.get("--settle", "2"), "--wait-nodes-secs", "60"]
+    if o.get("--target"):
+        cmd += ["--target-state", o["--target"]]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return out("movecell: %s" % e)
+    for l in ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-12:]:
+        out("  " + l)
+    out("movecell: exit %d" % r.returncode)
+
+
+COMMANDS["movecell"] = cmd_movecell
+
+
+def cmd_movestatus(rest):
+    """movestatus USER_ID: `horn-move status` of a user (the directory rows of the global plane)."""
+    import subprocess
+    if not rest.strip().isdigit() or not os.environ.get("TDCLI_MOVE_BIN"):
+        return out("usage: movestatus USER_ID   (needs the move harness)")
+    r = subprocess.run([os.environ["TDCLI_MOVE_BIN"], "status", "--global", os.environ["TDCLI_MOVE_GLOBAL"], "--user", rest.strip()],
+                       capture_output=True, text=True, timeout=60, check=False)
+    for l in ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-12:]:
+        out("  " + l)
+    out("movestatus: exit %d" % r.returncode)
+
+
+COMMANDS["movestatus"] = cmd_movestatus
 
 
 def main():

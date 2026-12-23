@@ -1,0 +1,84 @@
+# phone: +6570024601
+# timeout: 600
+# Row 265 sweep 8 (found by t244): the UNREAD REACTION counter of a chat. B and C react to messages of A in a basic group, a supergroup and a channel. The live device of A
+# counts them (`unread_reaction_count`); a FRESH device of A must count them too (Telegram's dialog list carries `unread_reactions_count` for every kind of chat); reading
+# them (`readreactions`) clears the counter on both devices.
+account B +6570024602 --first Bob
+account C +6570024603 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570024602
+open +6570024603
+group new Basic246 $BID $CID > BG
+supergroup new Super246 sg > SG
+group add $SG $BID
+group add $SG $CID
+channel new Chan246 > CH
+channel username $CH chan246pub
+as B channel join @chan246pub
+as C channel join @chan246pub
+sleep 1
+as B open $BG
+as C open $BG
+as B open $SG
+as C open $SG
+as B open $CH
+as C open $CH
+send $BG basic message > BM
+send $SG super message > SM
+send $CH channel post > CM
+sleep 1
+as B react $BG $BM 👍
+as C react $BG $BM ❤
+as B react $SG $SM 👍
+as C react $SG $SM 🔥
+as B react $CH $CM 👍
+as C react $CH $CM ❤
+sleep 3
+echo --- the live device of A
+call getChat {"chat_id":$BG}
+expect re "unread_reaction_count": [12]
+call getChat {"chat_id":$SG}
+expect re "unread_reaction_count": [12]
+# reactions on the posts of a CHANNEL are not unread reactions (no sender in the post): 0 on both devices
+call getChat {"chat_id":$CH}
+expect re "unread_reaction_count": 0
+echo --- a fresh device of A
+account A2 +6570024601
+as A2 chats
+sleep 2
+as A2 call getChat {"chat_id":$BG}
+as A2 expect re "unread_reaction_count": [12]
+as A2 call getChat {"chat_id":$SG}
+as A2 expect re "unread_reaction_count": [12]
+as A2 call getChat {"chat_id":$CH}
+as A2 expect re "unread_reaction_count": 0
+echo --- the same after the fresh device has loaded the full info of the chats
+as A2 info $BG
+as A2 info $SG
+as A2 info $CH
+as A2 call getChat {"chat_id":$SG}
+as A2 expect re "unread_reaction_count": [12]
+echo --- t244 found live 1 against fresh 0 in the supergroup after C was banned and B deleted a message of his
+as B send $SG b second message 246 > BM2
+as B delete $SG $BM2
+ban $SG $CID
+sleep 2
+call getChat {"chat_id":$SG}
+expect re "unread_reaction_count": [12]
+account A4 +6570024601
+as A4 chats
+sleep 2
+as A4 call getChat {"chat_id":$SG}
+as A4 expect re "unread_reaction_count": [12]
+echo --- reading the reactions on the live device clears both
+readreactions $SG
+sleep 2
+call getChat {"chat_id":$SG}
+expect re "unread_reaction_count": 0
+account A3 +6570024601
+as A3 chats
+sleep 2
+as A3 call getChat {"chat_id":$SG}
+as A3 expect re "unread_reaction_count": 0

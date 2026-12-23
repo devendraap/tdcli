@@ -1,0 +1,43 @@
+# phone: +6570024701
+# timeout: 300
+# Row 265 sweep 8 (found by t242): a `mentionname` entity (a text mention of a user without a username) of a message sent by a user in a basic group, a supergroup and a private chat:
+# the receiving live device has it; does a FRESH device of the receiver and of the sender read it again from the server? (t242: a text_mention sent by a bot over the Bot API is read
+# by the live device, and by a fresh device it is gone.)
+account B +6570024702 --first Bob
+account C +6570024703 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570024702
+open +6570024703
+group new Basic247 $BID $CID > BG
+supergroup new Super247 sg > SG
+group add $SG $BID
+group add $SG $CID
+as B open $BG
+as B open $SG
+as C open $BG
+as C open $SG
+send $BG --entity mentionname:0:3:$CID Cy in the basic group > M1
+send $SG --entity mentionname:0:3:$CID Cy in the supergroup > M2
+send $CID --entity mentionname:0:3:$BID Bob in a private chat > M3
+sleep 3
+as C message $BG $M1
+as C expect mentionname@0+3
+as C message $SG $M2
+as C expect mentionname@0+3
+echo --- the sender's own fresh device and the receiver's fresh device
+account A2 +6570024701
+as A2 chats
+as A2 members $SG
+as A2 message $BG $M1
+as A2 expect mentionname@0+3
+as A2 message $SG $M2
+as A2 expect mentionname@0+3
+account C2 +6570024703
+as C2 chats
+as C2 members $SG
+as C2 message $BG $M1
+as C2 expect mentionname@0+3
+as C2 message $SG $M2
+as C2 expect mentionname@0+3

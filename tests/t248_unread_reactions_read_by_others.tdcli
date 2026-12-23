@@ -1,0 +1,68 @@
+# phone: +6570024801
+# timeout: 400
+# Row 265 sweep 8 (found by t244): the unread reaction counter of the AUTHOR of a message after OTHER members read the chat. A sends a message in a basic group and in a supergroup, B reacts,
+# the author's live device counts 1; then C reads the chat (C is not the author), then B (the reactor) reads it. The counter of A is not touched by what others read: the live device of A and a
+# fresh device of A must both still count 1, until A reads the reactions himself. (t244: live 1, fresh 0 in the supergroup, after members read it.)
+account B +6570024802 --first Bob
+account C +6570024803 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570024802
+open +6570024803
+group new Basic248 $BID $CID > BG
+supergroup new Super248 sg > SG
+group add $SG $BID
+group add $SG $CID
+as B open $BG
+as C open $BG
+as B open $SG
+as C open $SG
+as B info $SG
+as B info $BG
+as C info $SG
+as C info $BG
+send $BG basic message > BM
+send $SG super message > SM
+sleep 1
+as B react $BG $BM 👍
+sleep 1
+as B react $SG $SM 👍
+as B expect reacted
+sleep 3
+echo --- 1: counted by the live device and by a fresh device
+call getChat {"chat_id":$BG}
+expect re "unread_reaction_count": 1
+call getChat {"chat_id":$SG}
+expect re "unread_reaction_count": 1
+account A2 +6570024801
+as A2 chats
+sleep 2
+as A2 call getChat {"chat_id":$BG}
+as A2 expect re "unread_reaction_count": 1
+as A2 call getChat {"chat_id":$SG}
+as A2 expect re "unread_reaction_count": 1
+echo --- 2: C reads both chats
+as C read $BG
+as C read $SG
+sleep 3
+call getChat {"chat_id":$SG}
+expect re "unread_reaction_count": 1
+account A3 +6570024801
+as A3 chats
+sleep 2
+as A3 call getChat {"chat_id":$BG}
+as A3 expect re "unread_reaction_count": 1
+as A3 call getChat {"chat_id":$SG}
+as A3 expect re "unread_reaction_count": 1
+echo --- 3: B (the reactor) reads both chats
+as B read $BG
+as B read $SG
+sleep 3
+account A4 +6570024801
+as A4 chats
+sleep 2
+as A4 call getChat {"chat_id":$BG}
+as A4 expect re "unread_reaction_count": 1
+as A4 call getChat {"chat_id":$SG}
+as A4 expect re "unread_reaction_count": 1

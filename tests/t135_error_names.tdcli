@@ -91,9 +91,10 @@ expect FAILED sent: message id
 expect 400 Message is too long
 poll $SG "one option" only
 expect usage: poll
-poll $SG "many" a b c d e f g h i j k
-expect FAILED poll
-expect 400 POLL_ANSWERS_INVALID
+# TC-81 (fixed, round 7): 11 and 12 answers are allowed now (the app config says 12); 13 are refused
+poll $SG "many" a b c d e f g h i j k l m
+# 13 options: TDLib itself refuses once it has the app config (limit 12), the server's POLL_ANSWERS_INVALID is no longer seen here (t170 tests the server limit)
+expect error 400 Poll can't have more than 12 options
 echo --- privacy refusals
 as B privacy invites nobody
 group add $SG $BID

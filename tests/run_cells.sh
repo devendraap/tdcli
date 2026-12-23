@@ -76,6 +76,10 @@ PID_LB=$!
 sleep 0.7
 kill -0 $PID_LB 2>/dev/null || { echo "the forwarder lb2.py did not start"; tail -3 "$RUN/lb.out"; exit 2; }
 export PYTHONDONTWRITEBYTECODE=1
+# the move harness (sweep 8): HORN_MOVE_BIN is the `horn-move` binary of the Horn tree; scripts then use `movecell` and `movestatus` of tdcli
+if [ -n "${HORN_MOVE_BIN:-}" ]; then
+  export TDCLI_MOVE_BIN=$HORN_MOVE_BIN TDCLI_MOVE_GLOBAL=mysql://root@127.0.0.1:4001/$DBG TDCLI_MOVE_CELL1=mysql://root@127.0.0.1:4001/$DBA TDCLI_MOVE_CELL2=mysql://root@127.0.0.1:4001/$DBB
+fi
 export HORN_NODE_OPERATOR_LOG=$RUN/operator.a.log TDCLI_OPERATOR_LOG=$RUN/operator.a.log
 SCRIPTS=("$@")
 for i in "${!SCRIPTS[@]}"; do SCRIPTS[$i]=$(cd "$(dirname "${SCRIPTS[$i]}")" && pwd)/$(basename "${SCRIPTS[$i]}"); done

@@ -1,0 +1,155 @@
+# phone: +6570022401
+# timeout: 900
+# cell: a
+# Row 265 sweep 8 (run with tests/run_cells.sh): the profile, counters and reactions of members of the OTHER cell inside shared chats. A (cell 1) owns a supergroup and a
+# forum with B (cell 1) and C, D (cell 2). Checks: (1) reactions of a cell-2 member on a group message read by A live and by a fresh device of A (TC-89 across the cells),
+# (2) a name change and a new username of C are seen in the group by A (sender name, member list) and by a fresh device, (3) the unread count and the mention count of C for
+# a message of A, a read by C lowers the unread count of A's outbox mark (read receipt), (4) a forum topic of A is read by C in cell 2 and the forum unread count of C is 0
+# (TC-90 across the cells), (5) C is removed from his contacts, blocks A and A can still read the group, (6) C deletes his account: A sees a deleted member in the group
+# and reads the old messages, the member list and the count are consistent on a live and a fresh device, (7) the phone of C signs up again as a new user in cell 2.
+account B +6570022402 --first Bob
+cell b
+account C +6570022403 --first Cy
+account D +6570022404 --first Dan
+cell a
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570022402
+as C open +6570022401
+supergroup new Cells224 group > SG
+channel username $SG cells224pub
+group add $SG $BID
+as C channel join @cells224pub
+as D channel join @cells224pub
+sleep 3
+members $SG
+as C open $SG
+as D open $SG
+as B open $SG
+echo --- 1: reactions of a cell-2 member
+send $SG hello cells 224 > M1
+as C expect -t 15 hello cells 224
+as C capture CM1 message
+as C react $SG $CM1 👍
+as D react $SG $CM1 ❤
+as B react $SG $M1 👍
+sleep 3
+as C send $SG from cy in cell 2 224 > CM2
+expect -t 15 from cy in cell 2 224
+capture AM2 message
+react $SG $AM2 🔥
+as C message $SG $CM2
+as D message $SG $CM2
+sleep 2
+message $SG $M1
+expect re 👍
+reactions $SG $M1
+echo --- 2: C renames himself and takes a username
+as C setname Cy Renamed 224
+as C setusername cy22403
+sleep 4
+call getUser {"user_id":$CID}
+expect re Renamed
+# TC-117 candidate: the rename of a user of cell 2 reaches his co-members of cell 1 late or never (they do not hold a chat with him)
+sleep 10
+call getUser {"user_id":$CID}
+expect re Renamed
+as B call getUser {"user_id":$CID}
+as B expect re Renamed
+members $SG
+expect Renamed
+history $SG 5
+as C send $SG after the rename 224
+expect -t 15 after the rename 224
+history $SG 3
+account A2 +6570022401 --first Ab
+as A2 chats
+as A2 open $SG
+as A2 call openChat {"chat_id":$SG}
+as A2 call viewMessages {"chat_id":$SG,"message_ids":[$M1,$AM2],"source":{"@type":"messageSourceChatHistory"},"force_read":true}
+sleep 8
+as A2 message $SG $M1
+as A2 expect re 👍
+as A2 message $SG $AM2
+as A2 history $SG 6
+as A2 members $SG
+as A2 call getUser {"user_id":$CID}
+as A2 expect re Renamed
+whois cy22403
+expect Renamed
+call searchPublicChat {"username":"cy22403"}
+echo --- 3: counters and read receipts
+as B send $SG @cy22403 you are called 224 > BM3
+as C expect -t 15 you are called 224
+as C mentions $SG
+as C info $SG
+send $SG plain after the mention 224 > M4
+as C expect -t 15 plain after the mention 224
+as C chats
+as C read $SG
+sleep 3
+as C chats
+as C mentions $SG
+echo --- 4: a forum with a cell-2 member
+supergroup new Forum224 f > FG
+channel username $FG forum224pub
+channel forum $FG on
+as C channel join @forum224pub
+topic new $FG TopicA224 > T1
+topic new $FG TopicB224 > T2
+send $FG --topic $T1 a in topic a 224 > FA
+send $FG --topic $T2 a in topic b 224 > FB
+as C open $FG
+sleep 2
+as C history $FG 10
+as C expect a in topic
+as C chats
+as C topic list $FG
+as C read $FG $FA
+as C read $FG $FB
+sleep 3
+as C chats
+as C topic list $FG
+call getChat {"chat_id":$FG}
+echo --- 5: C blocks A, A still reads the group
+as C block $AID
+sleep 2
+send $SG written while blocked 224
+as C expect -t 15 written while blocked 224
+call createPrivateChat {"user_id":$CID,"force":true}
+send $CID private while blocked 224
+as C unblock $AID
+echo --- 6: C deletes the account
+as C deleteaccount --password none leaving
+as C expect account deleted
+sleep 5
+call getUser {"user_id":$CID}
+expect userTypeDeleted
+history $SG 12
+members $SG
+info $SG
+as D members $SG
+as D history $SG 12
+account A3 +6570022401 --first Ac
+as A3 chats
+as A3 open $SG
+as A3 members $SG
+histdump $SG /tmp/c224-live2.txt
+as A3 histdump $SG /tmp/c224-fresh2.txt
+difffiles /tmp/c224-live2.txt /tmp/c224-fresh2.txt
+send $SG after the account of cy is gone 224
+as D expect -t 15 after the account of cy is gone 224
+as B expect -t 15 after the account of cy is gone 224
+echo --- 7: the phone number signs up again in cell 2
+cell b
+account C5 +6570022403 --first Brand
+as C5 me > C5ID
+as C5 chats
+as C5 expect not Cells224
+as C5 call getUser {"user_id":$CID}
+as C5 expect userTypeDeleted
+cell a
+send +6570022403 hello new owner of the number 224
+as C5 expect -t 15 hello new owner of the number 224

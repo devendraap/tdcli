@@ -1,0 +1,136 @@
+# phone: +6570024401
+# env: TDCLI_DUMP_NOMARKS=1
+# timeout: 900
+# Row 265 sweep 8: the CHAT LIST of a live device against the chat list of a fresh device of the same account (new command `chatsdump`: one line per chat, in list
+# order: unread, mention and reaction counts, marked-unread, mute, pinned positions, draft, last message, read marks, protection, sending right).
+# After a workload of three users in a private chat, a basic group, a supergroup, a channel, a forum and a bot chat: sends, edits of the last message, deletes of the
+# last message, a deleted history, reads, mark unread, mute, pin chat, archive, drafts, a mention, a reaction, a leave, a kick, a ban. The live device of each user
+# and a fresh device must agree on every line.
+account B +6570024402 --first Bob
+account C +6570024403 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570024402
+open +6570024403
+as B open +6570024401
+as B open +6570024403
+as C open +6570024401
+as C open +6570024402
+echo --- the chats
+send $BID private one 244
+as B wait private one 244 10
+as B send $AID private reply 244
+send +6570024403 hello cy 244
+as C wait hello cy 244 10
+as C send +6570024402 cy to bob 244
+as B wait cy to bob 244 10
+group new Basic244 $BID $CID > G
+as B wait * group created 10
+as C wait * group created 10
+supergroup new Super244 sg > SG
+channel username $SG super244pub
+group add $SG $BID
+group add $SG $CID
+as B open $SG
+as C open $SG
+as B open $G
+as C open $G
+channel new Chan244 > CH
+channel username $CH chan244pub
+as B channel join @chan244pub
+as C channel join @chan244pub
+supergroup new Forum244 forum > FG
+channel username $FG forum244pub
+channel forum $FG on
+group add $FG $BID
+group add $FG $CID
+as B open $FG
+as C open $FG
+topic new $FG Topic244a > T1
+topic new $FG Topic244b > T2
+sleep 2
+echo --- traffic
+send $G a1 basic 244 > M1
+as B send $G b1 basic 244 > M2
+as C send $G c1 basic 244 > M3
+send $SG a1 super 244 > S1
+as B send $SG b1 super @Cy look 244 > S2
+as C send $SG c1 super 244 > S3
+send $CH post one 244 > P1
+send $CH post two 244 > P2
+send $FG --topic $T1 a1 forum topic a 244 > F1
+as B send $FG --topic $T2 b1 forum topic b 244 > F2
+as C send $FG --topic $T1 c1 forum topic a 244 > F3
+as B send $SG @Cy mention one 244
+as B send $SG @Cy mention two 244
+as B react $SG $S1 👍
+as C react $SG $S1 ❤
+sleep 3
+echo --- reads, edits, deletes
+as B read $BID
+as B read $G
+as C read $SG
+read $G
+edit $G $M1 a1 basic edited 244
+as B edit $G $M2 b1 basic edited 244
+as C delete $G $M3
+as B delete $SG $S2
+delete $CH $P2
+echo --- membership changes
+as C group leave $G
+ban $SG $CID
+as B send $SG after the ban of cy 244
+send $G a2 basic after cy left 244
+as B send $G b2 basic after cy left 244
+deletehistory $BID
+as B send $AID private again 244
+send $CH post three 244
+sleep 3
+echo --- the state of the chat lists, set last: mark unread, mute, pin, archive, drafts
+chats
+as B chats
+as C chats
+as B markunread $SG
+as C markunread $G
+as B mute $G 3600
+as C mute $CH
+as B pinchat $SG
+as C pinchat $FG
+as C archive $CH
+as B archive $FG
+as B draft $G a draft of bob 244
+as C draft $SG a draft of cy 244
+draft $CH a draft of a 244
+sleep 3
+echo --- dumps of A
+chatsdump /tmp/t244-A-live.txt
+chatsdump /tmp/t244-A-live-arch.txt archive
+as B chatsdump /tmp/t244-B-live.txt
+as B chatsdump /tmp/t244-B-live-arch.txt archive
+as C chatsdump /tmp/t244-C-live.txt
+as C chatsdump /tmp/t244-C-live-arch.txt archive
+echo --- fresh devices
+account A2 +6570024401 --first Aa
+account B2 +6570024402 --first Bb
+account C2 +6570024403 --first Cc
+sleep 3
+as A2 chatsdump /tmp/t244-A-fresh.txt
+as A2 chatsdump /tmp/t244-A-fresh-arch.txt archive
+as B2 chatsdump /tmp/t244-B-fresh.txt
+as B2 chatsdump /tmp/t244-B-fresh-arch.txt archive
+as C2 chatsdump /tmp/t244-C-fresh.txt
+as C2 chatsdump /tmp/t244-C-fresh-arch.txt archive
+echo --- compare
+difffiles /tmp/t244-A-live.txt /tmp/t244-A-fresh.txt
+expect files equal
+difffiles /tmp/t244-A-live-arch.txt /tmp/t244-A-fresh-arch.txt
+expect files equal
+difffiles /tmp/t244-B-live.txt /tmp/t244-B-fresh.txt
+expect files equal
+difffiles /tmp/t244-B-live-arch.txt /tmp/t244-B-fresh-arch.txt
+expect files equal
+difffiles /tmp/t244-C-live.txt /tmp/t244-C-fresh.txt
+expect files equal
+difffiles /tmp/t244-C-live-arch.txt /tmp/t244-C-fresh-arch.txt
+expect files equal

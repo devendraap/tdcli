@@ -1,0 +1,49 @@
+# phone: +6570024901
+# timeout: 400
+# Row 265 sweep 8 (found by t248): in a SUPERGROUP one reaction of a member on a message of the author did not raise the author's `unread_reaction_count` (0), in a basic group it did (1); in t246 two
+# reactors made it 1; in t244 the live device of the author counted 1 where a fresh device counted 0. This script reacts to three messages with B alone, C alone, then both, and prints the counter
+# of the author's live device after each reaction, and a fresh device's.
+account B +6570024902 --first Bob
+account C +6570024903 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570024902
+open +6570024903
+supergroup new Super249 sg > SG
+group add $SG $BID
+group add $SG $CID
+as B open $SG
+as C open $SG
+sleep 1
+send $SG message one > M1
+send $SG message two > M2
+send $SG message three > M3
+sleep 2
+echo --- 0: nothing yet
+call getChat {"chat_id":$SG}
+expect re "unread_reaction_count": 0
+echo --- 1: B reacts to message one
+as B react $SG $M1 👍
+sleep 3
+call getChat {"chat_id":$SG}
+histdump $SG /tmp/t249-1.txt
+echo --- 2: C reacts to message two
+as C react $SG $M2 ❤
+sleep 3
+call getChat {"chat_id":$SG}
+histdump $SG /tmp/t249-2.txt
+echo --- 3: B and C react to message three
+as B react $SG $M3 🔥
+as C react $SG $M3 🔥
+sleep 3
+call getChat {"chat_id":$SG}
+histdump $SG /tmp/t249-3.txt
+echo --- 4: a fresh device
+account A2 +6570024901
+as A2 chats
+sleep 2
+as A2 call getChat {"chat_id":$SG}
+as A2 histdump $SG /tmp/t249-fresh.txt
+echo --- 5: the live device after the fresh one
+call getChat {"chat_id":$SG}

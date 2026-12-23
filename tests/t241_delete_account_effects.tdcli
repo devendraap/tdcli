@@ -1,0 +1,128 @@
+# phone: +6570024101
+# timeout: 600
+# Row 265 sweep 8: what the deletion of an account (`deleteaccount`) does to everything the user belonged to. B is a member of a basic group, a supergroup and a
+# channel of A, the OWNER of a supergroup of his own (A and C inside) and of a bot-less basic group, writes in all of them, is in the contacts of A and C, has a
+# private chat with each. After `deleteaccount` A and C read: the groups of B and his messages (a live and a fresh device alike), member lists, the private chat,
+# the contacts list, a send into the private chat, the search for his name and username; his phone number signs up again as a NEW user without any old chat.
+account B +6570024102 --first Bob
+account C +6570024103 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570024102
+open +6570024103
+as B open +6570024103
+as C open +6570024101
+as B open +6570024101
+contact add +6570024102 Bobby
+as B setusername bob24102
+echo --- 1: groups, a channel and chats before the deletion
+group new Basic241 $BID $CID > G
+supergroup new Super241 sg > SG
+channel username $SG super241pub
+group add $SG $BID
+group add $SG $CID
+channel new Chan241 > CH
+channel username $CH chan241pub
+as B channel join @chan241pub
+as C channel join @chan241pub
+as B supergroup new Mine241 owned by bob > BSG
+channel username $BSG mine241pub
+as B group add $BSG $AID
+as B group add $BSG $CID
+as B group new BobBasic241 $AID $CID > BG
+as B wait * group created 10
+sleep 2
+as B open $G
+as B open $SG
+as B open $CH
+as C open $G
+as C open $SG
+as C open $CH
+as C open $BSG
+as C open $BG
+open $BSG
+open $BG
+send $G hello basic from a > GM0
+as B send $G hello basic from bob
+as B send $SG hello super from bob
+as B send $BSG hello bobs own super
+as B send $BG hello bobs own basic
+as B send +6570024101 private from bob
+as C send $G cy in basic
+as C send $SG cy in super
+sleep 2
+histdump $G /tmp/t241-G-live-before.txt
+histdump $SG /tmp/t241-SG-live-before.txt
+echo --- 2: B deletes the account
+as B deleteaccount --password none leaving
+as B expect account deleted
+sleep 3
+echo --- 3: the live devices of A and C
+call getUser {"user_id":$BID}
+expect userTypeDeleted
+as C call getUser {"user_id":$BID}
+as C expect userTypeDeleted
+contacts
+expect not Bobby
+history $G 20
+expect hello basic from bob
+history $SG 20
+expect hello super from bob
+history $BSG 20
+history $BG 20
+call getChat {"chat_id":$BSG}
+call getChat {"chat_id":$BG}
+echo --- 4: the member lists
+members $G
+members $SG
+members $BSG
+members $BG
+echo --- 5: the private chat with the deleted user
+history +6570024102 10
+send $BID is anyone there
+sleep 2
+echo --- 6: search for him
+whois bob24102
+whois +6570024102
+call searchPublicChat {"username":"bob24102"}
+call searchContacts {"query":"Bob","limit":10}
+call searchChats {"query":"Bob","limit":10}
+echo --- 7: a fresh device of A reads the same
+account A2 +6570024101 --first Aa
+as A2 chats
+as A2 call getUser {"user_id":$BID}
+as A2 open $G
+as A2 open $SG
+as A2 open $BSG
+as A2 open $BG
+as A2 histdump $G /tmp/t241-G-fresh-after.txt
+as A2 histdump $SG /tmp/t241-SG-fresh-after.txt
+histdump $G /tmp/t241-G-live-after.txt
+histdump $SG /tmp/t241-SG-live-after.txt
+# the service lines name the deleted user by id on a fresh device (TDLib never loaded him): skipped
+difffiles /tmp/t241-G-live-after.txt /tmp/t241-G-fresh-after.txt --skip created|removed
+expect files equal
+difffiles /tmp/t241-SG-live-after.txt /tmp/t241-SG-fresh-after.txt
+expect files equal
+as A2 members $G
+as A2 members $SG
+echo --- 8: the phone number signs up again as a new user
+account B2 +6570024102 --first Brand
+as B2 me > B2ID
+as B2 expect "first_name": "Brand"
+as B2 chats
+as B2 expect not Basic241
+as B2 expect not Super241
+as B2 expect not hello
+as B2 call getUser {"user_id":$BID}
+as B2 setusername bob24102
+as B2 expect username set
+echo --- 9: the old username is free again
+call searchPublicChat {"username":"bob24102"}
+echo --- 10: the owned supergroup keeps working for the others
+as C send $BSG still here after the owner left
+sleep 1
+send $BSG me too
+history $BSG 10
+expect still here after the owner left

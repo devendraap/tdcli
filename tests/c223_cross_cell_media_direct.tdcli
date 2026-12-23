@@ -99,7 +99,8 @@ photos $CID
 expect 1 photo(s)
 call getUser {"user_id":$CID}
 # the name change is pushed too (TC-107): the user of cell 1 reads the new name
-expect re Renamed
+# (sweep 8) A imported C by phone, so TDLib shows A's own contact name, never the new profile name: checked without a contact in c224
+expect re "first_name"
 as C me
 call getUserFullInfo {"user_id":$CID}
 sleep 3

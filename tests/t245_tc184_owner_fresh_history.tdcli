@@ -1,0 +1,50 @@
+# phone: +6570024501
+# timeout: 900
+# Row 265 sweep 8: TC-184 (batch round, TCF8C-3) holds. The owner of a channel and of a supergroup posts 360 and 130 messages; a FRESH device of the owner and a
+# fresh device of a member must each read ALL of them in one `history --all` loop (before the fix the owner's device read 200 or 301 of 361), the first read as well as
+# the second, and the owner's device must not fill the chat by replaying `updates.getChannelDifference` (the server answers the pts-1 probe with TooLong).
+account B +6570024502 --first Bob
+as B me > BID
+me > AID
+open +6570024502
+channel new Fresh245 channel > CH
+channel username $CH fresh245chan
+supergroup new Fresh245SG group > SG
+channel username $SG fresh245sg
+as B channel join @fresh245chan
+as B channel join @fresh245sg
+repeat I 1 130
+send $CH post @I:03@ &
+send $SG post @I:03@ &
+endrepeat
+sleep 8
+repeat I 131 360
+send $CH post @I:03@
+endrepeat
+sleep 3
+echo --- 1: the member's fresh device
+account B2 +6570024502 --first Bob
+as B2 chats
+as B2 history $CH 500 --all
+as B2 capture NCH re (\d+) message\(s\)
+as B2 expect re ^3[6-9]\d message
+as B2 history $SG 300 --all
+as B2 capture NSG re (\d+) message\(s\)
+as B2 expect re ^1[3-9]\d message
+echo --- 2: the owner's fresh device, first read
+account A2 +6570024501
+calls updates.getChannelDifference > D1
+as A2 chats
+as A2 history $CH 500 --all
+as A2 expect $NCH message(s)
+as A2 history $SG 300 --all
+as A2 expect $NSG message(s)
+echo --- 3: again, and a third device of the owner that reads the supergroup first
+as A2 history $CH 500 --all
+as A2 expect $NCH message(s)
+account A3 +6570024501
+as A3 chats
+as A3 history $SG 300 --all
+as A3 expect $NSG message(s)
+as A3 history $CH 500 --all
+as A3 expect $NCH message(s)

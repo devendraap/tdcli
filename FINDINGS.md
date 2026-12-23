@@ -286,3 +286,9 @@ TC-82, 184, 185, 188 are open and with the batch round: not repeated here.
 | TC-110 | client | low | `histdump`, `difffiles` (new helpers, see above); the forum `read` and the `search` quoting are TC-104 and TC-105; scripts changed: t200, t216, t222 (fixed TC-181, 182, 186, from the round 7 B diff), t170, t181, c221, c222 and the new t276a (round 7 A diff), t213 (the duplicate answer), t228 and t240 (informational). | all |  | DONE |
 
 Suite of sweep 7 (`tests/run_all.sh` on fresh nodes, 204 scripts of which 18 are new, 2 two-cell scripts of sweep 6, c223, 4 partner scripts): every failure of the first pass was run again alone: t02 (first connect hung, exit 134), t116, t136, t169, t174 (search lag, counts), t152 and t212 (a 20 s client timeout on the creation and the upgrade of a group of 199 and 200 members on a loaded machine; t152 now runs 53 minutes because of the login limits, TC-75), t20 and t21 (run_all put them in two batches) passed alone: load flakes. t200, t216, t222 were red until they followed the fixes of round 7 B. After part A (rebuilt node `25e04012`): TC-81 (`t170`, 12 answers), TC-83 (`t181`, `t276a_voice_flag`), `t189` and TC-187 (`c221`, `c222`) pass. Coverage: 333 of 378 Native methods in the node's call log, the same 45 never called as in sweep 6 (list in `docs/review/tdcli-coverage.md`).
+
+## Sweep 8 (w281a, 2026-12-23, node from Horn main `257f23c0`): TC-111 to TC-120
+
+The table is `docs/review/tdcli-findings-9.md` of the Horn repo (TC-111 TC-91 back, TC-112 poll text edit by a bot, TC-113 bot text mention not stored, TC-114 empty inline keyboard, TC-115 rename of a
+cell-2 user not pushed to co-members, TC-116 deletion of a cell-2 account not carried to cell 1, TC-117 `horn-move` loses the channels homed elsewhere, TC-118 unread reactions live 1 / fresh 0, TC-119
+deleted message back on a fresh device once, TC-120 client: scratch directory, FIXED). Reproducers: t231, t238, t242, t244, c224, c225.

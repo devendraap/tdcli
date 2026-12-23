@@ -1,0 +1,328 @@
+# phone: +6570024201
+# timeout: 900
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
+# Row 265 sweep 8: what a bot SENDS and CHANGES over the Bot API, read back through MTProto by TDLib users (a live one and a fresh device): text with entities and
+# parse modes, replies, the media kinds sent by file_id, dice, location, venue, contact, poll, forward and copy, edits of text, caption and markup, the chat and
+# member queries (getChat, getChatMember, getChatAdministrators, getChatMemberCount, getFile, getUserProfilePhotos), the moderation calls (ban, restrict, promote,
+# title, description, permissions, invite links, leaveChat) and the service messages and member states they make. The bot has no MTProto session.
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Api242
+wait choose a username 15
+send @BotFather tdcliapi242bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdcliapi242bot
+capture WID chat
+account B +6570024202 --first Bob
+account C +6570024203 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570024202
+open +6570024203
+echo --- 1: a supergroup and a private chat with the bot
+supergroup new Api242 sg > SG
+channel username $SG api242pub
+channel promote $SG $WID manage info delete invite pin restrict promote
+group add $SG $BID
+as B channel join @api242pub
+as C channel join @api242pub
+sleep 3
+botapi $TOKEN getMe
+expect re "ok":true
+botapi $TOKEN getChat {"chat_id":$SG}
+expect re "ok":true
+expect re "title":"Api242"
+expect re "type":"supergroup"
+botapi $TOKEN getChatMemberCount {"chat_id":$SG}
+expect re "result":4
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$AID}
+expect re "status":"creator"
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$BID}
+expect re "status":"member"
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$WID}
+expect re "status":"administrator"
+botapi $TOKEN getChatAdministrators {"chat_id":$SG}
+expect re "creator"
+expect re "administrator"
+echo --- 2: text, parse modes, entities, reply
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"plain <b>not bold</b> 242"}
+expect re "ok":true
+capture T1 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"bold <b>b242</b> and <i>it</i> and <a href=\"https://example.org/x\">link</a> and <code>co</code> <u>un</u> <s>st</s> <tg-spoiler>sp</tg-spoiler>","parse_mode":"HTML"}
+expect re "ok":true
+capture T2 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"*b242md* _it_ [link](https://example.org/y) `co` ~st~ ||sp|| \\- dash","parse_mode":"MarkdownV2"}
+expect re "ok":true
+capture T3 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"entity text 242 mention","entities":[{"type":"bold","offset":0,"length":6},{"type":"text_link","offset":7,"length":4,"url":"https://example.org/e"},{"type":"text_mention","offset":16,"length":3,"user":{"id":$BID}}]}
+expect re "ok":true
+capture T4 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"a reply by the bot 242","reply_parameters":{"message_id":$T1}}
+expect re "ok":true
+capture T5 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"reply by the old field 242","reply_to_message_id":$T2}
+expect re "ok":true
+capture T6 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"silent and protected 242","disable_notification":true,"protect_content":true}
+expect re "ok":true
+capture T7 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"missing reply target 242","reply_to_message_id":999999}
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"missing reply, allowed 242","reply_parameters":{"message_id":999999,"allow_sending_without_reply":true}}
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":""}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"x","parse_mode":"HTML","entities":[]}
+sleep 2
+echo --- 3: what the live user A and a fresh device read
+message $SG $T2
+message $SG $T3
+message $SG $T4
+message $SG $T5
+message $SG $T6
+message $SG $T7
+history $SG 30
+expect plain <b>not bold</b> 242
+expect a reply by the bot 242
+expect silent and protected 242
+as B message $SG $T2
+as B message $SG $T3
+echo --- 4: dice, location, venue, contact, poll
+sleep 1.2
+botapi $TOKEN sendDice {"chat_id":$SG}
+expect re "ok":true
+expect re "dice"
+sleep 1.2
+botapi $TOKEN sendDice {"chat_id":$SG,"emoji":"🎯"}
+sleep 1.2
+botapi $TOKEN sendDice {"chat_id":$SG,"emoji":"X"}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN sendLocation {"chat_id":$SG,"latitude":1.5,"longitude":103.8}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN sendVenue {"chat_id":$SG,"latitude":1.5,"longitude":103.8,"title":"Venue242","address":"Addr242"}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN sendContact {"chat_id":$SG,"phone_number":"+6570099999","first_name":"Contact242","last_name":"Ln"}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN sendPoll {"chat_id":$SG,"question":"Poll242?","options":["a","b","c"],"is_anonymous":false,"allows_multiple_answers":true}
+expect re "ok":true
+capture P1 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendPoll {"chat_id":$SG,"question":"Quiz242?","options":["x","y"],"type":"quiz","correct_option_id":1,"explanation":"because 242"}
+expect re "ok":true
+capture P2 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendPoll {"chat_id":$SG,"question":"bad","options":["only"]}
+expect re "ok":false
+sleep 2
+history $SG 12
+expect Poll242?
+expect Quiz242?
+expect Venue242
+echo --- 5: files by file_id (A sends a photo and a document, the bot reads the file ids and sends them again)
+mkrandom /tmp/t242-doc.bin 5000
+sendfile $SG /tmp/t242-doc.bin doc242
+sendphoto $SG tests/data/pic1.png photo242
+sleep 2
+botapi $TOKEN getUpdates {"timeout":0,"limit":100}
+expect re "file_id"
+capture DOCID re "document":\{[^}]*"file_id":"([^"]+)"
+capture PHID re "photo":\[[^\]]*"file_id":"([^"]+)"
+sleep 1.2
+botapi $TOKEN sendDocument {"chat_id":$SG,"document":"$DOCID","caption":"bot doc 242"}
+expect re "ok":true
+capture D2 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN sendPhoto {"chat_id":$SG,"photo":"$PHID","caption":"bot photo 242"}
+expect re "ok":true
+capture PH2 re "message_id":(\d+)
+botapi $TOKEN getFile {"file_id":"$DOCID"}
+expect re "ok":true
+expect re "file_size":5000
+botapi $TOKEN getFile {"file_id":"nonsense"}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN sendDocument {"chat_id":$SG,"document":"nonsense"}
+expect re "ok":false
+sleep 2
+history $SG 6
+expect bot doc 242
+expect bot photo 242
+echo --- 6: forward, copy, and edits of text, caption and markup
+sleep 1.2
+botapi $TOKEN forwardMessage {"chat_id":$SG,"from_chat_id":$SG,"message_id":$T2}
+expect re "ok":true
+capture F1 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN copyMessage {"chat_id":$SG,"from_chat_id":$SG,"message_id":$T2}
+expect re "ok":true
+capture F2 re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN copyMessage {"chat_id":$SG,"from_chat_id":$SG,"message_id":$D2,"caption":"copied with a new caption 242"}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN editMessageText {"chat_id":$SG,"message_id":$T1,"text":"edited <b>242</b>","parse_mode":"HTML"}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN editMessageText {"chat_id":$SG,"message_id":$T1,"text":"edited <b>242</b>","parse_mode":"HTML"}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN editMessageCaption {"chat_id":$SG,"message_id":$D2,"caption":"caption edited 242"}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN editMessageReplyMarkup {"chat_id":$SG,"message_id":$T3,"reply_markup":{"inline_keyboard":[[{"text":"Open","url":"https://example.org/k"}]]}}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN editMessageReplyMarkup {"chat_id":$SG,"message_id":$T3,"reply_markup":{"inline_keyboard":[]}}
+sleep 1.2
+# TC-111 (server, low): editMessageText of a POLL message is accepted (ok:true, edit_date set, the text is attached to the poll); Telegram answers 400 "there is no text in the message to edit"
+botapi $TOKEN editMessageText {"chat_id":$SG,"message_id":$P1,"text":"a poll is not text"}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN deleteMessage {"chat_id":$SG,"message_id":$T7}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN deleteMessage {"chat_id":$SG,"message_id":$T7}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN deleteMessages {"chat_id":$SG,"message_ids":[$T5,$T6]}
+expect re "ok":true
+sleep 2
+message $SG $F1
+message $SG $F2
+message $SG $T1
+history $SG 30
+expect edited 242
+expect caption edited 242
+expect not silent and protected 242
+expect not a reply by the bot 242
+echo --- 7: a fresh device of A reads the same history
+account A2 +6570024201 --first Aa
+as A2 chats
+as A2 open $SG
+as A2 members $SG
+histdump $SG /tmp/t242-live.txt
+as A2 histdump $SG /tmp/t242-fresh.txt
+difffiles /tmp/t242-live.txt /tmp/t242-fresh.txt --skip ^counters
+expect files equal
+echo --- 8: moderation over the Bot API
+sleep 1.2
+botapi $TOKEN setChatTitle {"chat_id":$SG,"title":"Api242 renamed"}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN setChatDescription {"chat_id":$SG,"description":"described by the bot 242"}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN setChatPermissions {"chat_id":$SG,"permissions":{"can_send_messages":true,"can_send_polls":false,"can_send_other_messages":false}}
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN restrictChatMember {"chat_id":$SG,"user_id":$BID,"permissions":{"can_send_messages":false},"until_date":0}
+expect re "ok":true
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$BID}
+expect re "status":"restricted"
+as B send $SG blocked by the bot
+as B expect error 400
+sleep 1.2
+botapi $TOKEN restrictChatMember {"chat_id":$SG,"user_id":$BID,"permissions":{"can_send_messages":true,"can_send_polls":true,"can_send_other_messages":true,"can_send_audios":true,"can_send_documents":true,"can_send_photos":true,"can_send_videos":true,"can_send_video_notes":true,"can_send_voice_notes":true,"can_add_web_page_previews":true,"can_invite_users":true,"can_pin_messages":true,"can_change_info":true}}
+expect re "ok":true
+as B send $SG allowed again
+sleep 1.2
+botapi $TOKEN promoteChatMember {"chat_id":$SG,"user_id":$CID,"can_delete_messages":true,"can_pin_messages":true}
+expect re "ok":true
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$CID}
+expect re "status":"administrator"
+expect re "can_delete_messages":true
+sleep 1.2
+botapi $TOKEN promoteChatMember {"chat_id":$SG,"user_id":$CID,"can_delete_messages":false,"can_pin_messages":false}
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$CID}
+sleep 1.2
+botapi $TOKEN banChatMember {"chat_id":$SG,"user_id":$CID}
+expect re "ok":true
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$CID}
+expect re "status":"kicked"
+as C send $SG banned cannot send
+as C expect re FAILED|error 400
+sleep 1.2
+botapi $TOKEN unbanChatMember {"chat_id":$SG,"user_id":$CID}
+expect re "ok":true
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$CID}
+expect re "status":"left"
+sleep 1.2
+botapi $TOKEN banChatMember {"chat_id":$SG,"user_id":$AID}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN banChatMember {"chat_id":$SG,"user_id":99999999}
+expect re "ok":false
+sleep 1.2
+botapi $TOKEN createChatInviteLink {"chat_id":$SG,"name":"link242","member_limit":3}
+expect re "ok":true
+expect re "invite_link"
+capture LNK re "invite_link":"([^"]+)"
+sleep 1.2
+botapi $TOKEN exportChatInviteLink {"chat_id":$SG}
+expect re "ok":true
+as C channel joinlink $LNK
+botapi $TOKEN getChatMemberCount {"chat_id":$SG}
+sleep 2
+history $SG 14
+expect Api242 renamed
+botapi $TOKEN getChat {"chat_id":$SG}
+expect re "description":"described by the bot 242"
+call getChat {"chat_id":$SG}
+expect Api242 renamed
+echo --- 9: the bot in a private chat and in a channel
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$AID,"text":"private from the bot 242"}
+expect re "ok"
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$BID,"text":"B never started the bot"}
+expect re "ok":false
+# Horn answers 400 "chat not found"; Telegram answers 403 "bot can't initiate conversation with a user" for a user who exists (by design, low)
+send @tdcliapi242bot /start
+sleep 2
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$AID,"text":"private from the bot 242 again"}
+expect re "ok":true
+sleep 2
+history $WID 5
+expect private from the bot 242 again
+channel new Chan242 > CH
+channel username $CH chan242pub
+channel promote $CH $WID post edit delete
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$CH,"text":"channel post by the bot 242"}
+expect re "ok":true
+capture CP re "message_id":(\d+)
+sleep 1.2
+botapi $TOKEN editMessageText {"chat_id":$CH,"message_id":$CP,"text":"channel post by the bot 242 edited"}
+expect re "ok":true
+botapi $TOKEN getChat {"chat_id":$CH}
+expect re "type":"channel"
+sleep 2
+history $CH 5
+expect channel post by the bot 242 edited
+echo --- 10: the bot leaves
+sleep 1.2
+botapi $TOKEN leaveChat {"chat_id":$SG}
+expect re "ok":true
+sleep 2
+botapi $TOKEN getChatMember {"chat_id":$SG,"user_id":$WID}
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"after leaving"}
+expect re "ok":false
+members $SG

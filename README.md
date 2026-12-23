@@ -547,3 +547,13 @@ New commands: `histdump CHAT PATH [--max N]` writes one normalised line per mess
 `TDCLI_DUMP_VIEWS=1` adds views and forwards); `difffiles A B [--skip REGEX]` prints the lines that differ. `read CHAT MSGID` of a message in a forum topic reads through the topic
 (`messages.readDiscussion`; TDLib needs `topic list` first); `search` takes a query with a lone quote or a trailing backslash. `FINDINGS.md` has the table (TC-89 to TC-110); t228 and t240 are
 informational (TC-106: TDLib's reconnect back-off after two kills 5 s apart).
+
+## Sweep 8 (row 265, worker w281a, 2026-12-23)
+
+New scripts: `t241` (what the deletion of an account does to groups, channels and chats), `t242` (a bot sends and changes over the Bot API, read back through MTProto), `t243` (about 130
+requests of stubbed or refused features: stories, boosts, business, Stars, calls, statistics, folders' invite links, scheduled messages), `t244` (chat list of a live device against a fresh one),
+`t245` (TC-184 holds), `t246` to `t250` (unread reactions, text mentions on a fresh device), and the two-cell scripts `c224` (profile, counters, deletion across cells) and `c225` (the move of a
+user to another cell). New commands: `chatsdump PATH [main|archive] [--folder ID]` (one line per chat of the list, `TDCLI_DUMP_NOMARKS=1` leaves the read marks out), `movecell USER_ID 1|2
+[--settle S] [--target open|closed]` and `movestatus USER_ID` (they run `horn-move`; `HORN_MOVE_BIN=/path/horn-move tests/run_cells.sh ...` gives them the database URLs of the two cells and the
+global plane). `histdump`, `chatsdump`, `mkfile`, `mkrandom` and `mkzero` make the directory of their file (TC-120). Script updates: t135 (13 options, TDLib refuses itself), c222 (the lines that
+expected the TC-187 bug are gone, `not Chat not found` is asserted), c223 (a contact shows its saved name). `docs/review/tdcli-findings-9.md` of the Horn repo has the table TC-111 to TC-120.

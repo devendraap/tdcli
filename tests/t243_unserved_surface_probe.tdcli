@@ -1,0 +1,247 @@
+# phone: +6570024301
+# timeout: 600
+# Row 265 sweep 8: the features that are stubbed or refused on purpose (stories, boosts, business, gifts and Stars, Premium, calls and video chats, sponsored
+# messages, statistics, translation, web apps, attachment menu bots, chat-folder invite links, scheduled messages, saved-message topics, passport, payments).
+# Each request goes through TDLib to the node. The rule: every one is ANSWERED (an answer or a clean error, never "timeout waiting for"), the node stays up,
+# a chat in use stays usable (a message sent between the probes arrives), and a stub answers with a shape TDLib can parse (no "Failed to parse"/"Wrong" text).
+account B +6570024302 --first Bob
+as B me > BID
+me > AID
+open +6570024302
+send $BID warm up probe 243
+as B wait warm up probe 243 10
+supergroup new Probe243 sg > SG
+channel username $SG probe243pub
+group add $SG $BID
+channel new ProbeChan243 > CH
+channel username $CH probe243chan
+timeout 8
+echo --- stories
+call getChatActiveStories {"chat_id":$BID}
+expect not timeout waiting for
+call getChatArchivedStories {"chat_id":$AID,"from_story_id":0,"limit":10}
+expect not timeout waiting for
+call getChatPinnedStories {"chat_id":$AID,"from_story_id":0,"limit":10}
+expect not timeout waiting for
+call getStory {"story_poster_chat_id":$AID,"story_id":1,"only_local":false}
+expect not timeout waiting for
+call canPostStory {"chat_id":$AID}
+expect not timeout waiting for
+call getChatsToPostStories
+expect not timeout waiting for
+call getStoryAlbums {"chat_id":$AID}
+expect not timeout waiting for
+call toggleStoryIsPostedToChatPage {"story_poster_chat_id":$AID,"story_id":1,"is_posted_to_chat_page":true}
+expect not timeout waiting for
+call deleteStory {"story_poster_chat_id":$AID,"story_id":1}
+expect not timeout waiting for
+call setChatActiveStoriesList {"chat_id":$AID,"story_list":{"@type":"storyListMain"}}
+expect not timeout waiting for
+call getStoryNotificationSettingsExceptions
+expect not timeout waiting for
+echo --- boosts
+call getChatBoostStatus {"chat_id":$SG}
+expect not timeout waiting for
+call getChatBoostStatus {"chat_id":$CH}
+expect not timeout waiting for
+call getChatBoosts {"chat_id":$CH,"only_gift_codes":false,"offset":"","limit":10}
+expect not timeout waiting for
+call getAvailableChatBoostSlots
+expect not timeout waiting for
+call getChatBoostLinkInfo {"url":"https://t.me/probe243chan?boost"}
+expect not timeout waiting for
+call getChatBoostFeatures {"is_channel":true}
+expect not timeout waiting for
+call getUserChatBoosts {"chat_id":$CH,"user_id":$AID}
+expect not timeout waiting for
+call boostChat {"chat_id":$CH,"slot_ids":[1]}
+expect not timeout waiting for
+call getChatBoostLevelFeatures {"is_channel":true,"level":1}
+expect not timeout waiting for
+echo --- business
+call getBusinessConnectedBot
+expect not timeout waiting for
+call getBusinessChatLinks
+expect not timeout waiting for
+call getQuickReplyShortcuts
+expect not timeout waiting for
+call loadQuickReplyShortcuts
+expect not timeout waiting for
+call setBusinessLocation {"location":{"@type":"businessLocation","location":null,"address":"Probe Street 243"}}
+expect not timeout waiting for
+call setBusinessOpeningHours {"opening_hours":null}
+expect not timeout waiting for
+call setBusinessGreetingMessageSettings {"greeting_message_settings":null}
+expect not timeout waiting for
+call setBusinessAwayMessageSettings {"away_message_settings":null}
+expect not timeout waiting for
+call setBusinessStartPage {"start_page":null}
+expect not timeout waiting for
+call createBusinessChatLink {"link_info":{"@type":"inputBusinessChatLink","text":{"@type":"formattedText","text":"hello"},"title":"p243"}}
+expect not timeout waiting for
+call getBusinessAccountStarAmount {"business_connection_id":"x"}
+expect not timeout waiting for
+echo --- gifts, Stars and Premium
+call getAvailableGifts
+expect not timeout waiting for
+call getReceivedGifts {"business_connection_id":"","owner_id":{"@type":"messageSenderUser","user_id":$AID},"collection_id":0,"offset":"","limit":10}
+expect not timeout waiting for
+# by design (TC-45, t97): TDLib first waits for the premium gift sticker set, so these two requests get no answer
+call getStarTransactions {"owner_id":{"@type":"messageSenderUser","user_id":$AID},"direction":null,"offset":"","limit":5}
+expect timeout waiting for
+call getStarCount
+expect not timeout waiting for
+call getPremiumLimit {"limit_type":{"@type":"premiumLimitTypeChatFolderCount"}}
+expect not timeout waiting for
+call getPremiumFeatures {"source":null}
+expect not timeout waiting for
+call getPremiumState
+expect not timeout waiting for
+call getPremiumGiftPaymentOptions
+expect timeout waiting for
+call getStarGiveawayPaymentOptions
+expect not timeout waiting for
+call getGiveawayInfo {"chat_id":$CH,"message_id":1048576}
+expect not timeout waiting for
+call getSavedOrderInfo
+expect not timeout waiting for
+call getSavedNotificationSounds
+expect not timeout waiting for
+call getStarSubscriptions {"only_expiring":false,"offset":""}
+expect not timeout waiting for
+echo --- calls and video chats
+call createCall {"user_id":$BID,"protocol":{"@type":"callProtocol","udp_p2p":true,"udp_reflector":true,"min_layer":65,"max_layer":92,"library_versions":["1.0"]},"is_video":true}
+expect not timeout waiting for
+call createVideoChat {"chat_id":$SG,"title":"vc243","start_date":0,"is_rtmp_stream":false}
+expect not timeout waiting for
+call getVideoChatRtmpUrl {"chat_id":$CH}
+expect not timeout waiting for
+call getGroupCall {"group_call_id":1}
+expect not timeout waiting for
+call getVideoChatAvailableParticipants {"chat_id":$SG}
+expect not timeout waiting for
+call getGroupCallStreams {"group_call_id":1}
+expect not timeout waiting for
+call getChat {"chat_id":$SG}
+expect not "has_active_video_chat\": true"
+echo --- sponsored, statistics, translation, speech
+call getChatSponsoredMessages {"chat_id":$CH}
+expect not timeout waiting for
+call getChatStatistics {"chat_id":$CH,"is_dark":false}
+expect not timeout waiting for
+call getChatStatistics {"chat_id":$SG,"is_dark":false}
+expect not timeout waiting for
+send $CH probe post 243 > CP
+call getMessageStatistics {"chat_id":$CH,"message_id":$CP,"is_dark":false}
+expect not timeout waiting for
+call getChatRevenueStatistics {"chat_id":$CH,"is_dark":false}
+expect not timeout waiting for
+call getStarRevenueStatistics {"owner_id":{"@type":"messageSenderUser","user_id":$AID},"is_dark":false}
+expect not timeout waiting for
+call translateText {"text":{"@type":"formattedText","text":"hello"},"to_language_code":"de"}
+expect not timeout waiting for
+call translateMessageText {"chat_id":$CH,"message_id":$CP,"to_language_code":"de"}
+expect not timeout waiting for
+call recognizeSpeech {"chat_id":$CH,"message_id":$CP}
+expect not timeout waiting for
+call getMessagePublicForwards {"chat_id":$CH,"message_id":$CP,"offset":"","limit":10}
+expect not timeout waiting for
+echo --- web apps, attachment menu, inline games, bot previews
+call searchWebApp {"bot_user_id":$BID,"web_app_short_name":"app"}
+expect not timeout waiting for
+call getAttachmentMenuBot {"bot_user_id":$BID}
+expect not timeout waiting for
+call getBotMediaPreviews {"bot_user_id":$BID}
+expect not timeout waiting for
+call getPopularWebAppBots {"offset":"","limit":5}
+expect not timeout waiting for
+call getWebAppLinkUrl {"chat_id":$AID,"bot_user_id":$BID,"web_app_short_name":"app","start_parameter":"","allow_write_access":false,"parameters":{"@type":"webAppOpenParameters","theme":null,"application_name":"tdcli","mode":{"@type":"webAppOpenModeFullSize"}}}
+expect not timeout waiting for
+call getInternalLinkType {"link":"https://t.me/probe243chan?startapp"}
+expect not timeout waiting for
+call getExternalLinkInfo {"link":"https://example.org/probe243"}
+expect not timeout waiting for
+call getLoginUrlInfo {"chat_id":$AID,"message_id":1048576,"button_id":1}
+expect not timeout waiting for
+call getRecentInlineBots
+expect not timeout waiting for
+call getTopChats {"category":{"@type":"topChatCategoryInlineBots"},"limit":5}
+expect not timeout waiting for
+echo --- folders: invite links, recommendations, chats to leave
+call createChatFolder {"folder":{"@type":"chatFolder","name":{"@type":"chatFolderName","text":{"@type":"formattedText","text":"P243"},"animate_custom_emoji":false},"icon":null,"color_id":-1,"is_shareable":false,"pinned_chat_ids":[],"included_chat_ids":[$BID,$SG],"excluded_chat_ids":[],"exclude_muted":false,"exclude_read":false,"exclude_archived":false,"include_contacts":false,"include_non_contacts":false,"include_bots":false,"include_groups":false,"include_channels":false}}
+expect not timeout waiting for
+capture FID re "id": (\d+)
+call getChatFolderChatsToLeave {"chat_folder_id":$FID}
+expect not timeout waiting for
+call createChatFolderInviteLink {"chat_folder_id":$FID,"name":"p243","chat_ids":[$SG]}
+expect not timeout waiting for
+call getChatFolderInviteLinks {"chat_folder_id":$FID}
+expect not timeout waiting for
+call checkChatFolderInviteLink {"invite_link":"https://t.me/addlist/zzzzzzzzzz"}
+expect not timeout waiting for
+call getRecommendedChatFolders
+expect not timeout waiting for
+call getChatFolderNewChats {"chat_folder_id":$FID}
+expect not timeout waiting for
+call getChatFolder {"chat_folder_id":$FID}
+expect P243
+call deleteChatFolder {"chat_folder_id":$FID,"leave_chat_ids":[]}
+expect not timeout waiting for
+echo --- scheduled messages
+call getChatScheduledMessages {"chat_id":$BID}
+expect not timeout waiting for
+call getChatScheduledMessages {"chat_id":$SG}
+expect not timeout waiting for
+call sendMessage {"chat_id":$SG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"sched 243"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendWhenOnline"}}}
+expect not timeout waiting for
+call sendMessage {"chat_id":$SG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"sched 243 b"}},"options":{"@type":"messageSendOptions","scheduling_state":{"@type":"messageSchedulingStateSendAtDate","send_date":1999999999}}}
+expect not timeout waiting for
+sleep 3
+history $SG 5
+expect not sched 243
+call getChatScheduledMessages {"chat_id":$SG}
+expect not timeout waiting for
+echo --- saved messages topics, direct messages, passport, themes, languages
+call getSavedMessagesTopicHistory {"saved_messages_topic_id":0,"from_message_id":0,"offset":0,"limit":5}
+expect not timeout waiting for
+call getDirectMessagesChatTopic {"chat_id":$CH,"topic_id":1}
+expect not timeout waiting for
+call getPassportElements {"password":""}
+expect not timeout waiting for
+call getChatThemes
+expect not timeout waiting for
+call getInstalledBackgrounds {"for_dark_theme":false}
+expect not timeout waiting for
+call getLanguagePackInfo {"language_pack_id":"en"}
+expect not timeout waiting for
+call getLanguagePackStrings {"language_pack_id":"en","keys":["lng_sure"]}
+expect not timeout waiting for
+call getSuggestedActions
+expect not timeout waiting for
+call getMessageEffect {"effect_id":1}
+expect not timeout waiting for
+call getCollectibleItemInfo {"type":{"@type":"collectibleItemTypeUsername","username":"probe243"}}
+expect not timeout waiting for
+call getForumTopicDefaultIcons
+expect not timeout waiting for
+call getEmojiReaction {"emoji":"👍"}
+expect not timeout waiting for
+call searchEmojis {"text":"smile","input_language_codes":["en"]}
+expect not timeout waiting for
+call getEmojiCategories {"type":null}
+expect not timeout waiting for
+call getInstalledStickerSets {"sticker_type":{"@type":"stickerTypeRegular"}}
+expect not timeout waiting for
+call searchStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"query":"cat","limit":5}
+expect not timeout waiting for
+call getFavoriteStickers
+expect not timeout waiting for
+call getRecentStickers {"is_attached":false}
+expect not timeout waiting for
+call getTrendingStickerSets {"sticker_type":{"@type":"stickerTypeRegular"},"offset":0,"limit":5}
+expect not timeout waiting for
+echo --- the node and the chats are still alive
+send $BID alive after the probes 243
+as B wait alive after the probes 243 10
+send $SG alive in the group 243
+as B wait alive in the group 243 10

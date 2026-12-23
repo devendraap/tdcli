@@ -1,0 +1,44 @@
+# phone: +6570025001
+# timeout: 400
+# Row 265 sweep 8 (found by t244): B and C react to a message of A in a supergroup; A's live device counts 1 unread reaction. After A BANS C (a reactor), the live device still counts 1 and
+# a fresh device counts 0 (t244, twice). Which is right? B's reaction is still there (the reactions list of the message shows it), so 1 is right unless A read it.
+account B +6570025002 --first Bob
+account C +6570025003 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570025002
+open +6570025003
+supergroup new Super250 sg > SG
+group add $SG $BID
+group add $SG $CID
+as B open $SG
+as C open $SG
+as B info $SG
+as C info $SG
+send $SG message one > M1
+sleep 2
+as B react $SG $M1 👍
+sleep 1
+as C react $SG $M1 ❤
+sleep 3
+echo --- before the ban
+call getChat {"chat_id":$SG}
+expect re "unread_reaction_count": 1
+account A2 +6570025001
+as A2 chats
+sleep 2
+as A2 call getChat {"chat_id":$SG}
+as A2 expect re "unread_reaction_count": 1
+echo --- after the ban of C
+ban $SG $CID
+sleep 3
+reactions $SG $M1
+call getChat {"chat_id":$SG}
+account A3 +6570025001
+as A3 chats
+sleep 2
+as A3 call getChat {"chat_id":$SG}
+as A3 reactions $SG $M1
+echo --- the live device again
+call getChat {"chat_id":$SG}
