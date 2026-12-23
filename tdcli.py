@@ -392,6 +392,9 @@ class Account:
                 self.upd.append((t, json.dumps({k: v for k, v in ev.items() if k != "@type"})[:200]))
             if t in ("updateMessageSendSucceeded", "updateMessageSendFailed"):
                 self.send_results[ev["old_message_id"]] = ev
+            elif t == "updateUser":
+                u = ev["user"]
+                self.names[u["id"]] = ("%s %s" % (u.get("first_name", ""), u.get("last_name", ""))).strip() or str(u["id"])
             elif t == "updateChatFolders":
                 self.folders = ev.get("chat_folders", [])
             elif t == "updateSavedMessagesTopic":

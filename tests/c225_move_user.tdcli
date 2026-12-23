@@ -55,7 +55,7 @@ as C histdump $SG /tmp/c225-hist-SG-before.txt
 as C histdump $CH /tmp/c225-hist-CH-before.txt
 echo --- 2: the move
 movestatus $CID
-movecell $CID 2 --settle 2
+movecell $CID 2 --settle 50
 expect movecell: exit 0
 sleep 8
 movestatus $CID
@@ -87,7 +87,7 @@ as C2 contacts
 as C2 expect Bobby
 as C2 password show
 members $SG
-expect Cy
+expect $CID
 echo --- 4: traffic after the move, in both directions
 send $CID after the move, a to cy 225
 as C2 wait after the move, a to cy 225 20

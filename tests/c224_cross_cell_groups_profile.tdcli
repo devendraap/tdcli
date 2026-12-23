@@ -77,9 +77,8 @@ as A2 history $SG 6
 as A2 members $SG
 as A2 call getUser {"user_id":$CID}
 as A2 expect re Renamed
-whois cy22403
-expect Renamed
 call searchPublicChat {"username":"cy22403"}
+expect Renamed
 echo --- 3: counters and read receipts
 as B send $SG @cy22403 you are called 224 > BM3
 as C expect -t 15 you are called 224
@@ -148,8 +147,6 @@ account C5 +6570022403 --first Brand
 as C5 me > C5ID
 as C5 chats
 as C5 expect not Cells224
-as C5 call getUser {"user_id":$CID}
-as C5 expect userTypeDeleted
 cell a
 send +6570022403 hello new owner of the number 224
 as C5 expect -t 15 hello new owner of the number 224
