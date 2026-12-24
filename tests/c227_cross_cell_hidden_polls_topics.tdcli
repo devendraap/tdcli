@@ -1,0 +1,225 @@
+# phone: +6570022701
+# timeout: 900
+# cell: a
+# Row 265 sweep 9 (tests/run_cells.sh, run with TDCLI_XPOLLS=1 like flow 191 and HORN_NODE_CELLS_FORWARD_SEARCH=1 for the search of a foreign channel): a PRIVATE supergroup with hidden history whose members come from both cells; cross-cell polls (public,
+# multiple answers, quiz, revote, retract, stop, voters list) and reactions on messages of members of the other cell; forum topics managed by an administrator of cell 2.
+# A, B in cell 1; C, D in cell 2. (1) the history is hidden; C (cell 2) joins by the invite link, D (cell 2) is added by A: both read only what came after their join, on the live
+# device and on a fresh device (TC-111 for cell-2 members), search and by id. (2) polls of every kind voted by both cells; the totals read alike everywhere, voters of a public poll.
+# (3) reactions of C on a message of A and of A on a message of C, counts on every device. (4) a forum: C (cell 2) is made administrator and creates, edits, closes, pins and deletes
+# topics; A and B (cell 1) read them; counters per topic for D.
+account B +6570022702 --first Bob
+cell b
+account C +6570022703 --first Cy
+account D +6570022704 --first Dee
+cell a
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+open +6570022702
+open +6570022703
+open +6570022704
+as C open +6570022701
+as D open +6570022701
+echo --- 1: hidden history, members of cell 2
+supergroup new Hid227 hidden > SG
+repeat N 1 6
+send $SG old @N@ 227 > O@N@
+endrepeat
+channel invite $SG
+capture LINK re invite link: (\S+)
+channel history $SG hidden
+expect history hidden for new members
+group add $SG $BID
+as C channel joinlink $LINK
+group add $SG $DID
+sleep 3
+repeat N 1 4
+send $SG mid @N@ 227 > M@N@
+endrepeat
+sleep 3
+as B open $SG
+as C open $SG
+as D open $SG
+as C history $SG 50
+as C expect mid 4 227
+as C expect not old 3 227
+as D history $SG 50
+as D expect mid 4 227
+as D expect not old 3 227
+as C search $SG old
+as C expect 0 match
+as D search $SG old
+as D expect 0 match
+as C call getMessage {"chat_id":$SG,"message_id":$O3}
+as C expect error
+as D call getMessage {"chat_id":$SG,"message_id":$O3}
+as D expect error
+echo --- 1b: a fresh device of C and of D reads the same
+account C2 +6570022703
+as C2 chats
+as C2 open $SG
+as C2 history $SG 50
+as C2 expect mid 4 227
+as C2 expect not old 3 227
+account D2 +6570022704
+as D2 chats
+as D2 open $SG
+as D2 history $SG 50
+as D2 expect mid 4 227
+as D2 expect not old 3 227
+echo --- 1c: unread counts of the new members right after the join (C joined by link, D was added)
+as C chats 20
+as D chats 20
+as C histdump $SG /tmp/c227-C-live.txt
+as C2 histdump $SG /tmp/c227-C-fresh.txt
+difffiles /tmp/c227-C-live.txt /tmp/c227-C-fresh.txt
+expect files equal
+as D histdump $SG /tmp/c227-D-live.txt
+as D2 histdump $SG /tmp/c227-D-fresh.txt
+difffiles /tmp/c227-D-live.txt /tmp/c227-D-fresh.txt
+expect files equal
+echo --- 2: polls of every kind across the cells
+poll $SG "Public 227?" yes no maybe --public > P1
+as C expect -t 15 <poll>
+as C capture CP1 message
+as D expect -t 15 <poll>
+as D capture DP1 message
+as B expect -t 15 <poll>
+as B capture BP1 message
+as C vote $SG $CP1 0
+as D vote $SG $DP1 1
+as B vote $SG $BP1 1
+vote $SG $P1 2
+sleep 4
+pollinfo $SG $P1
+expect re 4 voter|total.*4|voters: 4
+as C pollinfo $SG $CP1
+as D pollinfo $SG $DP1
+voters $SG $P1 1
+poll $SG "Multi 227?" aa bb cc --public --multi > P2
+as C expect -t 15 Multi 227
+as C capture CP2 message
+as C vote $SG $CP2 0 2
+as D expect -t 15 Multi 227
+as D capture DP2 message
+as D vote $SG $DP2 1 2
+sleep 4
+pollinfo $SG $P2
+as C pollinfo $SG $CP2
+echo --- 2b: revote, retract, quiz, stop
+poll $SG "Revote 227?" one two --public --revote > P3
+as C expect -t 15 Revote 227
+as C capture CP3 message
+as C vote $SG $CP3 0
+sleep 2
+as C vote $SG $CP3 1
+sleep 3
+pollinfo $SG $P3
+as C retract $SG $CP3
+sleep 3
+pollinfo $SG $P3
+poll $SG "Quiz 227?" right wrong --quiz 0 --explanation because 227 > P4
+as C expect -t 15 Quiz 227
+as C capture CP4 message
+as D expect -t 15 Quiz 227
+as D capture DP4 message
+as C vote $SG $CP4 1
+as D vote $SG $DP4 0
+sleep 3
+pollinfo $SG $P4
+as C pollinfo $SG $CP4
+as D pollinfo $SG $DP4
+stoppoll $SG $P1
+sleep 3
+as C pollinfo $SG $CP1
+as C vote $SG $CP1 1
+as C expect error
+as D pollinfo $SG $DP1
+echo --- 2c: a poll of C (cell 2) voted by A and B (cell 1)
+as C poll $SG "From cell 2 227?" up down --public > CPL
+expect -t 15 From cell 2 227
+capture APL message
+as B expect -t 15 From cell 2 227
+as B capture BPL message
+vote $SG $APL 0
+as B vote $SG $BPL 1
+as D expect -t 15 From cell 2 227
+as D capture DPL message
+as D vote $SG $DPL 0
+sleep 4
+as C pollinfo $SG $CPL
+pollinfo $SG $APL
+as D pollinfo $SG $DPL
+echo --- 3: reactions across the cells
+send $SG react on this 227 > RA
+as C expect -t 15 react on this 227
+as C capture CRA message
+as C react $SG $CRA 👍
+as D react $SG $CRA ❤
+as B react $SG $RA 👍
+as C send $SG react on cy 227 > RC
+expect -t 15 react on cy 227
+capture ARC message
+react $SG $ARC 🔥
+as D capture DRC message
+sleep 4
+reactions $SG $RA
+as C reactions $SG $CRA
+as D reactions $SG $CRA
+reactions $SG $ARC
+as B message $SG $ARC
+as C message $SG $RC
+echo --- 3b: a fresh device reads polls, reactions and counts like the live one
+as C2 history $SG 50
+as C2 expect Public 227
+as C histdump $SG /tmp/c227-C-live2.txt
+as C2 histdump $SG /tmp/c227-C-fresh2.txt
+difffiles /tmp/c227-C-live2.txt /tmp/c227-C-fresh2.txt
+expect files equal
+echo --- 4: forum topics managed by a cell-2 administrator
+supergroup new Forum227 f > FG
+channel username $FG forum227pub
+channel forum $FG on
+group add $FG $BID
+as C channel join @forum227pub
+as D channel join @forum227pub
+channel promote $FG $CID manage info delete pin invite
+sleep 3
+as C open $FG
+as D open $FG
+as B open $FG
+as C topic new $FG CyTopic227 > FT1
+as C topic new $FG CyTwo227 > FT2
+topic new $FG ATopic227 > FT3
+sleep 2
+send $FG --topic $FT1 a into cy topic 227
+as C send $FG --topic $FT1 cy in his topic 227
+as D send $FG --topic $FT2 dee in cy two 227
+as B send $FG --topic $FT3 bob in a topic 227
+as C send $FG --topic $FT3 cy in a topic 227
+sleep 3
+as D topic list $FG
+as B topic list $FG
+topic list $FG
+as C topic edit $FG $FT2 CyTwoRenamed227
+as C topic close $FG $FT2
+as C topic pin $FG $FT1
+sleep 3
+topic list $FG
+as B topic list $FG
+as D topic list $FG
+as D send $FG --topic $FT2 into a closed topic 227
+as D expect re error|failed
+as C topic reopen $FG $FT2
+as C topic del $FG $FT3
+sleep 3
+topic list $FG
+as B topic list $FG
+as D chats 20
+as D read $FG
+as C chats 20
+account D3 +6570022704
+as D3 chats 20
+as D3 open $FG
+as D3 topic list $FG

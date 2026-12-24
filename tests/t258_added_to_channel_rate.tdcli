@@ -1,0 +1,148 @@
+# phone: +6570025801
+# timeout: 900
+# Row 265 sweep 9 (TC-121, found by t256/t257): how often does a member ADDED to a broadcast channel hold unread 11 (read mark 0) on his live device, where a fresh device reads 0?
+# Eight channels with ten posts, B added at once (R1..R8); eight channels with ten posts, B added after 6 s of quiet (Q1..Q8). The expects are for the right behaviour: unread 0 right
+# after the add (written out line by line: `repeat` does not nest). A fresh device then reads the same chats.
+account B +6570025802 --first Bob
+as B me > BID
+me > AID
+open +6570025802
+channel new R1ch258 chan > R1
+repeat N 1 10
+send $R1 r1 post @N@
+endrepeat
+group add $R1 $BID
+sleep 2
+as B call getChat {"chat_id":$R1}
+as B expect re "unread_count": 0
+channel new R2ch258 chan > R2
+repeat N 1 10
+send $R2 r2 post @N@
+endrepeat
+group add $R2 $BID
+sleep 2
+as B call getChat {"chat_id":$R2}
+as B expect re "unread_count": 0
+channel new R3ch258 chan > R3
+repeat N 1 10
+send $R3 r3 post @N@
+endrepeat
+group add $R3 $BID
+sleep 2
+as B call getChat {"chat_id":$R3}
+as B expect re "unread_count": 0
+channel new R4ch258 chan > R4
+repeat N 1 10
+send $R4 r4 post @N@
+endrepeat
+group add $R4 $BID
+sleep 2
+as B call getChat {"chat_id":$R4}
+as B expect re "unread_count": 0
+channel new R5ch258 chan > R5
+repeat N 1 10
+send $R5 r5 post @N@
+endrepeat
+group add $R5 $BID
+sleep 2
+as B call getChat {"chat_id":$R5}
+as B expect re "unread_count": 0
+channel new R6ch258 chan > R6
+repeat N 1 10
+send $R6 r6 post @N@
+endrepeat
+group add $R6 $BID
+sleep 2
+as B call getChat {"chat_id":$R6}
+as B expect re "unread_count": 0
+channel new R7ch258 chan > R7
+repeat N 1 10
+send $R7 r7 post @N@
+endrepeat
+group add $R7 $BID
+sleep 2
+as B call getChat {"chat_id":$R7}
+as B expect re "unread_count": 0
+channel new R8ch258 chan > R8
+repeat N 1 10
+send $R8 r8 post @N@
+endrepeat
+group add $R8 $BID
+sleep 2
+as B call getChat {"chat_id":$R8}
+as B expect re "unread_count": 0
+channel new Q1ch258 chan > Q1
+repeat N 1 10
+send $Q1 q1 post @N@
+endrepeat
+sleep 6
+group add $Q1 $BID
+sleep 2
+as B call getChat {"chat_id":$Q1}
+as B expect re "unread_count": 0
+channel new Q2ch258 chan > Q2
+repeat N 1 10
+send $Q2 q2 post @N@
+endrepeat
+sleep 6
+group add $Q2 $BID
+sleep 2
+as B call getChat {"chat_id":$Q2}
+as B expect re "unread_count": 0
+channel new Q3ch258 chan > Q3
+repeat N 1 10
+send $Q3 q3 post @N@
+endrepeat
+sleep 6
+group add $Q3 $BID
+sleep 2
+as B call getChat {"chat_id":$Q3}
+as B expect re "unread_count": 0
+channel new Q4ch258 chan > Q4
+repeat N 1 10
+send $Q4 q4 post @N@
+endrepeat
+sleep 6
+group add $Q4 $BID
+sleep 2
+as B call getChat {"chat_id":$Q4}
+as B expect re "unread_count": 0
+channel new Q5ch258 chan > Q5
+repeat N 1 10
+send $Q5 q5 post @N@
+endrepeat
+sleep 6
+group add $Q5 $BID
+sleep 2
+as B call getChat {"chat_id":$Q5}
+as B expect re "unread_count": 0
+channel new Q6ch258 chan > Q6
+repeat N 1 10
+send $Q6 q6 post @N@
+endrepeat
+sleep 6
+group add $Q6 $BID
+sleep 2
+as B call getChat {"chat_id":$Q6}
+as B expect re "unread_count": 0
+channel new Q7ch258 chan > Q7
+repeat N 1 10
+send $Q7 q7 post @N@
+endrepeat
+sleep 6
+group add $Q7 $BID
+sleep 2
+as B call getChat {"chat_id":$Q7}
+as B expect re "unread_count": 0
+channel new Q8ch258 chan > Q8
+repeat N 1 10
+send $Q8 q8 post @N@
+endrepeat
+sleep 6
+group add $Q8 $BID
+sleep 2
+as B call getChat {"chat_id":$Q8}
+as B expect re "unread_count": 0
+echo --- fresh device
+account B2 +6570025802
+as B2 chats 30

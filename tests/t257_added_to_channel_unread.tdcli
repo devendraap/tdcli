@@ -1,0 +1,83 @@
+# phone: +6570025701
+# timeout: 400
+# Row 265 sweep 9, found by t256: B ADDED (`inviteToChannel`) to a broadcast channel that holds ten posts reads them as ten NEW live messages and unread 11 (`read-inbox last_read=0`) on his
+# live device, a fresh device reads 0. Variants: a first chat of B or a second one, a channel and a supergroup, added or by link, with the history of the channel visible or hidden.
+account B +6570025702 --first Bob
+account C +6570025703 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+open +6570025702
+open +6570025703
+echo --- Y1 channel with ten posts, B added (first chat of B)
+channel new Y1ch257 chan > Y1
+repeat N 1 10
+send $Y1 y1 post @N@
+endrepeat
+group add $Y1 $BID
+sleep 3
+as B chats 20
+as B call getChat {"chat_id":$Y1}
+as B expect re "unread_count": 0
+echo --- Y2 a second channel, B added (B holds a chat already)
+channel new Y2ch257 chan > Y2
+repeat N 1 10
+send $Y2 y2 post @N@
+endrepeat
+group add $Y2 $BID
+sleep 3
+as B chats 20
+as B call getChat {"chat_id":$Y2}
+as B expect re "unread_count": 0
+echo --- Y3 a channel, C joins by an invite link
+channel new Y3ch257 chan > Y3
+repeat N 1 10
+send $Y3 y3 post @N@
+endrepeat
+channel invite $Y3
+capture L3 re invite link: (\S+)
+as C channel joinlink $L3
+sleep 3
+as C chats 20
+echo --- Y4 a supergroup with ten messages, B added (B holds chats already)
+supergroup new Y4sg257 sg > Y4
+repeat N 1 10
+send $Y4 y4 msg @N@
+endrepeat
+group add $Y4 $BID
+sleep 3
+as B chats 20
+echo --- Y5 a public channel, C joins by name
+channel new Y5ch257 chan > Y5
+channel username $Y5 y5pub257
+repeat N 1 10
+send $Y5 y5 post @N@
+endrepeat
+as C channel join @y5pub257
+sleep 3
+as C chats 20
+echo --- Y6 a channel, ten posts, FIVE seconds of quiet, B added (is it a race with the late delivery of the posts?)
+channel new Y6ch257 chan > Y6
+repeat N 1 10
+send $Y6 y6 post @N@
+endrepeat
+sleep 6
+group add $Y6 $BID
+sleep 3
+as B chats 20
+echo --- Y7 a channel, ten posts, added at once, then ten more posts
+channel new Y7ch257 chan > Y7
+repeat N 1 10
+send $Y7 y7 post @N@
+endrepeat
+group add $Y7 $BID
+repeat N 11 12
+send $Y7 y7 post @N@
+endrepeat
+sleep 3
+as B chats 20
+echo --- fresh devices
+account B2 +6570025702
+as B2 chats 20
+account C2 +6570025703
+as C2 chats 20

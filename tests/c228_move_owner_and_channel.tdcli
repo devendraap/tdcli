@@ -1,0 +1,211 @@
+# phone: +6570022801
+# timeout: 1200
+# cell: a
+# Row 265 sweep 9 (run with HORN_MOVE_BIN=.../horn-move and TDCLI_XPOLLS=1 in tests/run_cells.sh): (A) the move of a user who OWNS channels (TC-117 fixed a member's channels): C owns a
+# supergroup and a channel in cell 1 and moves to cell 2 (`movecell`); after the move he is still the owner of both (title, post, promote, ban, delete, invite link), his members of cell 1 read them.
+# (B) `horn-move channel-move` (tdcli `movechannel`): A's supergroup with members of both cells (B in cell 1; C and D in cell 2) and a channel with subscribers move to cell 2 with their history,
+# a poll (`--with-polls`) and reactions; A (cell 1) keeps writing, D and C (cell 2) read, a fresh device of each reads the same; then `movechannelstatus` shows the state, the old copy is purged.
+account B +6570022802 --first Bob
+account M +6570022805 --first Max
+cell b
+account C +6570022803 --first Cy
+account D +6570022804 --first Dee
+cell a
+as B me > BID
+as M me > MID
+as C me > CID
+as D me > DID
+me > AID
+open +6570022802
+open +6570022803
+open +6570022804
+open +6570022805
+as C open +6570022801
+as M open +6570022801
+as B open +6570022805
+as M open +6570022802
+echo --- A1: C owns a supergroup and a channel in cell 1, with A and B inside
+as M supergroup new Owned228 own > CSG
+as M channel username $CSG owned228pub
+as M group add $CSG $AID
+as M group add $CSG $BID
+as M channel new OwnedCh228 > CCH
+as M channel username $CCH ownedch228
+channel join @ownedch228
+as B channel join @ownedch228
+as M channel promote $CSG $BID delete pin
+as M send $CSG c own one 228 > C1
+as M send $CCH c post one 228
+open $CSG
+as B open $CSG
+open $CCH
+as B open $CCH
+send $CSG a in cy group 228
+as B send $CSG b in cy group 228
+sleep 3
+as M chats 20
+as M chatsdump /tmp/c228-M-before.txt
+as M histdump $CSG /tmp/c228-SG-before.txt
+as M histdump $CCH /tmp/c228-CH-before.txt
+echo --- A2: the move of C to cell 2
+movestatus $MID
+movecell $MID 2 --settle 50
+expect movecell: exit 0
+sleep 8
+cell b
+account M2 +6570022805
+as M2 me
+as M2 expect "id": $MID
+as M2 chats 20
+as M2 open $CSG
+as M2 open $CCH
+as M2 call getChat {"chat_id":$CSG}
+as M2 call getChat {"chat_id":$CCH}
+sleep 5
+as M2 chats 20
+as M2 chatsdump /tmp/c228-M-after.txt
+as M2 histdump $CSG /tmp/c228-SG-after.txt
+as M2 histdump $CCH /tmp/c228-CH-after.txt
+difffiles /tmp/c228-SG-before.txt /tmp/c228-SG-after.txt --skip ^chat
+expect files equal
+difffiles /tmp/c228-CH-before.txt /tmp/c228-CH-after.txt --skip ^chat
+expect files equal
+echo --- A3: C is still the owner: writes, renames, promotes, bans, deletes, invite links
+as M2 members $CSG
+as M2 expect creator
+as M2 send $CSG c after the move 228 > M2M
+wait c after the move 228 20
+as B wait c after the move 228 20
+as M2 send $CCH c post after the move 228
+wait c post after the move 228 20
+as B wait c post after the move 228 20
+as M2 group rename $CSG Owned228Renamed
+sleep 3
+chats 20
+expect Owned228Renamed
+as M2 channel invite $CSG
+as M2 expect invite link
+as M2 channel promote $CSG $AID delete pin invite
+sleep 2
+send $CSG a as admin after the move 228 > AM
+as M2 wait a as admin after the move 228 20
+as M2 ban $CSG $BID
+sleep 2
+as B send $CSG b while banned 228
+as B expect re error|failed
+as M2 unban $CSG $BID
+as M2 delete $CSG $C1
+sleep 2
+history $CSG 20
+expect not c own one 228
+as M2 deletechat $CCH
+sleep 3
+chats 20
+expect not OwnedCh228
+echo --- B1: A's supergroup with members of both cells, a poll and reactions, and a channel
+supergroup new Mover228 moving > MSG
+channel username $MSG mover228pub
+group add $MSG $BID
+as D channel join @mover228pub
+as C channel join @mover228pub
+as B open $MSG
+as D open $MSG
+as C open $MSG
+repeat N 1 8
+send $MSG before move @N@ 228 > H@N@
+endrepeat
+as D send $MSG dee before move 228 > DH
+as B send $MSG bob before move 228 > BH
+poll $MSG "Moving 228?" yes no --public > MP
+as D expect -t 15 Moving 228
+as D capture DMP message
+as D vote $MSG $DMP 0
+as B expect -t 15 Moving 228
+as B capture BMP message
+as B vote $MSG $BMP 1
+as D react $MSG $H1 👍
+as B react $MSG $H1 ❤
+react $MSG $DH 🔥
+sleep 4
+as D histdump $MSG /tmp/c228-M-D-before.txt
+histdump $MSG /tmp/c228-M-A-before.txt
+as B histdump $MSG /tmp/c228-M-B-before.txt
+channel new MoverCh228 > MCH
+channel username $MCH moverch228
+as D channel join @moverch228
+as B channel join @moverch228
+send $MCH ch post 1 228
+send $MCH ch post 2 228
+sleep 3
+echo --- B2: the move of the supergroup to cell 2 (with polls), then the channel
+movechannel $MSG 2 --with-polls --settle 3
+expect movechannel: exit 0
+movechannelstatus $MSG
+sleep 8
+movechannel $MCH 2 --settle 3
+expect movechannel: exit 0
+movechannelstatus $MCH
+sleep 8
+echo --- B3: after the move: A and B (cell 1) and C, D (cell 2) read and write alike
+send $MSG a after channel move 228 > AAM
+as D wait a after channel move 228 25
+as C wait a after channel move 228 25
+as B wait a after channel move 228 25
+as D send $MSG dee after channel move 228 > DAM
+wait dee after channel move 228 25
+as B wait dee after channel move 228 25
+as B send $MSG bob after channel move 228
+wait bob after channel move 228 25
+as D wait bob after channel move 228 25
+as C send $MSG cy after channel move 228
+wait cy after channel move 228 25
+send $MCH ch post 3 228
+as D wait ch post 3 228 25
+as B wait ch post 3 228 25
+as B react $MSG $AAM 👍
+as D react $MSG $AAM 🔥
+sleep 3
+reactions $MSG $AAM
+as D vote $MSG $DMP 1
+as D expect error
+pollinfo $MSG $MP
+as D pollinfo $MSG $DMP
+as B pollinfo $MSG $BMP
+poll $MSG "After move 228?" x y --public > MP2
+as D expect -t 15 After move 228
+as D capture DMP2 message
+as D vote $MSG $DMP2 1
+as B expect -t 15 After move 228
+as B capture BMP2 message
+as B vote $MSG $BMP2 0
+sleep 3
+pollinfo $MSG $MP2
+echo --- B4: live devices against fresh devices, in both cells
+account D2 +6570022804
+as D2 chats 20
+as D2 open $MSG
+as D2 open $MCH
+as D2 histdump $MSG /tmp/c228-M-D-after-fresh.txt
+as D histdump $MSG /tmp/c228-M-D-after-live.txt
+difffiles /tmp/c228-M-D-after-live.txt /tmp/c228-M-D-after-fresh.txt
+expect files equal
+cell a
+account B2 +6570022802
+as B2 chats 20
+as B2 open $MSG
+as B2 histdump $MSG /tmp/c228-M-B-after-fresh.txt
+as B histdump $MSG /tmp/c228-M-B-after-live.txt
+difffiles /tmp/c228-M-B-after-live.txt /tmp/c228-M-B-after-fresh.txt
+expect files equal
+echo --- B5: the old messages are all there, once, in order
+as D2 history $MSG 60
+as D2 expect before move 1 228
+as D2 expect before move 8 228
+as D2 expect cy after channel move 228
+members $MSG
+expect $DID
+echo --- B6: purge the old copy; everything still reads
+movechannelstatus $MSG
+sleep 1
+send $MSG a after status 228
+as D wait a after status 228 20

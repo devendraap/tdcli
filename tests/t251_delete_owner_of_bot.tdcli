@@ -1,0 +1,98 @@
+# phone: +6570025101
+# timeout: 600
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOTS_MTPROTO_QTS_UPDATES=1
+# Row 265 sweep 9: the DELETION of the account that OWNS a Bot API bot. B makes a bot with BotFather, adds it to a supergroup of A (admin) and a basic group, writes to it
+# in private. After `deleteaccount` of B (DL-6, by design): the bot is deleted with its owner: the token answers 401, it leaves the groups, its user is `userTypeDeleted` on a live and a fresh device,
+# its old messages stay, its username goes into the quarantine of released usernames (BotFather: already taken), BotFather of the new account lists no bot of the old B.
+echo --- BotFather makes the bot, owned by B
+account B +6570025102 --first Bob
+as B me > BID
+me > AID
+open +6570025102
+as B open +6570025101
+as B send @BotFather /newbot
+as B wait choose a name 15
+as B send @BotFather Tdcli Owned251
+as B wait choose a username 15
+as B send @BotFather tdcliowned251bot
+as B wait Use this token 15
+as B capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdcliowned251bot
+capture WID chat
+echo --- 1: the bot in a supergroup (admin) and in a basic group, a private chat
+supergroup new Owned251 sg > SG
+channel username $SG owned251pub
+group add $SG $BID
+as B open $SG
+channel promote $SG $WID manage info delete invite pin restrict promote
+group new Basic251 $BID > BG
+as B open $BG
+sleep 2
+botapi $TOKEN getMe
+expect re "ok":true
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"bot says hi before 251"}
+expect re "ok":true
+send $WID /start before the deletion
+sleep 2
+as B send $SG bob writes before 251
+echo --- 2: B deletes his account
+as B deleteaccount --password none leaving
+as B expect account deleted
+sleep 4
+echo --- 3: the bot after the deletion of its owner (DL-6: a bot whose owner's account is deleted is deleted with the same saga; by design)
+botapi $TOKEN getMe
+expect re "ok":false
+expect re 401
+sleep 1.2
+botapi $TOKEN sendMessage {"chat_id":$SG,"text":"bot says hi after 251"}
+expect re "ok":false
+sleep 2
+history $SG 20
+expect not bot says hi after 251
+expect bot says hi before 251
+members $SG
+expect not $WID
+call getUser {"user_id":$WID}
+expect userTypeDeleted
+send $WID /start after the deletion
+expect error
+echo --- 3b: a fresh device reads the same
+account A2 +6570025101
+as A2 chats 20
+as A2 history $SG 20
+as A2 expect bot says hi before 251
+as A2 expect not bot says hi after 251
+as A2 call getUser {"user_id":$WID}
+as A2 expect userTypeDeleted
+echo --- 4: the phone of B signs up again as a new user: it owns no bot
+account B2 +6570025102 --first Newbob
+as B2 me > B2ID
+as B2 open +6570025101
+as B2 send @BotFather /mybots
+sleep 3
+as B2 history @BotFather 5
+as B2 expect not tdcliowned251bot
+as B2 send @BotFather /token @tdcliowned251bot
+sleep 3
+as B2 history @BotFather 5
+as B2 expect not Use this token
+echo --- 5: A, the owner of nothing, cannot take over: BotFather does not list the bot for A
+send @BotFather /mybots
+sleep 3
+history @BotFather 5
+expect not tdcliowned251bot
+echo --- 6: the new B makes a bot; the username of the deleted bot is in the quarantine of released usernames (BotFather: already taken), a new one works
+as B2 send @BotFather /newbot
+as B2 wait choose a name 15
+as B2 send @BotFather Tdcli Owned251 Again
+as B2 wait choose a username 15
+as B2 send @BotFather tdcliowned251bot
+as B2 wait already taken 15
+as B2 send @BotFather tdcliowned251bbot
+as B2 wait Use this token 15
+as B2 capture TOKEN2 re \d{4,}:[A-Za-z0-9_-]{35}
+botapi $TOKEN2 getMe
+expect re "ok":true
+botapi $TOKEN getMe
+expect re "ok":false

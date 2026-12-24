@@ -1,0 +1,28 @@
+# phone: +6570026401
+# timeout: 300
+# Row 265 sweep 9 (TC-122, server): TWO supergroups whose last message has the same date (the same second) and the same id (1 and 2 in each; the ids count per channel) make TDLib loop on
+# `messages.getDialogs` for ever (about 60 requests a second, the same one-dialog answer) and the chat list never finishes loading: `getChats` times out, `chats` lists 0 chats, on the owner's
+# device and on a fresh device of a member. TDLib orders a tie by dialog id (a channel's -1000000000000 - id is LARGER for the SMALLER id: channel 1 comes before channel 2) and asks for the page
+# after the last dialog it holds; Horn orders the tie by the peer id the other way (`dialogs.rs`: key `(top_date, top_id, peer)`, newest first, so channel 2 before channel 1), answers the page
+# after (date, 2, channel 2) with channel 1 again, which TDLib counts as "not behind the offset" and asks again. The same for two basic groups. Expected after the fix: both chats listed, a few calls.
+account K +6570026402 --first Kay
+as K me > KID
+me > AID
+open +6570026402
+supergroup new Ta264 a > P1
+supergroup new Tb264 b > P2
+send $P1 p1 one
+send $P2 p2 one
+group add $P1 $KID
+group add $P2 $KID
+sleep 5
+chats 20
+expect 2 chat(s)
+as K chats 20
+as K expect 2 chat(s)
+sleep 3
+calls messages.getDialogs
+expect re getDialogs: [0-9] call
+account K2 +6570026402
+as K2 chats 20
+as K2 expect 2 chat(s)

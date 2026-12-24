@@ -8518,6 +8518,66 @@ def cmd_movestatus(rest):
 COMMANDS["movestatus"] = cmd_movestatus
 
 
+def _channel_raw_id(chat):
+    """The Horn channel id of a TDLib supergroup or channel chat id (-1000000000000 - id)."""
+    c = int(chat)
+    return -c - 1000000000000 if c < -1000000000000 else c
+
+
+def _move_tool_ready():
+    need = ("TDCLI_MOVE_BIN", "TDCLI_MOVE_GLOBAL", "TDCLI_MOVE_CELL1", "TDCLI_MOVE_CELL2")
+    return all(os.environ.get(k) for k in need)
+
+
+def cmd_movechannel(rest):
+    """movechannel CHAT_ID 1|2 [--settle S] [--forward S] [--precopy] [--with-polls] [--max-rows N] [--target open|closed]: `horn-move channel-move` (docs/runbooks/move-channel.md): the
+    home cell of a supergroup or channel moves with its whole box. CHAT_ID is the TDLib chat id (the tool takes the raw channel id). Prints the tool's JSON line and `movechannel: exit N`."""
+    import subprocess
+    p, o = split_opts(shlex.split(rest) if rest.strip() else [], {"--settle": 1, "--forward": 1, "--max-rows": 1, "--target": 1, "--precopy": 0, "--with-polls": 0})
+    if len(p) != 2 or not re.fullmatch(r"-?\d+", p[0]) or p[1] not in ("1", "2"):
+        return out("usage: movechannel CHAT_ID 1|2 [--settle S] [--forward S] [--precopy] [--with-polls] [--max-rows N] [--target open|closed]")
+    if not _move_tool_ready():
+        return out("movechannel: no move harness (tests/run_cells.sh with HORN_MOVE_BIN set)")
+    cmd = [os.environ["TDCLI_MOVE_BIN"], "channel-move", "--global", os.environ["TDCLI_MOVE_GLOBAL"], "--cell", "1=" + os.environ["TDCLI_MOVE_CELL1"],
+           "--cell", "2=" + os.environ["TDCLI_MOVE_CELL2"], "--channel", str(_channel_raw_id(p[0])), "--to", p[1], "--settle-secs", o.get("--settle", "3"),
+           "--wait-cells-secs", "60", "--forward-secs", o.get("--forward", "600")]
+    if o.get("--max-rows"):
+        cmd += ["--max-rows", o["--max-rows"]]
+    if o.get("--target"):
+        cmd += ["--target-state", o["--target"]]
+    if "--precopy" in o:
+        cmd += ["--precopy"]
+    if "--with-polls" in o:
+        cmd += ["--with-polls"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=400, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return out("movechannel: %s" % e)
+    for l in ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-12:]:
+        out("  " + l)
+    out("movechannel: exit %d" % r.returncode)
+
+
+def cmd_movechannelstatus(rest):
+    """movechannelstatus CHAT_ID [purge|abort]: `horn-move channel-status` (or channel-purge, channel-abort) of a supergroup or channel."""
+    import subprocess
+    p = shlex.split(rest) if rest.strip() else []
+    if not p or not re.fullmatch(r"-?\d+", p[0]) or (len(p) > 1 and p[1] not in ("purge", "abort")) or not os.environ.get("TDCLI_MOVE_BIN"):
+        return out("usage: movechannelstatus CHAT_ID [purge|abort]   (needs the move harness)")
+    sub = {"purge": "channel-purge", "abort": "channel-abort"}.get(p[1] if len(p) > 1 else "", "channel-status")
+    cmd = [os.environ["TDCLI_MOVE_BIN"], sub, "--global", os.environ["TDCLI_MOVE_GLOBAL"], "--channel", str(_channel_raw_id(p[0]))]
+    if sub != "channel-status":
+        cmd += ["--cell", "1=" + os.environ["TDCLI_MOVE_CELL1"], "--cell", "2=" + os.environ["TDCLI_MOVE_CELL2"]]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+    for l in ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-12:]:
+        out("  " + l)
+    out("movechannelstatus: exit %d" % r.returncode)
+
+
+COMMANDS["movechannel"] = cmd_movechannel
+COMMANDS["movechannelstatus"] = cmd_movechannelstatus
+
+
 def main():
     global MAIN, interactive
     MAIN = Account("main", args.dir, args.phone, args.first, args.last, args.password, args.code)

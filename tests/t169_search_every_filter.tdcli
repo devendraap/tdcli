@@ -34,7 +34,7 @@ send $BID end of the burst
 as B send $AID end of bob's burst
 wait end of bob's burst 30
 as B wait end of the burst 30
-sleep 3
+sleep 20
 echo --- in the private chat: every filter to the end
 search $BID --filter photo --all
 expect 14 match

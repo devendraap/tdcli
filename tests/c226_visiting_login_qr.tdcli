@@ -1,0 +1,144 @@
+# phone: +6570022601
+# timeout: 900
+# cell: a
+# Row 265 sweep 9 (tests/run_cells.sh; flows 149 to 154 cover this on the TDLib flow side): the VISITING login and the QR hop across cells. A and B live in cell 1, C in cell 2.
+# (1) a second device of A signs in through the edge of cell 2 (`cell b`; his home is cell 1): the code, the chat list, a send, a live message from B, sessions of A list both devices.
+# (2) the same device signs out; a device of A with a QR link made at the edge of cell 2 and confirmed by A's device in cell 1 (the QR hop) is logged in, reads his chats, sends.
+# (3) a QR link made at the edge of cell 1, confirmed by C of cell 2 (a stranger of the other cell); the QR device logs in as C. (4) a QR link whose account has a two-step password
+# through the hop. (5) a visiting device receives live updates (read marks, typing, a rename) and `terminate all` from the home device ends it. (6) a fresh device of C (cell 2)
+# signing in through the edge of cell 1 (visiting the other way).
+account B +6570022602 --first Bob
+cell b
+account C +6570022603 --first Cy
+cell a
+as B me > BID
+as C me > CID
+me > AID
+open +6570022602
+open +6570022603
+as B open +6570022601
+as C open +6570022601
+send $BID hello bob 226 > M0
+as B wait hello bob 226 15
+as B send $AID hello back 226
+wait hello back 226 15
+echo --- 1: a second device of A signs in through the edge of cell 2
+cell b
+account A2 +6570022601
+as A2 me
+as A2 expect "id": $AID
+as A2 chats 20
+as A2 expect hello back 226
+as A2 history $BID 5
+as A2 expect hello bob 226
+as A2 send $BID from the visiting device 226
+as B wait from the visiting device 226 20
+as B send $AID to both devices 226
+wait to both devices 226 20
+as A2 wait to both devices 226 20
+as C send $AID cy to a, two cells 226
+wait cy to a, two cells 226 20
+as A2 wait cy to a, two cells 226 20
+sessions
+expect 2 session(s)
+as A2 sessions
+expect 2 session(s)
+echo --- 1b: read marks and a rename reach the visiting device
+as B read $AID
+sleep 2
+as A2 chats 20
+send $BID second note 226 > M2
+as B wait second note 226 15
+as B read $AID
+sleep 3
+as A2 chats 20
+setname Aone Renamed
+sleep 3
+as A2 call getUser {"user_id":$AID}
+as A2 expect Renamed
+echo --- 2: QR link made at the edge of cell 2, confirmed by the device of A in cell 1
+cell b
+account W1 - --manual
+as W1 auth qr > LINK
+as W1 expect auth: authorizationStateWaitOtherDeviceConfirmation
+qrconfirm $LINK
+expect qr login confirmed
+as W1 wait authorizationStateReady
+as W1 me
+as W1 expect "phone_number": "6570022601"
+as W1 chats 20
+as W1 history $BID 5
+as W1 expect hello bob 226
+as W1 send $BID from the qr device 226
+as B wait from the qr device 226 20
+sessions
+expect 3 session(s)
+echo --- 3: QR link made at the edge of cell 1, confirmed by C of cell 2
+cell a
+account W2 - --manual
+as W2 auth qr > LINK2
+as W2 expect auth: authorizationStateWaitOtherDeviceConfirmation
+as C qrconfirm $LINK2
+as C expect qr login confirmed
+as W2 wait authorizationStateReady
+as W2 me
+as W2 expect "phone_number": "6570022603"
+as W2 chats 20
+as W2 history $AID 5
+as W2 expect cy to a, two cells 226
+as W2 send $AID from cy qr device in cell 1 226
+wait from cy qr device in cell 1 226 20
+as C wait from cy qr device in cell 1 226 20
+as C sessions
+as C expect 2 session(s)
+echo --- 4: the two-step password through the hop
+as B password set hop226 hint
+cell b
+account W3 - --manual
+as W3 auth qr > LINK3
+as W3 expect auth: authorizationStateWaitOtherDeviceConfirmation
+as B qrconfirm $LINK3
+as B expect qr login confirmed
+as W3 wait authorizationStateWaitPassword
+as W3 auth password nope
+as W3 expect error 400 PASSWORD_HASH_INVALID
+as W3 auth password hop226
+as W3 expect logged in as
+as W3 me
+as W3 expect "phone_number": "6570022602"
+as W3 chats 20
+as W3 history $AID 5
+as W3 expect hello back 226
+echo --- 5: a visiting device of B (password) in cell 2, then terminate of one device by the home device
+account B2 +6570022602 --password hop226
+as B2 me
+as B2 expect "phone_number": "6570022602"
+as B2 sessions
+as B2 capture SB2 re ^(\d+)  tdcli \(current\)
+as B terminate $SB2
+sleep 4
+as B2 me
+as B2 send $AID after being terminated 226
+as B2 expect re pending|error|failed
+as W3 me
+echo --- 6: C (cell 2) signs in through the edge of cell 1
+cell a
+account C2 +6570022603
+as C2 me
+as C2 expect "id": $CID
+as C2 chats 20
+as C2 history $AID 5
+as C2 expect cy to a, two cells 226
+as C2 send $AID cy fresh device via cell 1 226
+wait cy fresh device via cell 1 226 20
+as C wait cy fresh device via cell 1 226 20
+echo --- 7: the home device terminates the visiting one
+as A2 sessions
+as A2 capture SA2 re ^(\d+)  tdcli \(current\)
+terminate $SA2
+sleep 4
+as A2 send $BID after being terminated 226
+as A2 expect re pending|error|failed
+as B expect not after being terminated 226
+as W1 me
+as W1 expect "phone_number": "6570022601"

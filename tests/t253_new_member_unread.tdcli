@@ -1,0 +1,190 @@
+# phone: +6570025301
+# timeout: 700
+# Row 265 sweep 9 (the chats are made two seconds apart: two chats with the same last message date and id loop TDLib's chat-list load, TC-122, t264): the unread count and the chat list of a NEW member right after he is added to a supergroup or channel (fix round 9 changed the order of the join floor, `baseline_floor`
+# before the notice, and the read mark, `baseline_read` after). Six ways in: invited (added by the owner), joined by an invite link, join request approved, for a supergroup with
+# visible history, a supergroup with hidden history and a channel. Ten messages exist before; the new member must hold unread 0 and the chat in his list at once (live device and a
+# fresh device), then two new messages make unread 2 (and 2 on a fresh device), a read makes 0; the read mark is neither past the newest nor before the join.
+account B +6570025302 --first Bob
+account C +6570025303 --first Cy
+account D +6570025304 --first Dee
+account E +6570025305 --first Eve
+account F +6570025306 --first Fay
+account G +6570025307 --first Gus
+as B me > BID
+as C me > CID
+as D me > DID
+as E me > EID
+as F me > FID
+as G me > GID
+me > AID
+open +6570025302
+open +6570025303
+open +6570025304
+open +6570025305
+open +6570025306
+open +6570025307
+echo --- the chats: S1 visible history (private, link), S2 hidden history (private, link, join requests), CH channel (private, link, join requests)
+supergroup new Vis253 visible > S1
+sleep 2
+supergroup new Hid253 hidden > S2
+sleep 2
+channel new Ch253 channel > CH
+sleep 2
+repeat N 1 10
+send $S1 s1 old @N@ 253
+endrepeat
+sleep 2
+repeat N 1 10
+send $S2 s2 old @N@ 253
+endrepeat
+sleep 2
+repeat N 1 10
+send $CH ch old @N@ 253
+endrepeat
+sleep 2
+channel history $S2 hidden
+channel invite $S1
+capture L1 re invite link: (\S+)
+channel invite $S2
+capture L2 re invite link: (\S+)
+channel invite $CH
+capture LC re invite link: (\S+)
+channel invite $S1 approval
+capture R1 re invite link: (\S+)
+channel invite $S2 approval
+capture R2 re invite link: (\S+)
+channel invite $CH approval
+capture RC re invite link: (\S+)
+echo --- 1: B is ADDED to S1 and S2, E added to the channel
+group add $S1 $BID
+group add $S2 $BID
+group add $CH $EID
+echo --- 2: C and F JOIN by link
+as C channel joinlink $L1
+as C channel joinlink $L2
+as F channel joinlink $LC
+echo --- 3: D and G ask, the owner approves
+as D channel joinlink $R1
+as D channel joinlink $R2
+as G channel joinlink $RC
+sleep 2
+joinrequests $S1 approve $DID
+joinrequests $S2 approve $DID
+joinrequests $CH approve $GID
+sleep 3
+echo --- 4: right after the join, nothing is sent yet: every new member lists the chat with unread 0
+as B call getChat {"chat_id":$S1}
+as B expect re "unread_count": 0
+as B call getChat {"chat_id":$S2}
+as B expect re "unread_count": 0
+as C call getChat {"chat_id":$S1}
+as C expect re "unread_count": 0
+as C call getChat {"chat_id":$S2}
+as C expect re "unread_count": 0
+as D call getChat {"chat_id":$S1}
+as D expect re "unread_count": 0
+as D call getChat {"chat_id":$S2}
+as D expect re "unread_count": 0
+as E call getChat {"chat_id":$CH}
+as E expect re "unread_count": 0
+as F call getChat {"chat_id":$CH}
+as F expect re "unread_count": 0
+as G call getChat {"chat_id":$CH}
+as G expect re "unread_count": 0
+as B chats 20
+as B expect Vis253
+as B expect Hid253
+as C chats 20
+as C expect Vis253
+as D chats 20
+as D expect Hid253
+as E chats 20
+as E expect Ch253
+as F chats 20
+as F expect Ch253
+as G chats 20
+as G expect Ch253
+echo --- 5: two new messages in each
+send $S1 s1 new 1 253
+send $S1 s1 new 2 253
+sleep 2
+send $S2 s2 new 1 253
+send $S2 s2 new 2 253
+sleep 2
+send $CH ch new 1 253
+send $CH ch new 2 253
+sleep 4
+as B call getChat {"chat_id":$S1}
+as B expect re "unread_count": 2
+as B call getChat {"chat_id":$S2}
+as B expect re "unread_count": 2
+as C call getChat {"chat_id":$S1}
+as C expect re "unread_count": 2
+as C call getChat {"chat_id":$S2}
+as C expect re "unread_count": 2
+as D call getChat {"chat_id":$S1}
+as D expect re "unread_count": 2
+as D call getChat {"chat_id":$S2}
+as D expect re "unread_count": 2
+as E call getChat {"chat_id":$CH}
+as E expect re "unread_count": 2
+as F call getChat {"chat_id":$CH}
+as F expect re "unread_count": 2
+as G call getChat {"chat_id":$CH}
+as G expect re "unread_count": 2
+echo --- 6: fresh devices of every new member read the same counts and the same last message
+account B2 +6570025302
+account C2 +6570025303
+account D2 +6570025304
+account E2 +6570025305
+account F2 +6570025306
+account G2 +6570025307
+as B2 chats 20
+as B2 call getChat {"chat_id":$S1}
+as B2 expect re "unread_count": 2
+as B2 call getChat {"chat_id":$S2}
+as B2 expect re "unread_count": 2
+as C2 chats 20
+as C2 call getChat {"chat_id":$S1}
+as C2 expect re "unread_count": 2
+as C2 call getChat {"chat_id":$S2}
+as C2 expect re "unread_count": 2
+as D2 chats 20
+as D2 call getChat {"chat_id":$S1}
+as D2 expect re "unread_count": 2
+as D2 call getChat {"chat_id":$S2}
+as D2 expect re "unread_count": 2
+as E2 chats 20
+as E2 call getChat {"chat_id":$CH}
+as E2 expect re "unread_count": 2
+as F2 chats 20
+as F2 call getChat {"chat_id":$CH}
+as F2 expect re "unread_count": 2
+as G2 chats 20
+as G2 call getChat {"chat_id":$CH}
+as G2 expect re "unread_count": 2
+echo --- 7: the history each reads: visible = all, hidden = from the join, the channel = all
+as B history $S1 30
+as B expect s1 old 1 253
+as C history $S2 30
+as C expect s2 new 2 253
+as C expect not s2 old 5 253
+as D history $S2 30
+as D expect not s2 old 5 253
+as G history $CH 30
+as G expect ch new 2 253
+echo --- 8: reading empties the count on the live and the fresh device
+as B read $S1
+as C read $S2
+as F read $CH
+sleep 3
+as B call getChat {"chat_id":$S1}
+as B expect re "unread_count": 0
+as B2 call getChat {"chat_id":$S1}
+as B2 expect re "unread_count": 0
+as C call getChat {"chat_id":$S2}
+as C expect re "unread_count": 0
+as F call getChat {"chat_id":$CH}
+as F expect re "unread_count": 0
+as F2 call getChat {"chat_id":$CH}
+as F2 expect re "unread_count": 0

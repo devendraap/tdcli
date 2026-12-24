@@ -39,6 +39,7 @@ as C send $SG c05
 send $SG a06
 as B send $SG b06
 as C send $SG c06
+as C wait * group created 15
 send $G ga1
 as B send $G gb1
 as C send $G gc1

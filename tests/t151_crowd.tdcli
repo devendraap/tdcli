@@ -243,6 +243,14 @@ call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterE
 echo --- the forum has 30 members and a row from each
 search $FO forumrow --limit 40
 topic list $FO
+echo --- sweep 9: a supergroup of 106 members reaches the two toggles TDLib refuses below 100 members (channels.toggleAntiSpam, channels.toggleParticipantsHidden)
+channel antispam $SG on
+channel hidemembers $SG on
+channel info $SG
+channel hidemembers $SG off
+channel antispam $SG off
+calls channels.toggleAntiSpam
+calls channels.toggleParticipantsHidden
 echo --- folders: 10 are allowed (TDLib refuses the 11th with the limit of the server's app config)
 repeat I 1 10
 folder new F@I:02@ --groups > FD@I@

@@ -557,3 +557,14 @@ user to another cell). New commands: `chatsdump PATH [main|archive] [--folder ID
 [--settle S] [--target open|closed]` and `movestatus USER_ID` (they run `horn-move`; `HORN_MOVE_BIN=/path/horn-move tests/run_cells.sh ...` gives them the database URLs of the two cells and the
 global plane). `histdump`, `chatsdump`, `mkfile`, `mkrandom` and `mkzero` make the directory of their file (TC-120). Script updates: t135 (13 options, TDLib refuses itself), c222 (the lines that
 expected the TC-187 bug are gone, `not Chat not found` is asserted), c223 (a contact shows its saved name). `docs/review/tdcli-findings-9.md` of the Horn repo has the table TC-111 to TC-120.
+
+## Sweep 9 (row 265, worker w283a, 2026-12-24)
+
+New scripts: `t251` (the deletion of the owner of a Bot API bot: DL-6, the bot goes with him), `t253` (unread count and chat list of a member added, joined by link, approved: TC-121), `t257`
+and `t258` (a member added to a broadcast channel: unread 11), `t264` (TC-122: two dialogs with the same top date and id loop `getDialogs`), the two-cell scripts `c226` (visiting login, QR hop,
+terminate across cells; run with `HORN_NODE_FRESH_RESET_GUARD_SECS=0`), `c227` (hidden history, polls, reactions, forum topics with members of both cells; `TDCLI_XPOLLS=1`, and
+`HORN_NODE_CELLS_FORWARD_SEARCH=1` for the search of a foreign channel) and `c228` (the move of a user who owns channels, then `horn-move channel-move` of a supergroup and a channel).
+New commands: `movechannel CHAT_ID 1|2 [--settle S] [--forward S] [--precopy] [--with-polls] [--max-rows N] [--target S]` and `movechannelstatus CHAT_ID [purge|abort]` (they run `horn-move`
+like `movecell`; CHAT_ID is the TDLib chat id). `t151` also switches the two toggles of a supergroup of 106 members; `t116` waits for the group before C sends. Two chats made in the same
+second with a message each can make `chats` empty (TC-122): scripts that list a user's chats space their chats two seconds apart. `repeat` does not nest.
+`docs/review/tdcli-findings-9b.md` of the Horn repo has the table TC-121 to TC-126.

@@ -292,3 +292,11 @@ Suite of sweep 7 (`tests/run_all.sh` on fresh nodes, 204 scripts of which 18 are
 The table is `docs/review/tdcli-findings-9.md` of the Horn repo (TC-111 TC-91 back, TC-112 poll text edit by a bot, TC-113 bot text mention not stored, TC-114 empty inline keyboard, TC-115 rename of a
 cell-2 user not pushed to co-members, TC-116 deletion of a cell-2 account not carried to cell 1, TC-117 `horn-move` loses the channels homed elsewhere, TC-118 unread reactions live 1 / fresh 0, TC-119
 deleted message back on a fresh device once, TC-120 client: scratch directory, FIXED). Reproducers: t231, t238, t242, t244, c224, c225.
+
+## Sweep 9 (w283a, 2026-12-24, node from Horn main `9101ce02`): TC-121 to TC-126
+
+The table is `docs/review/tdcli-findings-9b.md` of the Horn repo (TC-121 read mark of a member added to a channel does not reach his live device: unread 11, 16 of 16 in `t258`; TC-122
+`getDialogs` tie order of two dialogs with the same top date and id loops TDLib for ever and empties the chat list, `t264`; TC-123 forum topic calls and the reaction list are
+`CHANNEL_INVALID` for a member of another cell, `c227`; TC-124 a bot is deleted with its owner (DL-6, by design), `t251`; TC-125 unread 14 against 15 after `channel-move`, `c228`; TC-126 client:
+`repeat` does not nest, new commands `movechannel` and `movechannelstatus`). Do the fixes hold: TC-111 yes (`t231`, `t253`, `c227`; `t238` red at line 52 only for TC-92), TC-113 NO (`t242`
+section 7: a bot's text mention is missing on a fresh device), TC-115, TC-116, TC-117 yes (`c224`, `c225`, `c228`), the others yes.
