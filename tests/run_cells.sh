@@ -11,6 +11,14 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 HORN_REPO=${HORN_REPO:-/Users/dparhate/Desktop/horn}
 BIN=${NODE_BIN:-/tmp/horn-target/node/debug/horn-node}
+# a node binary older than the last commit of services/ in HORN_REPO is probably stale: sweep 9 reported TC-113 against a binary of 2026-12-21
+if [ -e "$BIN" ]; then
+  _bt=$(stat -f %m "$BIN" 2>/dev/null || stat -c %Y "$BIN" 2>/dev/null || echo 0)
+  _ct=$(git -C "$HORN_REPO" log -1 --format=%ct -- services 2>/dev/null || echo 0)
+  if [ "${_ct:-0}" -gt "${_bt:-0}" ]; then
+    echo "WARNING: $BIN is older than the last commit of services/ in $HORN_REPO; build the node first or set NODE_BIN (a stale node gave a false finding, TC-113)" >&2
+  fi
+fi
 LB2=${LB2:-$HORN_REPO/spikes/r4-r6-chat/scripts/lb2.py}
 PY=${PY:-python3}
 PORT=8443

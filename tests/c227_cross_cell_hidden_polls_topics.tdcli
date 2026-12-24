@@ -184,7 +184,7 @@ channel forum $FG on
 group add $FG $BID
 as C channel join @forum227pub
 as D channel join @forum227pub
-channel promote $FG $CID manage info delete pin invite
+channel promote $FG $CID manage info delete pin invite topics
 sleep 3
 as C open $FG
 as D open $FG
