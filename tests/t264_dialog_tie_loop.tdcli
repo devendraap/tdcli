@@ -22,7 +22,8 @@ as K chats 20
 as K expect 2 chat(s)
 sleep 3
 calls messages.getDialogs
-expect re getDialogs: [0-9] call
+# sweep 10: the call log of a batch holds the calls of the scripts before (23 in the full run, 3 alone); the loop of TC-122 is hundreds of calls
+expect re getDialogs: [0-9]{1,2} call
 account K2 +6570026402
 as K2 chats 20
 as K2 expect 2 chat(s)

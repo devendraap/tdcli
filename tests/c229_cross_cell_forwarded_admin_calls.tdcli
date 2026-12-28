@@ -1,0 +1,243 @@
+# phone: +6570022901
+# timeout: 1500
+# cell: a
+# Row 265 sweep 10 (tests/run_cells.sh with TDCLI_XPOLLS=1, HORN_NODE_CELLS_FORWARD_SEARCH=1): the calls that round 10 part C (TCF11C-1 to TCF11C-11) forwards to the home cell, made by an ADMIN of cell 2
+# (C) of a public supergroup homed in cell 1, then the same calls by an admin of cell 1 (B). The outputs of the two blocks must read alike (no CHANNEL_INVALID for C).
+# pin, unpin, unpinall, album, description, default rights, send as (get and save), mentions (read), reactions (read, delete of a sender), replies, thread, viewers, props,
+# drafts, translation, forward between two supergroups of cell 1, recommendations, a voice note opened, the recent live locations, the channel's polls.
+account B +6570022902 --first Bob
+cell b
+account C +6570022903 --first Cy
+cell a
+as B me > BID
+as C me > CID
+me > AID
+open +6570022902
+open +6570022903
+as C open +6570022901
+as B open +6570022901
+as B setusername c229bob
+as C setusername c229cy
+supergroup new Sg229 > SG
+channel username $SG c229sg
+supergroup new Sg229b > SG2
+channel username $SG2 c229sgb
+as B channel join @c229sg
+as C channel join @c229sg
+as B channel join @c229sgb
+as C channel join @c229sgb
+channel promote $SG $BID all
+channel promote $SG $CID all
+channel promote $SG2 $BID all
+channel promote $SG2 $CID all
+channel new Ch229 > CH
+channel username $CH c229ch
+discussion $CH $SG
+as B channel join @c229ch
+as C channel join @c229ch
+channel promote $CH $BID all
+channel promote $CH $CID all
+sleep 3
+as B open $SG
+as C open $SG
+as B open $SG2
+as C open $SG2
+send $SG hello 229
+as C expect -t 15 hello 229
+as B expect -t 15 hello 229
+
+echo --- C: pin, unpin, unpinall
+send $SG pin me C 229 > PMC
+as C expect -t 15 pin me C 229
+as C capture XCPM message
+as C pin $SG $XCPM
+sleep 1
+as C pinned $SG
+as C unpin $SG $XCPM
+as C pin $SG $XCPM
+as C unpinall $SG
+as C pinned $SG
+echo --- C: album
+as C album $SG tests/data/pic1.png tests/data/pic2.png --caption "album C 229"
+sleep 2
+as C history $SG 3
+echo --- C: description, default rights
+as C describe $SG about by C 229
+as C permissions $SG polls=off
+as C permissions $SG polls=on
+echo --- C: send as (get and save)
+as C sendas $SG
+as C sendas $SG $AID
+as C sendas $SG $CID
+echo --- C: mentions
+send $SG --entity mentionname:0:3:$CID Hey look here C 229
+as C expect -t 15 look here C 229
+as C mentions $SG
+as C readmentions $SG
+as C mentions $SG
+echo --- C: reactions, read, delete of a sender
+as C send $SG react bait C 229 > XMC
+expect -t 15 react bait C 229
+capture AMC message
+react $SG $AMC 🔥
+sleep 2
+as C chats 20
+as C call searchChatMessages {"chat_id":$SG,"query":"","limit":10,"filter":{"@type":"searchMessagesFilterUnreadReaction"}}
+as C call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterUnreadReaction"},"return_local":false}
+as C readreactions $SG
+as C reactions $SG $XMC
+as C delreactions $SG $XMC $AID
+sleep 1
+as C reactions $SG $XMC
+echo --- C: replies, thread, viewers, props
+send $SG parent C 229 > PRC
+as C expect -t 15 parent C 229
+as C capture XPRC message
+as C reply $SG $XPRC child of C 229
+sleep 2
+as C replies $SG $XPRC
+as C thread $SG $XPRC
+as C viewers $SG $XMC
+as C props $SG $XPRC
+as C call getMessageProperties {"chat_id":$SG,"message_id":$XPRC}
+echo --- C: draft and translation
+as C draft $SG draft by C 229
+as C draft $SG
+as C translatable $SG on
+as C translatable $SG off
+echo --- C: forward supergroup to supergroup
+as C forward $SG $SG2 $XPRC
+sleep 2
+as C history $SG2 2
+echo --- C: recommendations, members, owner after leaving
+as C similar $SG
+as C member $SG $AID
+as C channel ownerafter $SG
+echo --- C: voice note opened
+sendvoice $SG tests/data/song.mp3
+sleep 2
+as C capture XVC message
+as C opencontent $SG $XVC
+echo --- C: recent live locations and the channel's poll
+sendlocation $SG 1.30 103.80 --live 600
+sleep 2
+as C call searchChatRecentLocationMessages {"chat_id":$SG,"limit":10}
+poll $SG "Poll for C 229?" aa bb --public > PLC
+as C expect -t 15 Poll for C 229
+as C capture XPLC message
+as C pollopt list $SG $XPLC
+as C pollopt add $SG $XPLC extra C
+as C pollopt del $SG $XPLC 0
+as C vote $SG $XPLC 1
+as C voters $SG $XPLC 1
+echo --- C: channel post, comments, thread, recommendations, poll votes read
+send $CH post for C 229 > CPC
+as C expect -t 15 post for C 229
+as C capture XCPC message
+as C thread $CH $CPC
+as C replies $CH $CPC
+as C similar $CH
+as C call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterUnreadPollVote"},"return_local":false}
+as C call readAllChatPollVotes {"chat_id":$SG}
+echo --- C: end
+
+echo --- B: pin, unpin, unpinall
+send $SG pin me B 229 > PMB
+as B expect -t 15 pin me B 229
+as B capture XBPM message
+as B pin $SG $XBPM
+sleep 1
+as B pinned $SG
+as B unpin $SG $XBPM
+as B pin $SG $XBPM
+as B unpinall $SG
+as B pinned $SG
+echo --- B: album
+as B album $SG tests/data/pic1.png tests/data/pic2.png --caption "album B 229"
+sleep 2
+as B history $SG 3
+echo --- B: description, default rights
+as B describe $SG about by B 229
+as B permissions $SG polls=off
+as B permissions $SG polls=on
+echo --- B: send as (get and save)
+as B sendas $SG
+as B sendas $SG $AID
+as B sendas $SG $BID
+echo --- B: mentions
+send $SG --entity mentionname:0:3:$BID Hey look here B 229
+as B expect -t 15 look here B 229
+as B mentions $SG
+as B readmentions $SG
+as B mentions $SG
+echo --- B: reactions, read, delete of a sender
+as B send $SG react bait B 229 > XMB
+expect -t 15 react bait B 229
+capture AMB message
+react $SG $AMB 🔥
+sleep 2
+as B chats 20
+as B call searchChatMessages {"chat_id":$SG,"query":"","limit":10,"filter":{"@type":"searchMessagesFilterUnreadReaction"}}
+as B call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterUnreadReaction"},"return_local":false}
+as B readreactions $SG
+as B reactions $SG $XMB
+as B delreactions $SG $XMB $AID
+sleep 1
+as B reactions $SG $XMB
+echo --- B: replies, thread, viewers, props
+send $SG parent B 229 > PRB
+as B expect -t 15 parent B 229
+as B capture XPRB message
+as B reply $SG $XPRB child of B 229
+sleep 2
+as B replies $SG $XPRB
+as B thread $SG $XPRB
+as B viewers $SG $XMB
+as B props $SG $XPRB
+as B call getMessageProperties {"chat_id":$SG,"message_id":$XPRB}
+echo --- B: draft and translation
+as B draft $SG draft by B 229
+as B draft $SG
+as B translatable $SG on
+as B translatable $SG off
+echo --- B: forward supergroup to supergroup
+as B forward $SG $SG2 $XPRB
+sleep 2
+as B history $SG2 2
+echo --- B: recommendations, members, owner after leaving
+as B similar $SG
+as B member $SG $AID
+as B channel ownerafter $SG
+echo --- B: voice note opened
+sendvoice $SG tests/data/song.mp3
+sleep 2
+as B capture XVB message
+as B opencontent $SG $XVB
+echo --- B: recent live locations and the channel's poll
+sendlocation $SG 1.30 103.80 --live 600
+sleep 2
+as B call searchChatRecentLocationMessages {"chat_id":$SG,"limit":10}
+poll $SG "Poll for B 229?" aa bb --public > PLB
+as B expect -t 15 Poll for B 229
+as B capture XPLB message
+as B pollopt list $SG $XPLB
+as B pollopt add $SG $XPLB extra B
+as B pollopt del $SG $XPLB 0
+as B vote $SG $XPLB 1
+as B voters $SG $XPLB 1
+echo --- B: channel post, comments, thread, recommendations, poll votes read
+send $CH post for B 229 > CPB
+as B expect -t 15 post for B 229
+as B capture XCPB message
+as B thread $CH $CPB
+as B replies $CH $CPB
+as B similar $CH
+as B call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterUnreadPollVote"},"return_local":false}
+as B call readAllChatPollVotes {"chat_id":$SG}
+echo --- B: end
+
+echo --- fresh device of C
+account C2 +6570022903
+as C2 chats 20
+as C2 open $SG
+as C2 history $SG 30
