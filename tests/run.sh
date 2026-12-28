@@ -131,7 +131,7 @@ for S in "${SCRIPTS[@]}"; do
     grep -E "^(EXPECT FAILED|WAIT FAILED|ERROR)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.second.out" | sed "s/^/  second: /"
     if [ "$src" -ne 0 ] || grep -q "^Traceback" "$RUN/$N.second.out"; then echo "$N: the second process FAILED (exit $src)"; rc=1; fi
   fi
-  kill $WD 2>/dev/null; wait $WD 2>/dev/null
+  pkill -P $WD 2>/dev/null; kill $WD 2>/dev/null; wait $WD 2>/dev/null
   [ -n "$WEB" ] && { kill "$WEB" 2>/dev/null; wait "$WEB" 2>/dev/null; }
   t1=$(date +%s)
   grep -E "^(expect ok|EXPECT FAILED|WAIT FAILED|wait ok|waitfor ok|ERROR|CAPTURE FAILED)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.out" | sed "s/^/  /"

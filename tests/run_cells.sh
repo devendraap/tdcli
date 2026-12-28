@@ -109,7 +109,7 @@ for S in "${SCRIPTS[@]}"; do
   ( sleep "${TMO:-${TDCLI_TEST_TIMEOUT:-240}}"; kill "$CLI" 2>/dev/null ) &
   WD=$!
   wait $CLI; rc=$?
-  kill $WD 2>/dev/null; wait $WD 2>/dev/null
+  pkill -P $WD 2>/dev/null; kill $WD 2>/dev/null; wait $WD 2>/dev/null
   t1=$(date +%s)
   grep -E "^(expect ok|EXPECT FAILED|WAIT FAILED|wait ok|waitfor ok|ERROR|CAPTURE FAILED)|expect\(s\) failed|wait\(s\) failed|script error" "$RUN/$N.out" | sed "s/^/  /"
   if [ "$rc" -eq "$WANT" ]; then echo "$N: ok (exit $rc as wanted) in $((t1 - t0)) s"; else echo "$N: FAILED exit $rc, wanted $WANT, in $((t1 - t0)) s"; rc_all=1; fi
