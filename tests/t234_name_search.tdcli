@@ -90,11 +90,11 @@ chatsearch --server alpha
 expect Alice
 chatsearch --server van
 expect Bob
-# TC-94 (open, server, low): contacts.search matches the start of the first name and of the last name only: not the second word of a last name (der, berg), not Cyrillic and CJK last names, not müller written muller
+# TC-94 (fixed in the last batch round): contacts.search matches the start of every word of the first and last name (der, berg, Cyrillic); not CJK (雷) and not müller written muller (no folding rule known)
 chatsearch --server der
-expect 0 chat
+expect Bob
 chatsearch --server berg
-expect 0 chat
+expect Bob
 chatsearch --server "van der"
 expect Bob
 chatsearch --server müller
@@ -102,7 +102,7 @@ expect Zoë
 chatsearch --server muller
 expect 0 chat
 chatsearch --server петров
-expect 0 chat
+expect Иван
 chatsearch --server 雷
 expect 0 chat
 chatsearch --server tdcli234

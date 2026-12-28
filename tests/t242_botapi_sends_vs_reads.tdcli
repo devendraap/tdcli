@@ -190,7 +190,7 @@ expect re "ok":true
 sleep 1.2
 botapi $TOKEN editMessageReplyMarkup {"chat_id":$SG,"message_id":$T3,"reply_markup":{"inline_keyboard":[]}}
 sleep 1.2
-# TC-111 (server, low): editMessageText of a POLL message is accepted (ok:true, edit_date set, the text is attached to the poll); Telegram answers 400 "there is no text in the message to edit"
+# TC-112 (fixed in the last batch round): editMessageText of a POLL message is accepted (ok:true, edit_date set, the text is attached to the poll); Telegram answers 400 "there is no text in the message to edit"
 botapi $TOKEN editMessageText {"chat_id":$SG,"message_id":$P1,"text":"a poll is not text"}
 expect re "ok":false
 sleep 1.2
