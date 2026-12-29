@@ -129,7 +129,7 @@ as bot me
 send $CH ch205 post for the bot
 as bot expect -t 6 ch205 post for the bot
 echo --- 8: the Bot API queue of the same bot
-# TC-185 (server, low, confidence low): while the bot's MTProto session is open its Bot API queue holds only the my_chat_member updates, none of the messages above (the first getUpdates
+# TC-135 (server, low, confidence low): while the bot's MTProto session is open its Bot API queue holds only the my_chat_member updates, none of the messages above (the first getUpdates
 # was made at the start, so the cursor is not the cause); a fix turns the `expect not` lines round
 botapi $TOKEN getUpdates {"timeout":0,"limit":100}
 expect re "ok":true

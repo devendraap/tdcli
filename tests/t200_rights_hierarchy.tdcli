@@ -89,7 +89,7 @@ as E group leave $SG
 as E channel join @hier200pub
 as E expect joined
 sleep 1
-# TC-181 (fixed, row 265 fix round 7 part B): the restriction is kept on the left row (channelParticipantBanned with `left`) and applies again when
+# TC-131 (fixed, row 265 fix round 7 part B): the restriction is kept on the left row (channelParticipantBanned with `left`) and applies again when
 # the member joins, by any way; the rejoined member is still restricted and cannot write.
 as E send $SG muted after the rejoin
 as E expect re error 400|FAILED

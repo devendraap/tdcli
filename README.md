@@ -533,7 +533,7 @@ polled every second and `run_all.sh` waits `TDCLI_BATCH_GAP` seconds between two
 ## Sweep 6 (merged, 2026-12-21)
 
 Two sweepers ran at the same time: area A (messages, media, polls, search, privacy, account; TC-81 to TC-88, scripts t168 to t193) and
-area B (groups, channels, forums, bots, big groups, soak, restarts, two cells; TC-181 to TC-193 in `FINDINGS-6b.md`, scripts t200 to t222 and
+area B (groups, channels, forums, bots, big groups, soak, restarts, two cells; TC-131 to TC-143 in `FINDINGS-6b.md`, scripts t200 to t222 and
 the two-cell scripts c221 and c222, new commands `botapi`, `eventlog`, `answerinlinegen`, `botcommandsgen`, `cell`; `README-6b.md`,
 `tests/run_cells.sh` starts two cells). Counts after the merge: 244 commands, 186 scripts (`tests/t*.tdcli`), 2 two-cell scripts
 (`tests/c*.tdcli`, not part of `run_all.sh`) and 4 partner scripts. Four scripts changed by both sweepers (t157, t158, t159, t161) keep sweeper A's text.
@@ -552,11 +552,11 @@ informational (TC-106: TDLib's reconnect back-off after two kills 5 s apart).
 
 New scripts: `t241` (what the deletion of an account does to groups, channels and chats), `t242` (a bot sends and changes over the Bot API, read back through MTProto), `t243` (about 130
 requests of stubbed or refused features: stories, boosts, business, Stars, calls, statistics, folders' invite links, scheduled messages), `t244` (chat list of a live device against a fresh one),
-`t245` (TC-184 holds), `t246` to `t250` (unread reactions, text mentions on a fresh device), and the two-cell scripts `c224` (profile, counters, deletion across cells) and `c225` (the move of a
+`t245` (TC-134 holds), `t246` to `t250` (unread reactions, text mentions on a fresh device), and the two-cell scripts `c224` (profile, counters, deletion across cells) and `c225` (the move of a
 user to another cell). New commands: `chatsdump PATH [main|archive] [--folder ID]` (one line per chat of the list, `TDCLI_DUMP_NOMARKS=1` leaves the read marks out), `movecell USER_ID 1|2
 [--settle S] [--target open|closed]` and `movestatus USER_ID` (they run `horn-move`; `HORN_MOVE_BIN=/path/horn-move tests/run_cells.sh ...` gives them the database URLs of the two cells and the
 global plane). `histdump`, `chatsdump`, `mkfile`, `mkrandom` and `mkzero` make the directory of their file (TC-120). Script updates: t135 (13 options, TDLib refuses itself), c222 (the lines that
-expected the TC-187 bug are gone, `not Chat not found` is asserted), c223 (a contact shows its saved name). `docs/review/tdcli-findings-9.md` of the Horn repo has the table TC-111 to TC-120.
+expected the TC-137 bug are gone, `not Chat not found` is asserted), c223 (a contact shows its saved name). `docs/review/tdcli-findings-9.md` of the Horn repo has the table TC-111 to TC-120.
 
 ## Sweep 9 (row 265, worker w283a, 2026-12-24)
 
@@ -568,3 +568,5 @@ New commands: `movechannel CHAT_ID 1|2 [--settle S] [--forward S] [--precopy] [-
 like `movecell`; CHAT_ID is the TDLib chat id). `t151` also switches the two toggles of a supergroup of 106 members; `t116` waits for the group before C sends. Two chats made in the same
 second with a message each can make `chats` empty (TC-122): scripts that list a user's chats space their chats two seconds apart. `repeat` does not nest.
 `docs/review/tdcli-findings-9b.md` of the Horn repo has the table TC-121 to TC-126.
+
+RENAMED 2026-12-29 (owner): the ids TC-181 to TC-193 of sweep 6 part B are now TC-131 to TC-143 (same order, minus 50). Every reference in the docs, queue rows, decision rows, code comments and tdcli scripts was rewritten; the old id is shown as "renamed from" on each finding. Not rewritten: the migration comment `horn-botapi/migrations/0007_chat_joined.sql` (a changed comment changes the migration checksum) and `docs/review/fix-round-7b-scripts.diff` (a patch file); file names `tdcli-w277b-tc185.tdcli` and `t245_tc184_owner_fresh_history.tdcli`. Full table: `docs/review/tdcli-finding-renames.md`.

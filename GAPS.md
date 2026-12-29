@@ -237,6 +237,6 @@ reason in `docs/review/tdcli-coverage.md` of the Horn tree. No TDLib request wit
 
 ## Sweep 6 (2026-12-21)
 
-Sweep 6A (area A) drove all commands of its area with new edge cases and found TC-81 to TC-88; sweep 6B (area B) found TC-181 to TC-193
+Sweep 6A (area A) drove all commands of its area with new edge cases and found TC-81 to TC-88; sweep 6B (area B) found TC-131 to TC-143
 (`FINDINGS-6b.md`). Native methods in the node call log: 333 of 378 (45 never called, reasons in `docs/review/tdcli-coverage.md`).
 Counts: 186 scripts plus 2 two-cell scripts, 244 commands.

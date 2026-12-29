@@ -1,6 +1,6 @@
 # phone: +6570022201
 # timeout: 600
-# Row 265 sweep 6B (TC-186 fixed in fix round 7 part B: the lines of section 1 expect one member) (found by t212: `members CHAT search:V215` and `search:Member` found nobody among 216 members): the member search of a supergroup, a channel and a basic
+# Row 265 sweep 6B (TC-136 fixed in fix round 7 part B: the lines of section 1 expect one member) (found by t212: `members CHAT search:V215` and `search:Member` found nobody among 216 members): the member search of a supergroup, a channel and a basic
 # group by first name, last name, a part of a word, upper and lower case, a username, a second word, a unicode name and an empty query, and with `--offset/--limit`.
 account B +6570022202 --first Alice --last Anderson
 account C +6570022203 --first Bobby --last Brown

@@ -1,6 +1,6 @@
 # phone: +6570073401
 # timeout: 600
-# Row 265 sweep 7A (TC-186 found that the member search of a supergroup matched only the start of the username): the search of PEOPLE and CHATS by name. Five users with names of
+# Row 265 sweep 7A (TC-136 found that the member search of a supergroup matched only the start of the username): the search of PEOPLE and CHATS by name. Five users with names of
 # one word, two words, a particle ("van der Berg"), accents, Cyrillic and CJK, usernames that share a prefix; A has them as contacts under the same names. `searchContacts`
 # (whois), `searchChats`, `searchChatsOnServer` and `searchPublicChats` are asked with the first name, the last name, the second word, a prefix of each, the other case,
 # the accent stripped, the username with and without the `@`, a part of the phone number, a word that matches nobody; a group is found by the second and third word of its title;
