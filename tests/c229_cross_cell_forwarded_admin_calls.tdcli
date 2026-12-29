@@ -235,6 +235,14 @@ as B similar $CH
 as B call getChatMessageCount {"chat_id":$SG,"filter":{"@type":"searchMessagesFilterUnreadPollVote"},"return_local":false}
 as B call readAllChatPollVotes {"chat_id":$SG}
 echo --- B: end
+echo --- row 279: a report about a supergroup of cell 1 by C (cell 2) and by B (cell 1): both answer reported (the six report calls are forwarded to the home cell; the Trust queue is read by the Rust test two_cells/w289a.rs)
+send $SG offending words 229 > RP229
+as B wait offending words 229 15
+as C wait offending words 229 15
+as C report $SG $RP229 spam
+as C expect reported
+as B report $SG $RP229 spam
+as B expect reported
 
 echo --- fresh device of C
 account C2 +6570022903
