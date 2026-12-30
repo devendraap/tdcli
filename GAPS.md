@@ -248,3 +248,4 @@ No new command and no TDLib request without a command was found. `c229` drives 3
 Counts: 229 scripts, 244 commands, 143 findings (TC-1 to TC-143; TC-127 to TC-130 are sweep 10; the counts above that stop at TC-80 are the sweep 5 figures).
 
 Row 291 (2026-12-31): no new command; `c229` and `t163` lines only (see `README.md`). Findings TC-1 to TC-146.
+Row 293 (2026-12-31): `sendcontent` and `editcontent` (raw `InputMessageContent`); scripts `t300` to `t309`. Findings TC-1 to TC-147.

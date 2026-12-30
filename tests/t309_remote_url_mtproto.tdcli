@@ -1,0 +1,58 @@
+# phone: +6570030901
+# timeout: 400
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOT_API_LOCAL_PROFILE=1 HORN_NODE_MEDIA_REMOTE_URL=1
+# serve: 8901
+# Row 293 (row 239, RUM-1..5, switch `[media] remote_url` ON): media by URL over MTProto. TDLib turns `inputFileRemote` with a URL into `inputMediaPhotoExternal` and
+# `inputMediaDocumentExternal`, which the NODE fetches (from the local test server on 127.0.0.1:8901; the staging profile lifts the address rules). A user and a bot send a photo and a
+# document by URL; the receiver downloads them; a page as a photo (MEDIA_INVALID) and a missing file (WEBPAGE_CURL_FAILED) are refused. The OFF behaviour (MEDIA_INVALID for every
+# URL) is the default of the node and is not run here.
+account B +6570030902 --first Bob
+as B me > BID
+me > AID
+contact add +6570030902 Bob
+echo --- a user sends a photo and a document by URL
+sendcontent $BID {"@type":"inputMessagePhoto","photo":{"@type":"inputPhoto","photo":{"@type":"inputFileRemote","id":"http://127.0.0.1:8901/pic.png"},"width":100,"height":50},"caption":{"@type":"formattedText","text":"photo by url","entities":[]}}
+expect re sent content: message id
+as B wait photo by url 15
+as B capture BCH chat
+as B capture BPM re chat=$BCH id=(\d+) .*<Photo>
+as B message $BCH $BPM --json
+as B capture BPF re "photo": \{\s+"@type": "file",\s+"id": (\d+),
+as B call downloadFile {"file_id":$BPF,"priority":1,"offset":0,"limit":0,"synchronous":true}
+as B expect re "is_downloading_completed": true
+sendcontent $BID {"@type":"inputMessageDocument","document":{"@type":"inputDocument","document":{"@type":"inputFileRemote","id":"http://127.0.0.1:8901/page.html"}},"caption":{"@type":"formattedText","text":"doc by url","entities":[]}}
+expect re sent content: message id
+as B wait doc by url 15
+as B capture BDM re chat=$BCH id=(\d+) .*<Document>
+as B message $BCH $BDM --json
+as B capture BDF re "document": \{\s+"@type": "file",\s+"id": (\d+),
+as B call downloadFile {"file_id":$BDF,"priority":1,"offset":0,"limit":0,"synchronous":true}
+as B expect re "is_downloading_completed": true
+echo --- refusals: a page as a photo, a file that is not there
+sendcontent $BID {"@type":"inputMessagePhoto","photo":{"@type":"inputPhoto","photo":{"@type":"inputFileRemote","id":"http://127.0.0.1:8901/page.html"},"width":100,"height":50},"caption":{"@type":"formattedText","text":"page as photo","entities":[]}}
+expect re FAILED sent content: message id \d+: 400 MEDIA_INVALID
+sendcontent $BID {"@type":"inputMessagePhoto","photo":{"@type":"inputPhoto","photo":{"@type":"inputFileRemote","id":"http://127.0.0.1:8901/nosuch.png"},"width":100,"height":50},"caption":{"@type":"formattedText","text":"missing photo","entities":[]}}
+expect re FAILED sent content: message id \d+: 400 WEBPAGE_CURL_FAILED
+echo --- a bot sends a photo by URL over MTProto
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Remote Url
+wait choose a username 15
+send @BotFather tdcliru309bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+open @tdcliru309bot
+capture RCH chat
+send @tdcliru309bot hi bot
+as bot wait hi bot 15
+as bot capture AC chat
+as bot sendcontent $AC {"@type":"inputMessagePhoto","photo":{"@type":"inputPhoto","photo":{"@type":"inputFileRemote","id":"http://127.0.0.1:8901/pic.png"},"width":100,"height":50},"caption":{"@type":"formattedText","text":"bot photo by url","entities":[]}}
+as bot expect re sent content: message id
+wait bot photo by url 15
+capture RPM re chat=$RCH id=(\d+) .*<Photo>
+message $RCH $RPM --json
+capture RPF re "photo": \{\s+"@type": "file",\s+"id": (\d+),
+call downloadFile {"file_id":$RPF,"priority":1,"offset":0,"limit":0,"synchronous":true}
+expect re "is_downloading_completed": true

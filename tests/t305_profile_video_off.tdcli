@@ -1,0 +1,33 @@
+# phone: +6570030501
+# timeout: 300
+# Row 293 (rows 242 and 285, APP-1): `[media] profile_video` OFF (the default): the video forms are ignored, so a call that carries only a video gets the answers it had before the row
+# (`PHOTO_FILE_MISSING` for the profile photo and the personal photo, `PHOTO_INVALID` for a group photo) and a static photo still works. The ON run is t304.
+account B +6570030502 --first Bob
+as B me > BID
+me > AID
+contact add +6570030502 Bob
+as B contact add +6570030501 Alice
+echo --- an animated profile photo is refused as a photo with no file
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":0.5},"is_public":false}
+expect re "message": "PHOTO_FILE_MISSING"
+echo --- a group and a supergroup photo with a video
+group new Anim305 $BID > G
+call setChatPhoto {"chat_id":$G,"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":1.0}}
+expect re "message": "PHOTO_INVALID"
+supergroup new Anim305S > SG
+call setChatPhoto {"chat_id":$SG,"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":1.0}}
+expect re "message": "PHOTO_INVALID"
+echo --- a personal photo with a video
+call setUserPersonalProfilePhoto {"user_id":$BID,"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":0.0}}
+expect re "message": "PHOTO_FILE_MISSING"
+echo --- nothing was set; a static photo works and has no animation
+as B call getUser {"user_id":$AID}
+as B expect not has_animation
+setphoto tests/data/pic3.jpg
+expect re photo set
+sleep 3
+as B call getUser {"user_id":$AID}
+as B expect re "has_animation": false
+as B open $G
+as B call getChat {"chat_id":$G}
+as B expect not has_animation

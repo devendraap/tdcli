@@ -1,0 +1,154 @@
+# phone: +6570030201
+# timeout: 600
+# Row 293 (row 244, RMI-1..12): rich message input through TDLib 1.8.68: `inputMessageRichMessage` with `richMessageSourceBlocks` (the layer 230 block form; HTML and
+# Markdown sources are for bots and Horn refuses them) in sendMessage (private chat, Saved Messages, basic group, supergroup, channel) and setChatDraftMessage
+# (`draftMessageContentInputRichMessage`). The switch (`MessagingConfig::rich_messages`) is ON by default: the node runs with no extra environment. B reads
+# the blocks from the push and from the server on a second device; a text edit makes the message plain; a forward is its plain text; the refusals carry the
+# server's names (INPUT_CONSTRUCTOR_INVALID, MESSAGE_EMPTY); 500 blocks are taken, 501 are refused by TDLib itself (its option, the same number as Horn's).
+# The edit of a message INTO a rich body is t303 (TC-147).
+set RH {"@type":"inputMessageRichMessage","message":{"@type":"inputRichMessage","source":{"@type":"richMessageSourceBlocks","blocks":[
+set RT ]},"is_rtl":false,"detect_automatic_blocks":false},"clear_draft":true}
+set PA {"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"x"}}
+account B +6570030202 --first Bob
+account C +6570030203 --first Cy
+account A2 +6570030201
+as B me > BID
+as C me > CID
+me > AID
+send +6570030202 hi
+as B wait hi 10
+as B capture BC chat
+send +6570030203 hi c
+as C wait hi c 10
+as C capture CC chat
+call createPrivateChat {"user_id":$AID,"force":true}
+echo --- 1: a message of several blocks to a private chat
+sendcontent $BID $RH{"@type":"inputPageBlockSectionHeading","text":{"@type":"richTextPlain","text":"Rich title"},"size":1},{"@type":"inputPageBlockParagraph","text":{"@type":"richTexts","texts":[{"@type":"richTextPlain","text":"plain "},{"@type":"richTextBold","text":{"@type":"richTextPlain","text":"bold word"}},{"@type":"richTextUrl","text":{"@type":"richTextPlain","text":"a link"},"url":"https://example.com","is_cached":false}]}},{"@type":"inputPageBlockList","items":[{"@type":"inputPageBlockListItem","blocks":[{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"list item one"}}],"has_checkbox":false,"is_checked":false,"value":0,"type":""}]},{"@type":"inputPageBlockBlockQuote","blocks":[{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"quoted words"}}],"credit":{"@type":"richTextPlain","text":"someone"}},{"@type":"inputPageBlockPreformatted","text":{"@type":"richTextPlain","text":"let x = 1;"},"language":"rust"},{"@type":"inputPageBlockDivider"}$RT > M1
+message $BID $M1 --json
+expect messageRichMessage
+expect pageBlockSectionHeading
+expect Rich title
+expect richTextBold
+expect richTextUrl
+expect https://example.com
+expect pageBlockList
+expect list item one
+expect pageBlockBlockQuote
+expect quoted words
+expect pageBlockPreformatted
+expect let x = 1;
+expect pageBlockDivider
+echo --- B receives it (the push) and reads the same blocks from the server (a second device of B has no local copy)
+as B wait <messageRichMessage> 15
+as B capture BM1 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B message $BC $BM1 --json
+as B expect messageRichMessage
+as B expect Rich title
+as B expect pageBlockPreformatted
+as B expect let x = 1;
+as B expect re "is_full": true
+account B2 +6570030202
+as B2 chats
+as B2 history $AID 5
+as B2 expect <messageRichMessage>
+as B2 capture B2M re chat=\d+ id=(\d+) .*<messageRichMessage>
+as B2 capture B2C chat
+as B2 message $B2C $B2M --json
+as B2 expect pageBlockBlockQuote
+as B2 expect quoted words
+echo --- my own history keeps it too
+history $BID 5
+expect <messageRichMessage>
+echo --- 2: Saved Messages, a basic group, a supergroup and a channel
+sendcontent $AID $RH{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"saved rich body"}}$RT > SM
+message $AID $SM --json
+expect messageRichMessage
+expect saved rich body
+group new RichG $BID $CID > G
+supergroup new RichSG > SG
+group add $SG $BID
+channel new RichCh > CH
+sleep 2
+sendcontent $G $RH{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"basic group rich body"}}$RT
+sleep 2
+as B open $G
+as B capture BGM re chat=$G id=(\d+) .*<messageRichMessage>
+as B message $G $BGM --json
+as B expect messageRichMessage
+as B expect basic group rich body
+as C capture CGM re chat=$G id=(\d+) .*<messageRichMessage>
+sendcontent $SG $RH{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"supergroup rich body"}}$RT
+sleep 2
+as B open $SG
+as B capture BSM re chat=$SG id=(\d+) .*<messageRichMessage>
+as B message $SG $BSM --json
+as B expect supergroup rich body
+sendcontent $CH $RH{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"channel rich body"}}$RT > CHM
+message $CH $CHM --json
+expect messageRichMessage
+expect channel rich body
+echo --- 3: a text edit of a rich message makes it a plain message (B sees the plain text and the edit mark)
+edit $BID $M1 now plain text
+sleep 2
+message $BID $M1 --json
+expect messageText
+expect now plain text
+expect not pageBlockSectionHeading
+as B message $BC $BM1 --json
+as B expect messageText
+as B expect now plain text
+as B expect re "edit_date": [1-9]
+echo --- 4: a forward of a rich message arrives as its plain text
+sendcontent $BID $RH{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"to be forwarded"}}$RT > M3
+sleep 2
+as B capture BM3 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B forward $BC $CID $BM3
+as C wait to be forwarded 15
+as C capture CCH chat
+as C capture CF re chat=$CCH id=(\d+) .*to be forwarded
+as C message $CCH $CF --json
+as C expect messageText
+as C expect to be forwarded
+echo --- 5: a draft with a rich body: the second device of A reads draftMessageContentRichMessage
+as A2 chats
+call setChatDraftMessage {"chat_id":$BID,"draft_message":{"@type":"draftMessage","date":1,"content":{"@type":"draftMessageContentInputRichMessage","message":{"@type":"inputRichMessage","source":{"@type":"richMessageSourceBlocks","blocks":[{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"a rich draft body"}}]},"is_rtl":false,"detect_automatic_blocks":false}}}}
+sleep 3
+call getChat {"chat_id":$BID}
+expect draftMessageContentRichMessage
+expect a rich draft body
+as A2 call getChat {"chat_id":$BID}
+as A2 expect draftMessageContentRichMessage
+as A2 expect a rich draft body
+call setChatDraftMessage {"chat_id":$BID}
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect not a rich draft body
+echo --- 6: refusals of the server: a thinking block, a map, no block, an empty paragraph, a Markdown source
+sendcontent $BID $RH{"@type":"inputPageBlockThinking","text":{"@type":"richTextPlain","text":"hmm"}}$RT
+expect re FAILED sent content: message id \d+: 400 INPUT_CONSTRUCTOR_INVALID
+sendcontent $BID $RH{"@type":"inputPageBlockMap","location":{"@type":"location","latitude":1.0,"longitude":2.0,"horizontal_accuracy":0},"zoom":10,"width":300,"height":200,"caption":{"@type":"pageBlockCaption","text":{"@type":"richTextPlain","text":""},"credit":{"@type":"richTextPlain","text":""}}}$RT
+expect re FAILED sent content: message id \d+: 400 INPUT_CONSTRUCTOR_INVALID
+sendcontent $BID $RH$RT
+expect re FAILED sent content: message id \d+: 400 MESSAGE_EMPTY
+sendcontent $BID $RH{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":""}}$RT
+expect re FAILED sent content: message id \d+: 400 MESSAGE_EMPTY
+sendcontent $BID {"@type":"inputMessageRichMessage","message":{"@type":"inputRichMessage","source":{"@type":"richMessageSourceMarkdown","text":"# a heading","media":[]},"is_rtl":false,"detect_automatic_blocks":false},"clear_draft":true}
+expect re FAILED sent content: message id \d+: 400 INPUT_CONSTRUCTOR_INVALID
+echo --- 7: 500 blocks is the limit of the server and of TDLib alike: 500 are taken, 501 are refused by TDLib itself (it never reaches the server)
+set P2 $PA,$PA
+set P4 $P2,$P2
+set P8 $P4,$P4
+set P16 $P8,$P8
+set P32 $P16,$P16
+set P64 $P32,$P32
+set P128 $P64,$P64
+set P256 $P128,$P128
+set P500 $P256,$P128,$P64,$P32,$P16,$P4
+set P501 $P500,$PA
+sendcontent $BID $RH$P500$RT > M500
+expect re sent content: message id \d+
+expect not FAILED
+sendcontent $BID $RH$P501$RT
+expect re FAILED sent content.*400 Message is too long
+as B history $AID 40
+as B expect not hmm

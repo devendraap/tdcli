@@ -1,0 +1,147 @@
+# phone: +6570030801
+# timeout: 900
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOT_API_LOCAL_PROFILE=1 HORN_NODE_MEDIA_REMOTE_URL=1
+# serve: 8901
+# Row 293 (rows 284 and 289, BUF-1..4, IMR-11..16): a bot sends media BY URL over the Bot API (`sendPhoto`, `sendDocument`, `sendAnimation`, `sendVideo`, `sendAudio`, `sendVoice`, `sendSticker`
+# with a URL of the local test server on 127.0.0.1:8901, which the staging profile HORN_NODE_BOT_API_LOCAL_PROFILE lifts the address and port rules for; the user reads what TDLib shows), the
+# fetch refusals (404, a page as a photo, a scheme that is no http), and then answers an inline query over the Bot API with CACHED results by `file_id` of those objects (the bot owns them):
+# photo, document, gif, mpeg4_gif, sticker, video, voice, audio. A user lists and sends each one; a `file_id` of a photo the bot only RECEIVED, a made-up one and a URL result are refused.
+account B +6570030802 --first Bob
+as B me > BID
+me > AID
+contact add +6570030802 Bob
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Url Media
+wait choose a username 15
+send @BotFather tdcliurl308bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+send @BotFather /setinline @tdcliurl308bot
+wait placeholder 15
+send @BotFather Search media
+wait Success 15
+open @tdcliurl308bot
+send @tdcliurl308bot hi bot
+sleep 2
+echo --- 1: the bot sends one object of each kind by URL; the user sees the TDLib kinds
+botapi $TOKEN sendPhoto {"chat_id":$AID,"photo":"http://127.0.0.1:8901/pic.png","caption":"bot photo by url"}
+expect re "ok":true
+capture FP re "photo":\[\{"file_id":"([^"]+)"
+sleep 1.3
+botapi $TOKEN sendDocument {"chat_id":$AID,"document":"http://127.0.0.1:8901/page.html","caption":"bot doc by url"}
+expect re "file_name":"page.html","mime_type":"text/html"
+capture FD re "document":\{"file_id":"([^"]+)"
+sleep 1.3
+botapi $TOKEN sendAnimation {"chat_id":$AID,"animation":"http://127.0.0.1:8901/anim.mp4","caption":"bot gif by url"}
+expect re "animation":\{"file_id"
+capture FG re "animation":\{"file_id":"([^"]+)"
+sleep 1.3
+botapi $TOKEN sendVideo {"chat_id":$AID,"video":"http://127.0.0.1:8901/anim.mp4","caption":"bot video by url"}
+expect re "video":\{"file_id"
+capture FV re "video":\{"file_id":"([^"]+)"
+sleep 1.3
+botapi $TOKEN sendAudio {"chat_id":$AID,"audio":"http://127.0.0.1:8901/song.mp3","caption":"bot audio by url"}
+expect re "audio":\{"file_id"
+capture FA re "audio":\{"file_id":"([^"]+)"
+sleep 1.3
+botapi $TOKEN sendVoice {"chat_id":$AID,"voice":"http://127.0.0.1:8901/song.mp3","caption":"bot voice by url"}
+expect re "voice":\{"file_id"
+capture FO re "voice":\{"file_id":"([^"]+)"
+sleep 1.3
+botapi $TOKEN sendSticker {"chat_id":$AID,"sticker":"http://127.0.0.1:8901/sticker.webp"}
+expect re "sticker":\{"file_id"
+capture FS re "sticker":\{"file_id":"([^"]+)"
+sleep 2
+history @tdcliurl308bot 12
+expect re <Photo> bot photo by url
+expect re <Document> bot doc by url
+expect re <Animation> bot gif by url
+expect re <Video> 2s bot video by url
+expect re <Audio> song.mp3 bot audio by url
+expect re <VoiceNote> bot voice by url
+expect <Sticker>
+echo --- the photo downloads at TDLib (the stored object, not the URL)
+capture AC chat
+capture PM re chat=$AC id=(\d+) .*<Photo> bot photo by url
+message $AC $PM --json
+capture PF re "photo": \{\s+"@type": "file",\s+"id": (\d+),
+call downloadFile {"file_id":$PF,"priority":1,"offset":0,"limit":0,"synchronous":true}
+expect re "is_downloading_completed": true
+echo --- 2: refusals of the fetch: a missing file, a page as a photo, a scheme that is no http
+sleep 1.3
+botapi $TOKEN sendPhoto {"chat_id":$AID,"photo":"http://127.0.0.1:8901/nosuch.png"}
+expect re "ok":false
+expect re Failed to get HTTP URL content
+botapi $TOKEN sendPhoto {"chat_id":$AID,"photo":"http://127.0.0.1:8901/page.html"}
+expect re "ok":false
+expect re PHOTO_CONTENT_TYPE_INVALID
+botapi $TOKEN sendPhoto {"chat_id":$AID,"photo":"ftp://127.0.0.1/pic.png"}
+expect re "ok":false
+expect re wrong file identifier/HTTP URL specified
+echo --- 3: cached inline results by file_id (the bot owns these objects). A asks, the bot reads the query from getUpdates
+inline @tdcliurl308bot $BID media &
+botapi $TOKEN getUpdates {"timeout":20,"allowed_updates":["inline_query","message"]}
+expect re "inline_query":\{"id":"
+capture IQID re [\s\S]*"inline_query":\{"id":"(\d+)"
+botapi $TOKEN answerInlineQuery {"inline_query_id":"$IQID","cache_time":0,"results":[{"type":"photo","id":"p1","photo_file_id":"$FP","caption":"cached photo caption"},{"type":"document","id":"f1","title":"A file","document_file_id":"$FD","caption":"cached file caption"},{"type":"gif","id":"g1","gif_file_id":"$FG","caption":"cached gif caption"},{"type":"mpeg4_gif","id":"m1","mpeg4_file_id":"$FG","caption":"cached mpeg4 caption"},{"type":"sticker","id":"s1","sticker_file_id":"$FS"},{"type":"video","id":"v1","title":"A video","video_file_id":"$FV","caption":"cached video caption"},{"type":"voice","id":"o1","title":"A voice","voice_file_id":"$FO","caption":"cached voice caption"},{"type":"audio","id":"a1","audio_file_id":"$FA","caption":"cached audio caption"}]}
+expect re "ok":true
+wait inline query id= 20
+capture IQ query
+expect re inline query id=\S+: 8 result
+expect re \[0\] id=p1 photo
+expect re \[1\] id=f1 document
+expect re \[2\] id=g1 animation
+expect re \[3\] id=m1 animation
+expect re \[4\] id=s1 sticker
+expect re \[5\] id=v1 video
+expect re \[6\] id=o1 voicenote
+expect re \[7\] id=a1 audio
+echo --- A sends each result to B
+sendinline $BID $IQ p1
+expect sent: message id
+sendinline $BID $IQ f1
+sendinline $BID $IQ g1
+sendinline $BID $IQ m1
+sendinline $BID $IQ s1
+sendinline $BID $IQ v1
+sendinline $BID $IQ o1
+sendinline $BID $IQ a1
+sleep 3
+as B capture BCH chat
+as B history $AID 12
+as B expect <Photo> cached photo caption
+as B expect <Document> cached file caption
+as B expect <Animation> cached gif caption
+as B expect <Animation> cached mpeg4 caption
+as B expect <Sticker>
+as B expect <Video> 2s cached video caption
+as B expect <VoiceNote> cached voice caption
+as B expect <Audio> song.mp3 cached audio caption
+as B expect re via bot Tdcli Url Media
+as B capture BPH re chat=$BCH id=(\d+) .*<Photo>
+as B message $BCH $BPH --json
+as B capture BPF re "photo": \{\s+"@type": "file",\s+"id": (\d+),
+as B call downloadFile {"file_id":$BPF,"priority":1,"offset":0,"limit":0,"synchronous":true}
+as B expect re "is_downloading_completed": true
+echo --- 4: a photo the bot only RECEIVED, an id that was made up and a URL result are refused; the query stays open
+sendphoto @tdcliurl308bot tests/data/pic2.png from a user
+sleep 1
+botapi $TOKEN getUpdates {"timeout":10,"allowed_updates":["message"]}
+capture UPID re [\s\S]*"photo":\[\{"file_id":"([^"]+)"
+inline @tdcliurl308bot $BID second &
+botapi $TOKEN getUpdates {"timeout":20,"allowed_updates":["inline_query"]}
+capture IQ2 re [\s\S]*"inline_query":\{"id":"(\d+)"
+botapi $TOKEN answerInlineQuery {"inline_query_id":"$IQ2","cache_time":0,"results":[{"type":"photo","id":"u1","photo_file_id":"$UPID"}]}
+expect re "ok":false
+expect re FILE_ID_INVALID
+botapi $TOKEN answerInlineQuery {"inline_query_id":"$IQ2","cache_time":0,"results":[{"type":"photo","id":"u2","photo_file_id":"AAAAnotafileid"}]}
+expect re "ok":false
+expect re FILE_ID_INVALID
+botapi $TOKEN answerInlineQuery {"inline_query_id":"$IQ2","cache_time":0,"results":[{"type":"photo","id":"u3","photo_url":"http://127.0.0.1:8901/pic.png","thumbnail_url":"http://127.0.0.1:8901/pic.png"}]}
+expect re "ok":false
+expect re RESULT_TYPE_INVALID
+botapi $TOKEN answerInlineQuery {"inline_query_id":"$IQ2","cache_time":0,"results":[{"type":"photo","id":"p9","photo_file_id":"$FP","caption":"owned again"}]}
+expect re "ok":true
+wait inline query id= 20
+expect re inline query id=\S+: 1 result

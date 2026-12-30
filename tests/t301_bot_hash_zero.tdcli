@@ -1,0 +1,74 @@
+# phone: +6570030101
+# timeout: 600
+# Row 293 (rows 243 and 286, BHZ-1..8): a bot that logs in by token with an EMPTY database (a fresh profile directory) knows no user and no access hash: TDLib sends hash 0.
+# The server reads hash 0 from a BOT session as the hash the bot would be given, but only for a user who has reach to the bot (wrote to it, pressed Start, allowed it; not blocked):
+# `getUser` and `getUserFullInfo` (row 286, `users.getUsers` / `users.getFullUser`) and a send (row 243). A stranger gets the same refusal as an unknown id. A block takes the
+# reach away. Switch `[bots] zero_access_hash` (default ON): the OFF run is t306.
+account B +6570030102 --first Bob
+account C +6570030103 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Hash Zero
+wait choose a username 15
+send @BotFather tdclihz301bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+echo --- B writes to the bot, C never does
+as B open @tdclihz301bot
+as B send @tdclihz301bot hello bot from bob
+as bot wait hello bot from bob 15
+echo --- a second login of the same bot with a fresh, empty database
+account bot2 --bot-token $TOKEN
+as bot2 me
+as bot2 expect re logged in|"is_bot"|id
+as bot2 call getUser {"user_id":$BID}
+as bot2 expect re "first_name": "Bob"
+as bot2 expect not error
+as bot2 call getUserFullInfo {"user_id":$BID}
+as bot2 expect re "@type": "userFullInfo"
+as bot2 expect not error
+echo --- a stranger (C wrote nothing to the bot) is refused, like an id that does not exist
+as bot2 call getUser {"user_id":$CID}
+as bot2 expect re "@type": "error"
+as bot2 call getUser {"user_id":987654321}
+as bot2 expect re "@type": "error"
+echo --- the bot with an empty database sends to the user who wrote to it, not to the stranger
+as bot2 send $BID answer from the empty bot
+as bot2 expect re sent: message id
+as B wait answer from the empty bot 15
+as bot2 send $CID not allowed
+as bot2 expect re error|FAILED
+echo --- B blocks the bot: a fresh login of the bot cannot reach B any more
+as B block $BOTID
+sleep 1
+account bot3 --bot-token $TOKEN
+as bot3 call getUser {"user_id":$BID}
+as bot3 expect re "@type": "error"
+as bot3 call getUserFullInfo {"user_id":$BID}
+as bot3 expect re "@type": "error"
+as B unblock $BOTID
+echo --- the stranger writes to the bot: a fresh login of the bot now reaches C; B unblocked the bot but has not written again: still no reach (the block took it away)
+as C open @tdclihz301bot
+as C send @tdclihz301bot hello bot from cy
+as bot wait hello bot from cy 15
+sleep 1
+account bot4 --bot-token $TOKEN
+as bot4 call getUser {"user_id":$CID}
+as bot4 expect re "first_name": "Cy"
+as bot4 expect not error
+as bot4 call getUser {"user_id":$BID}
+as bot4 expect re "@type": "error"
+echo --- B writes to the bot again: the reach is back
+as B send @tdclihz301bot hello again
+as bot wait hello again 15
+sleep 1
+account bot5 --bot-token $TOKEN
+as bot5 call getUser {"user_id":$BID}
+as bot5 expect re "first_name": "Bob"
+as bot5 expect not error

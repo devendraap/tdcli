@@ -583,3 +583,21 @@ Status of the findings, 2026-12-31 (row 291): `FINDINGS.md` and `FINDINGS-6b.md`
 
 Statuses of `FINDINGS.md` and `FINDINGS-6b.md` brought up to the Horn decision rows; sweep 10 section added (TC-127 to TC-130). `t163` follows row 236 (the reply to a message of another chat is sent; a wrong quote offset gives `QUOTE_TEXT_INVALID`; TDLib drops an unreadable target itself, TC-146). `c229` has the calls of row 281 parts 1, 1b and 2 (forwards, the callback answer of a bot of cell 1, an inline result of a bot of cell 2, typing, the action bar, a spam report, the owner transfer). `c227` waits for the `FAILED sent` line (TC-145). `t163`, `t234`, `t238`, `t242`, `c227` and `c229` were run against a node built from Horn main and passed. New findings: TC-144 (server: an album of a member of cell 2 into a supergroup of cell 1 fails with `FILE_ID_INVALID`), TC-145, TC-146. The ids now run TC-1 to TC-146.
 
+## Row 293 (2026-12-31, worker w327a): TDLib flows of rows 236, 239, 241, 242, 243, 244, 284, 285, 286, 289
+
+Two new commands: `sendcontent CHAT JSON` (sends any `InputMessageContent` given as JSON, for example a rich message or a media by URL, waits for the delivery result like `send`:
+`sent content: message id N` or `FAILED sent content: message id N: 400 NAME`; `> NAME` keeps the id) and `editcontent CHAT MSGID JSON` (`editMessageText` with a raw content).
+New scripts, each run 3 of 3 on a node built from Horn main (`--features replay-srp,s3`, own database, `tests/run.sh`); the node environment of a script is its `# node:` line:
+
+* `t300` cross-chat reply (row 236) into a basic group, a supergroup, a forum topic and a channel, the target a channel post, the sender's own copy against the reader's, an edit keeps the header.
+* `t301` / `t306` bot hash 0 (rows 243 and 286), switch ON (default) and `HORN_NODE_BOTS_ZERO_ACCESS_HASH=0`: a bot logged in by token with an empty database reads and writes to a user who wrote to it, not to a stranger; a block takes it away.
+* `t302` rich message input (row 244; `inputMessageRichMessage` with blocks) in a private chat, Saved Messages, a basic group, a supergroup, a channel, a draft on a second device, a forward, the refusals, the 500-block limit.
+  `t303` is the EDIT of a rich message and FAILS 3 of 3 (TC-147, a server bug; the script expects the correct result).
+* `t304` / `t305` animated profile and chat photos (rows 242 and 285), `HORN_NODE_MEDIA_PROFILE_VIDEO=1` and the default (OFF). The videos `tests/data/anim_square.mp4`, `anim_wide.mp4` and `anim_long.mp4` were made with the crates the Horn video probe
+  uses (OpenH264 encoder and the `mp4` writer; test `video_fixture` of horn-media), because no encoder is installed here; `clip.mp4` is no H.264 and is the "not H.264" refusal.
+* `t307` inline media results (rows 241 and 289) answered by a bot over MTProto with the remote file ids of objects it owns: photo, file, gif, video, audio, voice, sticker, geo, venue, contact; a received photo and another bot's photo are `FILE_ID_INVALID`.
+* `t308` (rows 284 and 289) a bot sends photo, document, animation, video, audio, voice and sticker BY URL over the Bot API (the runner serves `tests/data/web` on 127.0.0.1:8901), the fetch refusals, then answers an inline query over the
+  Bot API with the eight cached `*_file_id` results; `t309` (row 239) media by URL over MTProto (`inputFileRemote`, user and bot). Node: `HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOT_API_LOCAL_PROFILE=1 HORN_NODE_MEDIA_REMOTE_URL=1`.
+
+Not run: `inputChatPhotoSticker` (needs a sticker set), the refusals of rows 236 (TC-146) and 241 that TDLib never sends, `rich_message_posting` and the rich HTML or Markdown sources (bots only, Horn refuses them).
+

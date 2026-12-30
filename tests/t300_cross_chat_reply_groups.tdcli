@@ -1,0 +1,129 @@
+# phone: +6570030001
+# timeout: 900
+# Row 293 (row 236, F9-1..F9-7): what t163 does not cover of the cross-chat reply (`inputMessageReplyToExternalMessage`): the reply goes into a BASIC GROUP, a SUPERGROUP and a FORUM TOPIC (F9-5), the
+# target is a message of a CHANNEL (the author shown is the channel, F9-1), the sender's own copy keeps the reference to the other chat while a reader of the group sees the author and the
+# quote only (F9-3), an edit keeps the header (F9-7), and a reply into a CHANNEL carries the quote with no reference to the private chat. The refusals of F9-2 and F9-4 are not run: TDLib
+# 1.8.68 drops a reply to a target the sender cannot read itself (TC-146), so the server's REPLY_MESSAGE_ID_INVALID and CHAT_FORWARDS_RESTRICTED cannot be reached by TDLib (rust tests
+# row236_cross_chat_reply and w236_cross_chat_reply). t163 holds the private chat cases, the quote at its offset and the wrong quote.
+account B +6570030002 --first Bob
+account C +6570030003 --first Cy
+account D +6570030004 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+send +6570030002 hello bob
+as B wait hello bob 10
+send +6570030003 hello cy
+as C wait hello cy 10
+send +6570030004 hello dan
+as D wait hello dan 10
+as B contact add +6570030003 Cy
+as C contact add +6570030004 Dan
+echo --- B writes to C: the message C will quote from another chat
+as B send $CID a message from bob to quote
+as C wait a message from bob to quote 10
+as C capture RB message
+as C capture RBC chat
+echo --- a basic group of A, C and D, and a supergroup of A, C and D
+group new Basic300 $CID $DID > BG
+supergroup new Super300 > SG
+group add $SG $CID
+group add $SG $DID
+sleep 2
+as C open $BG
+as D open $BG
+as C open $SG
+as D open $SG
+echo --- 1: C replies into the basic group to the message of the chat with B, with a quote
+as C call sendMessage {"chat_id":$BG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply in the basic group"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$RBC,"message_id":$RB,"quote":{"@type":"inputTextQuote","text":{"@type":"formattedText","text":"from bob"},"position":10}}}
+as D wait reply in the basic group 10
+as D capture DG message
+as D message $BG $DG --json
+as D expect messageReplyToMessage
+as D expect re "text": "from bob"
+as D expect re "position": 10
+as D expect messageOriginUser
+as D expect re "sender_user_id": $BID
+as D expect re "chat_id": 0,
+as D expect re "message_id": 0,
+echo --- C's own copy keeps the reference to the chat with B (F9-3: only the sender's copy)
+sleep 1
+as C capture CG re send-ok chat=$BG \d+ -> (\d+)
+as C message $BG $CG --json
+as C expect messageReplyToMessage
+as C expect re "text": "from bob"
+as C expect re "message_id": $RB
+echo --- 2: the same into the supergroup; a reply with no quote shows the author only
+as C call sendMessage {"chat_id":$SG,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply in the supergroup"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$RBC,"message_id":$RB}}
+as D wait reply in the supergroup 10
+as D capture DS message
+as D message $SG $DS --json
+as D expect messageReplyToMessage
+as D expect messageOriginUser
+as D expect re "sender_user_id": $BID
+as D expect not textQuote
+echo --- an edit of the reply keeps the header (F9-7)
+as C capture CS re send-ok chat=$SG \d+ -> (\d+)
+as C edit $SG $CS reply in the supergroup, edited
+sleep 2
+as D message $SG $DS --json
+as D expect messageReplyToMessage
+as D expect messageOriginUser
+as D expect reply in the supergroup, edited
+echo --- 3: a forum topic: the topic of the reply comes from the topic of the send (F9-5)
+supergroup new Forum300 > FG
+channel forum $FG on
+group add $FG $CID
+group add $FG $DID
+topic new $FG Alpha > T1
+sleep 2
+as C open $FG
+as D open $FG
+as C call sendMessage {"chat_id":$FG,"topic_id":{"@type":"messageTopicForum","forum_topic_id":$T1},"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply in the topic"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$RBC,"message_id":$RB}}
+as D wait reply in the topic 10
+as D capture DT message
+as D message $FG $DT --json
+as D expect messageReplyToMessage
+as D expect messageOriginUser
+topic history $FG $T1
+expect reply in the topic
+echo --- 4: the target is a post of a public channel: the author of the reply header is the channel
+channel new Chan300 > CH
+channel username $CH chan300pub
+send $CH a post of the channel > P1
+as C channel join @chan300pub
+as C expect joined
+sleep 2
+as C capture CP message
+as C capture CPC chat
+as C call sendMessage {"chat_id":$CID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"saved note about a post"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$CPC,"message_id":$CP}}
+as C open $DID
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply to a channel post"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$CPC,"message_id":$CP,"quote":{"@type":"inputTextQuote","text":{"@type":"formattedText","text":"post of the"},"position":2}}}
+as D wait reply to a channel post 10
+as D capture DP message
+as D capture DPC chat
+as D message $DPC $DP --json
+as D expect messageReplyToMessage
+as D expect messageOriginChannel
+as D expect re "text": "post of the"
+echo --- 5: C replies in a CHANNEL (A is the owner and C an admin) to the message of the chat with B: readers see the quote and the author, no reference
+channel new Post300 > PC2
+channel username $PC2 post300pub
+group add $PC2 $CID
+channel promote $PC2 $CID post edit delete
+sleep 2
+as C open @post300pub
+as C capture C2C chat
+as C call sendMessage {"chat_id":$C2C,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"channel post that replies"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$RBC,"message_id":$RB,"quote":{"@type":"inputTextQuote","text":{"@type":"formattedText","text":"bob"},"position":15}}}
+as D channel join @post300pub
+as D open @post300pub
+as D capture D2C chat
+sleep 2
+as D history $D2C 5
+as D expect channel post that replies
+as D capture D2M re chat=$D2C id=(\d+) .*channel post that replies
+as D message $D2C $D2M --json
+as D expect messageReplyToMessage
+as D expect re "text": "bob"
+as D expect re "chat_id": 0,

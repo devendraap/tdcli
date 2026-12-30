@@ -1,0 +1,35 @@
+# phone: +6570030601
+# timeout: 400
+# node: HORN_NODE_BOTS_ZERO_ACCESS_HASH=0
+# Row 293 (rows 243 and 286, BHZ-3): the switch `[bots] zero_access_hash` OFF. B wrote to the bot, yet a fresh login of the bot (an empty database, TDLib sends hash 0) cannot read B: `getUser` and
+# `getUserFullInfo` fail with `User not found`, like a stranger. With the switch ON (t301) the same calls work.
+account B +6570030602 --first Bob
+as B me > BID
+me > AID
+echo --- BotFather makes the bot
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Hash Zero Off
+wait choose a username 15
+send @BotFather tdclihz306bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+as B open @tdclihz306bot
+as B send @tdclihz306bot hello bot from bob
+as bot wait hello bot from bob 15
+
+echo --- a second login with an empty database: B is not reachable by hash 0
+account bot2 --bot-token $TOKEN
+as bot2 call getUser {"user_id":$BID}
+as bot2 expect re "@type": "error"
+as bot2 expect re User not found
+as bot2 call getUserFullInfo {"user_id":$BID}
+as bot2 expect re "@type": "error"
+echo --- B writes again: still refused with the switch off
+as B send @tdclihz306bot hello again
+as bot wait hello again 15
+account bot3 --bot-token $TOKEN
+as bot3 call getUser {"user_id":$BID}
+as bot3 expect re "@type": "error"

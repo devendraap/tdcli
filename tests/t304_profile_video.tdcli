@@ -1,0 +1,100 @@
+# phone: +6570030401
+# timeout: 600
+# node: HORN_NODE_MEDIA_PROFILE_VIDEO=1
+# Row 293 (rows 242 and 285, APP-1..12): animated profile and chat photos with `[media] profile_video` ON (env HORN_NODE_MEDIA_PROFILE_VIDEO=1). The videos are made with the crates of the video probe
+# (OpenH264 encoder and the `mp4` writer, test `video_fixture` of horn-media): anim_square.mp4 64x64, 2 s, H.264; anim_wide.mp4 96x64; anim_long.mp4 32x32, 12 s; clip.mp4 is no H.264.
+# `setProfilePhoto` with `inputChatPhotoAnimation{main_frame_timestamp}`: the user, a second user and the profile photo list show `has_animation` / `animatedChatPhoto`; the video downloads
+# as it was sent; a group and a supergroup photo (`setChatPhoto`); a personal photo (`setUserPersonalProfilePhoto`); the poster frame follows `main_frame_timestamp` (row 285); refusals
+# (not square, too long, not an MP4, not H.264, a timestamp past the end) keep the old photo; a static photo and a deleted photo are no animation. The OFF run is t305.
+account B +6570030402 --first Bob
+as B me > BID
+me > AID
+contact add +6570030402 Bob
+as B contact add +6570030401 Alice
+echo --- 1: A sets an animated profile photo, main frame at 0.5 s
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":0.5},"is_public":false}
+expect re "@type": "ok"
+sleep 3
+call getUser {"user_id":$AID}
+expect re "has_animation": true
+echo --- B sees has_animation on the user object, the animation in the photo list and downloads the video byte for byte (2708 bytes)
+as B call getUser {"user_id":$AID}
+as B expect re "has_animation": true
+as B expect re "is_personal": false
+as B call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":5}
+as B expect re "@type": "animatedChatPhoto"
+as B expect re "main_frame_timestamp": 0.5
+as B expect re "length": 64
+as B capture RID re "animatedChatPhoto"[\s\S]*?"id": "(AgAC[^"]+)"
+as B call getRemoteFile {"remote_file_id":"$RID"}
+as B capture FID re "@type": "file",\s+"id": (\d+),
+as B call downloadFile {"file_id":$FID,"priority":1,"offset":0,"limit":0,"synchronous":true}
+as B expect re "is_downloading_completed": true
+as B expect re "downloaded_size": 2708
+echo --- 2: the poster frame follows the start time (row 285): a photo with its main frame at 0 and one at 1.5 s have other minithumbnails
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":0.0},"is_public":false}
+sleep 3
+as B call getUser {"user_id":$AID}
+as B expect re "has_animation": true
+as B capture MT0 re "data": "([^"]+)"
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":1.5},"is_public":false}
+sleep 3
+as B call getUser {"user_id":$AID}
+as B expect re "has_animation": true
+as B expect not $MT0
+as B capture MT1 re "data": "([^"]+)"
+echo --- 3: refusals keep the photo: not square, longer than 10 s, not an MP4, not H.264, a main frame past the end
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_wide.mp4"},"main_frame_timestamp":0.0},"is_public":false}
+expect re "message": "VIDEO_FILE_INVALID"
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_long.mp4"},"main_frame_timestamp":0.0},"is_public":false}
+expect re "message": "VIDEO_DURATION_INVALID"
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/pic1.png"},"main_frame_timestamp":0.0},"is_public":false}
+expect re "message": "VIDEO_CONTENT_TYPE_INVALID"
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/clip.mp4"},"main_frame_timestamp":0.0},"is_public":false}
+expect re "message": "VIDEO_FILE_INVALID"
+call setProfilePhoto {"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":9.0},"is_public":false}
+expect re "message": "VIDEO_FILE_INVALID"
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect re "has_animation": true
+as B expect $MT1
+echo --- 4: a group and a supergroup photo; B, a member, sees has_animation in the chat photo
+group new Anim242 $BID > G
+call setChatPhoto {"chat_id":$G,"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":1.0}}
+expect re "@type": "ok"
+supergroup new Anim242S > SG
+group add $SG $BID
+call setChatPhoto {"chat_id":$SG,"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":1.0}}
+expect re "@type": "ok"
+sleep 3
+as B open $G
+as B open $SG
+as B call getChat {"chat_id":$G}
+as B expect re "@type": "chatPhotoInfo"
+as B expect re "has_animation": true
+as B call getChat {"chat_id":$SG}
+as B expect re "@type": "chatPhotoInfo"
+as B expect re "has_animation": true
+echo --- a refused video for the group leaves the photo
+call setChatPhoto {"chat_id":$G,"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_wide.mp4"},"main_frame_timestamp":0.0}}
+expect re "message": "VIDEO_FILE_INVALID"
+sleep 1
+as B call getChat {"chat_id":$G}
+as B expect re "has_animation": true
+echo --- 5: a personal photo for a contact (A sets it for B, only A sees it)
+call setUserPersonalProfilePhoto {"user_id":$BID,"photo":{"@type":"inputChatPhotoAnimation","animation":{"@type":"inputFileLocal","path":"tests/data/anim_square.mp4"},"main_frame_timestamp":0.0}}
+expect re "@type": "ok"
+sleep 2
+call getUserFullInfo {"user_id":$BID}
+expect re "personal_photo"
+expect re "@type": "animatedChatPhoto"
+as B call getUser {"user_id":$BID}
+as B expect not has_animation
+echo --- 6: a static photo replaces the animation: no animation any more; then the photo is deleted
+setphoto tests/data/pic3.jpg
+expect re photo set
+sleep 3
+as B call getUser {"user_id":$AID}
+as B expect re "has_animation": false
+as B call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":1}
+as B expect not animatedChatPhoto

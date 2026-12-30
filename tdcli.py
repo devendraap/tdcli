@@ -34,6 +34,7 @@ Phase 4       info CHAT | members CHAT [FILTER] | admins CHAT | permissions CHAT
               joinrequests CHAT [approve|decline USER|all] | ban|unban|kick CHAT USER | topic new|edit|close|reopen|del|list
               report CHAT [MSGID...] [OPTION...] | deletechat CHAT | channel restrict|promote|transfer|revoke|editlink|
               deletelink|forum ...
+Raw content   sendcontent CHAT JSON | editcontent CHAT MSGID JSON   (an InputMessageContent as JSON, for example a rich message)
 Rich          album CHAT PATH PATH... [--caption TEXT] | poll CHAT QUESTION OPTION... [--public] [--multi] [--quiz N]
 Phase 2       see `help COMMAND` for: sendvideo sendaudio sendanimation sendvideonote sendsticker sendlocation editlive
               stoplive sendvenue sendcontact senddice vote retract stoppoll voters pollinfo editcaption editmedia
@@ -8123,6 +8124,8 @@ HELP.update({
     "mkzero": ("mkzero PATH BYTES [zeros|line|csv]", "write a highly compressible file (test helper for uploads)"),
     "copyfile": ("copyfile SRC DST", "copy a file, making the directory of DST (test helper for odd file names)"),
     "repeat": ("repeat NAME FROM TO ... endrepeat", "script lines only: the lines up to `endrepeat` run for each number; @NAME@, @NAME:3@ (zero-padded), @NAME+10@"),
+    "sendcontent": ("sendcontent CHAT JSON", "send an InputMessageContent given as JSON (a rich message, for example); waits for the delivery result, `> NAME` keeps the id"),
+    "editcontent": ("editcontent CHAT MSGID JSON", "editMessageText with an InputMessageContent given as JSON"),
     "mkfile": ("mkfile PATH MEGABYTES", "write a file of random bytes (test helper for uploads of more than 10 MB)"),
     "preparedbutton": ("preparedbutton save USER_ID BUTTON_SPEC | get BOT_ID PREPARED_ID",
                        "a bot saves a request-users or request-chat button for a user; the user reads it back"),
@@ -8369,6 +8372,44 @@ def cmd_botapi(rest):
 
 
 COMMANDS["botapi"] = cmd_botapi
+
+
+def cmd_sendcontent(rest):
+    """sendcontent CHAT JSON: send the raw `input_message_content` JSON (any InputMessageContent TDLib knows, for example `inputMessageRichMessage`)
+    and wait for the delivery result like `send` (`sent content: message id N`, or `FAILED sent content: message id N: 400 NAME`); `> NAME` keeps the id."""
+    p = rest.split(None, 1)
+    if len(p) < 2:
+        return out("usage: sendcontent CHAT JSON   (JSON is an InputMessageContent, for example {\"@type\":\"inputMessageRichMessage\",...})")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    try:
+        content = json.loads(p[1])
+    except ValueError as e:
+        return out("error bad JSON: %s" % e)
+    send_content(chat, content, label="sent content")
+
+
+COMMANDS["sendcontent"] = cmd_sendcontent
+
+
+def cmd_editcontent(rest):
+    """editcontent CHAT MSGID JSON: `editMessageText` with the raw `input_message_content` JSON (for example `inputMessageRichMessage`); prints `edited: message id N`."""
+    p = rest.split(None, 2)
+    if len(p) < 3 or not p[1].isdigit():
+        return out("usage: editcontent CHAT MSGID JSON")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    try:
+        content = json.loads(p[2])
+    except ValueError as e:
+        return out("error bad JSON: %s" % e)
+    r = request({"@type": "editMessageText", "chat_id": chat, "message_id": int(p[1]), "input_message_content": content})
+    check(r, "edited: message id %s" % r.get("id"))
+
+
+COMMANDS["editcontent"] = cmd_editcontent
 
 
 def cmd_answerinlinegen(rest):
