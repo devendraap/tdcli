@@ -148,18 +148,71 @@ as C wait after the rule chat allow 10
 as C capture CN3 message
 as C message $CCH $CN3 --json
 privacy forwards all
-echo --- replies across chats (inputMessageReplyToExternalMessage), to a deleted message, to oneself
+echo --- replies across chats (inputMessageReplyToExternalMessage, row 236, F9-1 to F9-3): the server sends the reply; the recipient's copy keeps the author and the quote, not the reference to the other chat
 as C send $BID a message in the chat with B > RB
 as B wait a message in the chat with B 10
-as B capture BRB message
+calls error:REPLY_TO_INVALID > RT0
+calls error:QUOTE_TEXT_INVALID > QT0
 as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply from another chat"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$BID,"message_id":$RB}}
-sleep 2
-# a reply to a message of another chat: the server refuses it (REPLY_TO_INVALID); the cross-chat reply is row 236 of the queue, not built yet (TC-71, by design)
-calls error:REPLY_TO_INVALID
-expect re [1-9][0-9]* call
+as D wait reply from another chat 10
+as D capture DRX message
+as D capture DRXC chat
+as D message $DRXC $DRX --json
+as D expect messageReplyToMessage
+as D expect messageOriginUser
+as D expect re "sender_user_id": $CID
+as D expect not textQuote
+as D expect re "chat_id": 0,
+as D expect re "message_id": 0,
+echo --- the same with a quote (the text "in the chat" at offset 10): D reads the quote, a manual one
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply with a quote"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$BID,"message_id":$RB,"quote":{"@type":"inputTextQuote","text":{"@type":"formattedText","text":"in the chat"},"position":10}}}
+as D wait reply with a quote 10
+as D capture DRQ message
+as D message $DRXC $DRQ --json
+as D expect textQuote
+as D expect re "text": "in the chat"
+as D expect re "position": 10
+as D expect re "is_manual": true
+as D expect re "sender_user_id": $CID
+echo --- a quote that is not at its offset is refused by the server (QUOTE_TEXT_INVALID), the message is not delivered
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply with a wrong quote"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$BID,"message_id":$RB,"quote":{"@type":"inputTextQuote","text":{"@type":"formattedText","text":"in the chat"},"position":3}}}
+sleep 3
+calls error:QUOTE_TEXT_INVALID --since $QT0
+expect re \+1 since
+echo --- to a message that is gone, in a chat C is not in, and a plain reply to a missing id: TDLib 1.8.68 drops the reply itself (nothing reaches the server), the message arrives with no reply header
 as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply to nothing"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$BID,"message_id":999999999}}
+as D wait reply to nothing 10
+as D capture DRN message
+as D message $DRXC $DRN --json
+as D expect not messageReplyToMessage
 as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply in a chat C is not in"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$AID,"message_id":1048576}}
+as D wait reply in a chat C is not in 10
 as C reply $DID 999999999 reply to a missing message
+as D wait reply to a missing message 10
+echo --- a private supergroup: C is added, replies to a post of it in the chat with D, is banned and replies again: TDLib drops the second reply too (the refusal REPLY_MESSAGE_ID_INVALID of F9-2 is tested in the Rust test row236_cross_chat_reply)
+supergroup new Priv163 > PCH
+group add $PCH $CID
+sleep 2
+send $PCH a private post to quote
+as C wait a private post to quote 10
+as C capture PP message
+as C capture PC chat
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply to a private post"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$PC,"message_id":$PP}}
+as D wait reply to a private post 10
+as D capture DPP message
+as D message $DRXC $DPP --json
+as D expect messageReplyToMessage
+as D expect messageOriginUser
+as D expect re "sender_user_id": $AID
+channel ban $PCH $CID
+sleep 2
+as C call sendMessage {"chat_id":$DID,"input_message_content":{"@type":"inputMessageText","text":{"@type":"formattedText","text":"reply to a private post after the ban"}},"reply_to":{"@type":"inputMessageReplyToExternalMessage","chat_id":$PC,"message_id":$PP}}
+as D wait reply to a private post after the ban 10
+as D capture DPB message
+as D message $DRXC $DPB --json
+as D expect not messageReplyToMessage
+calls error:REPLY_TO_INVALID --since $RT0
+expect re \+0 since
 echo --- a group: pins with notifications off, pin by a member who may not, edits and deletes of other people's messages
 group new Pin163 $BID $CID $DID > PG
 as B open $PG

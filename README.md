@@ -570,3 +570,16 @@ second with a message each can make `chats` empty (TC-122): scripts that list a 
 `docs/review/tdcli-findings-9b.md` of the Horn repo has the table TC-121 to TC-126.
 
 RENAMED 2026-12-29 (owner): the ids TC-181 to TC-193 of sweep 6 part B are now TC-131 to TC-143 (same order, minus 50). Every reference in the docs, queue rows, decision rows, code comments and tdcli scripts was rewritten; the old id is shown as "renamed from" on each finding. Not rewritten: the migration comment `horn-botapi/migrations/0007_chat_joined.sql` (a changed comment changes the migration checksum) and `docs/review/fix-round-7b-scripts.diff` (a patch file); file names `tdcli-w277b-tc185.tdcli` and `t245_tc184_owner_fresh_history.tdcli`. Full table: `docs/review/tdcli-finding-renames.md`.
+
+## Sweep 10 (row 265, worker w286a, 2026-12-28)
+
+No new command. New script `c229_cross_cell_forwarded_admin_calls` (a member of cell 2 and an admin of cell 1 run the same 27-step block of admin calls on two supergroups and a channel of cell 1: the 31 calls that fix round 10 part C forwards to the home
+cell; run with `TDCLI_XPOLLS=1 HORN_NODE_FRESH_RESET_GUARD_SECS=0 HORN_NODE_CELLS_FORWARD_SEARCH=1 tests/run_cells.sh`). Script and runner fixes: `t237` (TC-127), `t264` (TC-128), `run.sh` and `run_cells.sh` kill the watchdog's `sleep` (TC-129),
+`c229` album caption and capture (TC-130). `FINDINGS.md` has the table TC-127 to TC-130 (all client, FIXED). The sweep found no open server bug of medium or higher severity. Counts: 229 scripts (220 single node, 9 two-cell), 244 commands.
+
+Status of the findings, 2026-12-31 (row 291): `FINDINGS.md` and `FINDINGS-6b.md` follow the Horn decision rows (TC-1 to TC-143: FIXED or CLIENT FIXED where a fix is on main, BY DESIGN, ACCEPTED, SKIPPED; no id is open as a server bug). The two-cell scripts are `tests/c221` to `tests/c229` (run `tests/run_cells.sh tests/cNNN_*.tdcli`; not part of `run_all.sh`).
+
+## Row 291 (2026-12-31, worker w323a)
+
+Statuses of `FINDINGS.md` and `FINDINGS-6b.md` brought up to the Horn decision rows; sweep 10 section added (TC-127 to TC-130). `t163` follows row 236 (the reply to a message of another chat is sent; a wrong quote offset gives `QUOTE_TEXT_INVALID`; TDLib drops an unreadable target itself, TC-146). `c229` has the calls of row 281 parts 1, 1b and 2 (forwards, the callback answer of a bot of cell 1, an inline result of a bot of cell 2, typing, the action bar, a spam report, the owner transfer). `c227` waits for the `FAILED sent` line (TC-145). `t163`, `t234`, `t238`, `t242`, `c227` and `c229` were run against a node built from Horn main and passed. New findings: TC-144 (server: an album of a member of cell 2 into a supergroup of cell 1 fails with `FILE_ID_INVALID`), TC-145, TC-146. The ids now run TC-1 to TC-146.
+

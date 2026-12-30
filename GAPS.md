@@ -240,3 +240,11 @@ reason in `docs/review/tdcli-coverage.md` of the Horn tree. No TDLib request wit
 Sweep 6A (area A) drove all commands of its area with new edge cases and found TC-81 to TC-88; sweep 6B (area B) found TC-131 to TC-143
 (`FINDINGS-6b.md`). Native methods in the node call log: 333 of 378 (45 never called, reasons in `docs/review/tdcli-coverage.md`).
 Counts: 186 scripts plus 2 two-cell scripts, 244 commands.
+
+## Sweep 10 (2026-12-28): no new gap
+
+No new command and no TDLib request without a command was found. `c229` drives 31 calls that a member of another cell makes on a channel of the home cell (see `README.md`); the 9 forwarded methods that TDLib 1.8.68 does not send
+(`deleteParticipantReactions`, `getMessageEditData`, `getExtendedMedia`, `editChatParticipantRank`, `saveDefaultSendAs`, `getSendAs`, `getFutureChatCreatorAfterLeave`, `readDiscussion`, `getUnreadPollVotes`) have no client path and stay covered by the Rust test `w285a` of Horn.
+Counts: 229 scripts, 244 commands, 143 findings (TC-1 to TC-143; TC-127 to TC-130 are sweep 10; the counts above that stop at TC-80 are the sweep 5 figures).
+
+Row 291 (2026-12-31): no new command; `c229` and `t163` lines only (see `README.md`). Findings TC-1 to TC-146.

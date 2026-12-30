@@ -8,9 +8,11 @@
 account B +6570022902 --first Bob
 cell b
 account C +6570022903 --first Cy
+account D +6570022904 --first Dan
 cell a
 as B me > BID
 as C me > CID
+as D me > DID
 me > AID
 open +6570022902
 open +6570022903
@@ -57,7 +59,7 @@ as C unpin $SG $XCPM
 as C pin $SG $XCPM
 as C unpinall $SG
 as C pinned $SG
-echo --- C: album
+echo --- C: album (2026-12-31, row 291: the two photos of C of cell 2 FAIL with 400 FILE_ID_INVALID on a supergroup of cell 1, B of cell 1 sends them; a finding, no assert: the script does not check the album)
 as C album $SG tests/data/pic1.png tests/data/pic2.png --caption "album C 229"
 sleep 2
 as C history $SG 3
@@ -243,6 +245,110 @@ as C report $SG $RP229 spam
 as C expect reported
 as B report $SG $RP229 spam
 as B expect reported
+
+echo --- row 281 parts 1, 1b and 2 (TCF16-1, TCF16-2, TCF16-5, TCF17-3, TCF18-1, TCF18-3, TCF18-4): C and D are members of cell 2, the supergroup is homed in cell 1
+as C open +6570022904
+as D open +6570022903
+as D open +6570022901
+as D setusername c229dan
+as D channel join @c229sg
+sleep 3
+channel promote $SG $DID all
+sleep 2
+as D open $SG
+echo --- C: forward a message of the supergroup of cell 1 to Saved Messages and to D of cell 2
+send $SG forward source 229 > FSC
+as C expect -t 15 forward source 229
+as C capture XFS message
+as C forward $SG $CID $XFS
+sleep 2
+as C history $CID 3
+as C expect forward source 229
+as C forward $SG $DID $XFS
+as D expect -t 20 forward source 229
+echo --- C: forward a message of a chat of cell 2 into the supergroup of cell 1
+as C send $DID from C of cell 2 into cell 1 229 > FCD
+as D expect -t 15 from C of cell 2 into cell 1 229
+as C capture XCD message
+as C forward $DID $SG $XCD
+sleep 2
+expect -t 20 from C of cell 2 into cell 1 229
+as D history $SG 3
+as D expect from C of cell 2 into cell 1 229
+echo --- a bot of cell 1 with a keyboard in the supergroup: C of cell 2 presses a button and reads the answer (getBotCallbackAnswer)
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli C229 Bot
+wait choose a username 15
+send @BotFather tdclic229bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+account bot --bot-token $TOKEN
+as bot me > BOTID
+open @tdclic229bot
+group add $SG $BOTID
+channel promote $SG $BOTID delete pin
+sleep 2
+send $SG first message for the bot 229
+as bot wait first message for the bot 229 20
+as bot send $SG --kb Plus=plus,Minus=minus Counter: 0 229 > BKB
+as bot expect sent: message id
+as C expect -t 20 Counter: 0 229
+as C capture CKM message
+as C capture CKC chat
+as C keyboard $CKC $CKM
+as C expect [0] row 1 callback "Plus" data=plus
+as C press $CKC $CKM 0 &
+as bot wait callback-query 20
+as bot capture Q1 query
+as bot answercb $Q1 answer for C of cell 2 229
+as C wait answer: 20
+as C expect re answer: (toast|alert) "answer for C of cell 2 229"
+echo --- C asks a bot of its own cell (inline mode on) and sends the chosen result into the supergroup of cell 1 (sendInlineBotResult)
+as C send @BotFather /newbot
+as C wait choose a name 15
+as C send @BotFather Tdcli C229 Inline
+as C wait choose a username 15
+as C send @BotFather tdclic229inbot
+as C wait Use this token 15
+as C capture TOKEN2 re \d{4,}:[A-Za-z0-9_-]{35}
+as C send @BotFather /setinline @tdclic229inbot
+as C wait placeholder 15
+as C send @BotFather Search 229
+as C wait Success 15
+cell b
+account cbot --bot-token $TOKEN2
+cell a
+as cbot me > CBOTID
+as C open @tdclic229inbot
+as C inline @tdclic229inbot $SG hello &
+as cbot wait inline-query 20
+as cbot capture QI query
+as cbot answerinline $QI --cache 60 res229 "Result 229" "inline text of the bot of cell 2 229"
+as C wait inline query id= 20
+as C capture IQ query
+as C expect re inline query id=\S+: 1 result
+as C sendinline $SG $IQ res229
+as C expect sent: message id
+expect -t 20 inline text of the bot of cell 2 229
+as D expect -t 20 inline text of the bot of cell 2 229
+echo --- C and D: typing in the supergroup, closing the bar, a spam report of the chat (setTyping, hidePeerSettingsBar, reportSpam)
+as C typing $SG
+as D typing $SG
+as C hidebar $SG
+as D hidebar $SG
+as C report $SG spam
+as D report $SG spam
+echo --- D: the owner transfer of the supergroup (editChatCreator): D is an administrator, not the creator, with a password of its own; the success path needs a session older than a day (TC-19)
+as D password set pw229 hint
+as D channel canowner
+as D channel transfer $SG $AID --password pw229
+as D expect re error
+as D channel transfer $SG $AID --password wrong229
+as D expect re error
+echo --- A, in cell 1, the same refusals
+channel transfer $SG $BID --password nothing
+expect re error|PASSWORD_MISSING
 
 echo --- fresh device of C
 account C2 +6570022903

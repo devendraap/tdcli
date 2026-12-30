@@ -210,7 +210,7 @@ topic list $FG
 as B topic list $FG
 as D topic list $FG
 as D send $FG --topic $FT2 into a closed topic 227
-as D expect re error|failed
+as D expect re FAILED sent|error|failed
 as C topic reopen $FG $FT2
 as C topic del $FG $FT3
 sleep 3
