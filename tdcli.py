@@ -8534,14 +8534,42 @@ def rich_block(spec):
             {"@type": "inputPageBlockListItem", "has_checkbox": False, "is_checked": False,
              "value": i + 1 if head == "olist" else 0, "type": "1" if head == "olist" else "",
              "blocks": [{"@type": "inputPageBlockParagraph", "text": rich_text(x)}]} for i, x in enumerate(body.split("|"))]}
-    raise ValueError("unknown block %r (h1 h2 h3 p pre pre.LANG footer quote list olist div json)" % head)
+    if head in RICH_MEDIA:     # row 287: a media block, the file uploaded with the message
+        path, _, cap = body.partition("|")
+        return rich_media_block(head, path, cap)
+    if head in ("collage", "slideshow"):     # photos only: collage:P1|P2|P3
+        return {"@type": "inputPageBlockCollage" if head == "collage" else "inputPageBlockSlideshow",
+                "blocks": [rich_media_block("photo", x, "") for x in body.split("|")], "caption": None}
+    raise ValueError("unknown block %r (h1 h2 h3 p pre pre.LANG footer quote list olist div photo video audio document collage slideshow json)" % head)
+
+
+RICH_MEDIA = {"photo": ("inputPageBlockPhoto", "photo"), "video": ("inputPageBlockVideo", "video"),
+              "audio": ("inputPageBlockAudio", "audio"), "document": ("inputPageBlockDocument", "document")}
+
+
+def rich_media_block(kind, path, cap):
+    """photo:PATH[|CAPTION], video:, audio:, document: (a file of this machine, uploaded by TDLib with the message; `#ID` is a file TDLib already holds)."""
+    if path.startswith("#") and path[1:].isdigit():     # a file TDLib already has on the server (a file id from `richtext`): an edit can keep it
+        f = {"@type": "inputFileId", "id": int(path[1:])}
+        c = {"photo": {"@type": "inputPhoto", "photo": f, "width": 0, "height": 0},
+             "video": {"@type": "inputVideo", "video": f, "duration": 0, "width": 0, "height": 0},
+             "audio": {"@type": "inputAudio", "audio": f}, "document": {"@type": "inputDocument", "document": f}}
+    else:
+        c = media_content("document" if kind == "document" else kind, path, None, {})
+    if c is None:
+        raise ValueError("no such file: " + path)
+    b = {"@type": RICH_MEDIA[kind][0], RICH_MEDIA[kind][1]: c[RICH_MEDIA[kind][1]],
+         "caption": {"@type": "pageBlockCaption", "text": rich_text(cap), "credit": None} if cap else None}
+    if kind in ("photo", "video"):
+        b["has_spoiler"] = False
+    return b
 
 
 RICH_SPEC = {"--rtl": 0, "--auto": 0, "--silent": 0, "--protect": 0, "--reply": 1, "--quote": 1, "--quotepos": 1,
              "--topic": 1, "--keepdraft": 0}
 RICH_USAGE = ("usage: rich CHAT [--rtl] [--auto] [--silent] [--protect] [--reply [SRCCHAT:]MSGID] BLOCK...   |   "
               "rich edit CHAT MSGID BLOCK...   |   rich draft CHAT [BLOCK...]   "
-              "(BLOCK: h1:T h2:T h3:T p:T pre:T pre.LANG:T footer:T quote:T[|CREDIT] list:A|B olist:A|B div json:{...})")
+              "(BLOCK: h1:T h2:T h3:T p:T pre:T pre.LANG:T footer:T quote:T[|CREDIT] list:A|B olist:A|B div photo:PATH[|CAPTION] video: audio: document: collage:P1|P2 slideshow:P1|P2 json:{...})")
 
 
 def rich_content(words, o):
@@ -8607,6 +8635,30 @@ def rich_plain(o):
     return ""
 
 
+def rich_media_info(b):
+    """` {photo WxH file=ID size=N remote=RID}`-style tail of a media block (row 287): the file ids to download, one `{...}` per object, nested blocks too."""
+    t = b.get("@type", "")
+    if t in ("pageBlockCollage", "pageBlockSlideshow"):
+        return "".join(rich_media_info(x) for x in b.get("page_blocks", b.get("blocks", [])))
+    if t == "pageBlockCover":
+        return rich_media_info(b.get("cover") or {})
+    pairs = {"pageBlockPhoto": "photo", "pageBlockVideo": "video", "pageBlockAudio": "audio", "pageBlockDocument": "document",
+             "pageBlockAnimation": "animation"}
+    k = pairs.get(t)
+    if not k or not isinstance(b.get(k), dict):
+        return ""
+    o = b[k]
+    if k == "photo":
+        sz = [x for x in o.get("sizes", []) if isinstance(x, dict) and x.get("photo")]
+        if not sz:
+            return " {photo no sizes}"
+        big = max(sz, key=lambda x: x.get("width", 0) * x.get("height", 0))
+        f, desc = big["photo"], "photo %dx%d" % (big.get("width", 0), big.get("height", 0))
+    else:
+        f, desc = o.get(k) or {}, "%s %s" % (k, o.get("file_name", "")) if k == "document" else k
+    return " {%s file=%s size=%s remote=%s}" % (desc, f.get("id"), f.get("size"), (f.get("remote") or {}).get("id", ""))
+
+
 def cmd_richtext(rest):
     """richtext CHAT MSGID: the blocks of a rich message, one line each: `[N] BLOCKTYPE: plain text`, then `N block(s)` and rtl/full flags."""
     p = rest.split()
@@ -8623,7 +8675,7 @@ def cmd_richtext(rest):
         return out("not a rich message: %s" % c.get("@type"))
     blocks = (c.get("message") or {}).get("blocks") or []
     for i, b in enumerate(blocks):
-        out("  [%d] %s: %s" % (i, b.get("@type", "")[len("pageBlock"):], rich_plain(b)))
+        out("  [%d] %s: %s%s" % (i, b.get("@type", "")[len("pageBlock"):], rich_plain(b), rich_media_info(b)))
     out("%d block(s)%s%s" % (len(blocks), ", rtl" if (c["message"].get("is_rtl")) else "",
                               ", full" if c["message"].get("is_full") else ""))
 
@@ -8722,9 +8774,9 @@ def cmd_answermedia(rest):
 COMMANDS["answermedia"] = cmd_answermedia
 HELP.update({
     "rich": ("rich CHAT BLOCK... | rich edit CHAT MSGID BLOCK... | rich draft CHAT [BLOCK...]",
-             "a rich message of blocks (h1: h2: h3: p: pre: pre.LANG: footer: quote: list: olist: div json:); options --rtl --auto --silent --protect "
+             "a rich message of blocks (h1: h2: h3: p: pre: pre.LANG: footer: quote: list: olist: div photo:PATH[|CAPTION] video: audio: document: collage:P1|P2 slideshow:P1|P2 json:); options --rtl --auto --silent --protect "
              "--reply [SRCCHAT:]MSGID --topic ID; `sent rich: message id N`"),
-    "richtext": ("richtext CHAT MSGID", "the blocks of a rich message as plain text, one line each"),
+    "richtext": ("richtext CHAT MSGID", "the blocks of a rich message as plain text, one line each; a media block ends with {photo WxH file=ID size=N remote=ID} (download ID)"),
     "answermedia": ("answermedia QUERYID [--cache S] [--personal] [--next OFF] [--caption TEXT] KIND ID ARG... [+ KIND ID ARG...]",
                     "bot account: answer an inline query with photo, file, gif, video, audio, voice, sticker (remote file ids), geo, venue or contact results"),
 })

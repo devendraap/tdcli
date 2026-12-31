@@ -1,0 +1,92 @@
+# phone: +6570031901
+# timeout: 420
+# Row 287 TDLib flow, edits of a rich message with media (RMI-15 the same resolution on an edit, RMI-17 swap of the holds): A sends a rich message with a photo and a document; B reads it.
+# (a) an edit that KEEPS the photo and the document (`photo:#ID`, a file TDLib already holds) and changes the text: B sees the new text and the same objects, still downloadable; (b) an edit that
+# drops the document; (c) an edit that swaps the photo for the photo of another message of A; (d) an edit that drops all media; (e) an edit that brings a photo into a text-only rich message;
+# (f) an edit with a new LOCAL file (TDLib uploads it first); (g) a text edit (`edit`) makes the message plain; (f2, last) the photo that an edit dropped is refused with a stale reference
+# (FILE_REFERENCE_0_EXPIRED, its source was the message that no longer names it; TDLib has no reload for it and the command times out after 25 s: by design, RMI-15).
+account B +6570031902 --first Bob
+as B me > BID
+me > AID
+send +6570031902 hi
+as B wait hi 10
+as B capture BC chat
+echo --- 0: the message with a photo and a document, and a second photo in another message
+rich $BID "p:original text" "photo:tests/data/pic3.jpg|orig photo" "document:tests/data/note.txt|orig note" > R1
+expect re sent rich: message id \d+
+sleep 2
+as B history $BC 1
+as B capture BM1 re chat=$BC id=(\d+) .*<messageRichMessage>
+rich $BID "photo:tests/data/pic2.png|second photo" > R2
+expect re sent rich: message id \d+
+richtext $BID $R1
+capture PF re \[1\] Photo.* file=(\d+)
+capture DF re \[2\] Document.* file=(\d+)
+richtext $BID $R2
+capture PF2 re \[0\] Photo.* file=(\d+)
+echo --- a: keep the photo and the document, change the text
+rich edit $BID $R1 "p:edited text" "photo:#$PF|orig photo" "document:#$DF|orig note"
+expect re edited: message id
+sleep 2
+as B richtext $BC $BM1
+as B expect re \[0\] Paragraph: edited text
+as B expect re \[1\] Photo: orig photo \{photo 64x48 file=\d+
+as B expect re \[2\] Document: orig note \{document note.txt file=\d+
+as B capture BKP re \[1\] Photo.* file=(\d+)
+as B download $BKP
+as B expect downloaded:
+richtext $BID $R1
+expect re \[0\] Paragraph: edited text
+expect re \[1\] Photo: orig photo
+echo --- b: drop the document, keep the photo
+rich edit $BID $R1 "p:photo only" "photo:#$PF"
+expect re edited: message id
+sleep 2
+as B richtext $BC $BM1
+as B expect re \[0\] Paragraph: photo only
+as B expect re \[1\] Photo:  \{photo 64x48
+as B expect 2 block(s)
+as B expect not Document
+echo --- c: replace the photo by the photo of the second message (another object)
+rich edit $BID $R1 "p:other photo" "photo:#$PF2|second photo"
+expect re edited: message id
+sleep 2
+as B richtext $BC $BM1
+as B expect re \[1\] Photo: second photo \{photo 64x48
+as B capture BSP re \[1\] Photo.* file=(\d+)
+as B download $BSP
+as B expect downloaded:
+echo --- d: drop all media (text only rich message)
+rich edit $BID $R1 "p:no media left"
+expect re edited: message id
+sleep 2
+as B richtext $BC $BM1
+as B expect re \[0\] Paragraph: no media left
+as B expect 1 block(s)
+as B expect not Photo
+echo --- e: bring media into a text-only rich message again
+rich edit $BID $R1 "p:media again" "photo:#$PF2|back"
+expect re edited: message id
+sleep 2
+as B richtext $BC $BM1
+as B expect re \[1\] Photo: back \{photo 64x48 file=\d+
+echo --- f: an edit with a NEW local file (TDLib uploads it, messages.uploadMedia, then edits with the object)
+rich edit $BID $R1 "p:new file" "photo:tests/data/pic1.png|new"
+expect re edited: message id
+sleep 2
+as B richtext $BC $BM1
+as B expect re \[1\] Photo: new \{photo 64x48 file=\d+
+as B capture BNP re \[1\] Photo.* file=(\d+)
+as B download $BNP
+as B expect downloaded:
+echo --- g: a text edit makes the message plain
+edit $BID $R1 plain text now
+sleep 2
+as B message $BC $BM1 --json
+as B expect messageText
+as B expect plain text now
+as B expect not pageBlockPhoto
+echo --- f2: the object of a block that an earlier edit dropped is not valid any more (its reference had the message as its source): the server answers FILE_REFERENCE_0_EXPIRED
+rich edit $BID $R1 "p:the dropped photo again" "photo:#$PF|stale"
+calls error:FILE_REFERENCE_0_EXPIRED
+expect re error:FILE_REFERENCE_0_EXPIRED: [1-9] call

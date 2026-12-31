@@ -1,0 +1,102 @@
+# phone: +6570032101
+# timeout: 420
+# Row 287 TDLib flow, groups (RMI-16 the viewer's own objects in every copy, RMI-18 the copy in a channel log): A sends a rich message with a photo and a document into a basic
+# group, a supergroup and a channel; B (a member, never the sender) reads each copy as pushed and as fetched, and downloads the photo; B2 is a second device that was logged in during the sends (a push
+# too); B3 signs in after the sends and reads each copy from the server only (history). The server fills the objects in a history; a push to a member of a supergroup or a channel carried
+# `photoEmpty` (the evidence of the TDLib log, see FINDINGS TC-148).
+account B +6570032102 --first Bob
+account B2 +6570032102
+as B me > BID
+me > AID
+send +6570032102 hi
+as B wait hi 10
+echo --- 1: a basic group
+group new Rg321 $BID > G
+expect group chat
+as B wait * group created 10
+rich $G "p:basic group body" "photo:tests/data/pic3.jpg|group photo" "document:tests/data/note.txt|group note" > R1
+expect re sent rich: message id \d+
+sleep 2
+as B history $G 1
+as B capture B1 re chat=$G id=(\d+) .*<messageRichMessage>
+as B richtext $G $B1
+as B expect re \[1\] Photo: group photo \{photo 64x48 file=\d+
+as B expect re \[2\] Document: group note \{document note.txt file=\d+
+as B capture BP1 re \[1\] Photo.* file=(\d+)
+as B download $BP1
+as B expect downloaded:
+as B2 chats
+as B2 history $G 1
+as B2 capture B2G re chat=$G id=(\d+) .*<messageRichMessage>
+as B2 richtext $G $B2G
+as B2 expect re \[1\] Photo: group photo \{photo 64x48 file=\d+
+echo --- 2: a supergroup
+supergroup new Rs321 > SG
+group add $SG $BID
+rich $SG "p:supergroup body" "photo:tests/data/pic3.jpg|supergroup photo" "document:tests/data/note.txt|supergroup note" > R2
+expect re sent rich: message id \d+
+sleep 2
+as B history $SG 1
+as B capture B2 re chat=$SG id=(\d+) .*<messageRichMessage>
+as B richtext $SG $B2
+as B expect re \[1\] Photo: supergroup photo \{photo 64x48 file=\d+
+as B expect re \[2\] Document: supergroup note \{document note.txt file=\d+
+as B capture BP2 re \[1\] Photo.* file=(\d+)
+as B download $BP2
+as B expect downloaded:
+as B2 history $SG 1
+as B2 capture B2S re chat=$SG id=(\d+) .*<messageRichMessage>
+as B2 richtext $SG $B2S
+as B2 expect re \[1\] Photo: supergroup photo \{photo 64x48 file=\d+
+as B2 expect re \[2\] Document: supergroup note \{document note.txt file=\d+
+echo --- 3: a channel
+channel new Rc321 > CH
+channel username $CH rc321pub
+as B channel join @rc321pub
+rich $CH "p:channel body" "photo:tests/data/pic3.jpg|channel photo" "document:tests/data/note.txt|channel note" > R3
+expect re sent rich: message id \d+
+sleep 2
+as B history $CH 1
+as B capture B3 re chat=$CH id=(\d+) .*<messageRichMessage>
+as B richtext $CH $B3
+as B expect re \[1\] Photo: channel photo \{photo 64x48 file=\d+
+as B expect re \[2\] Document: channel note \{document note.txt file=\d+
+as B capture BP3 re \[1\] Photo.* file=(\d+)
+as B download $BP3
+as B expect downloaded:
+as B message $CH $B3 --json
+as B expect pageBlockPhoto
+as B2 history $CH 1
+as B2 capture B2C re chat=$CH id=(\d+) .*<messageRichMessage>
+as B2 richtext $CH $B2C
+as B2 expect re \[1\] Photo: channel photo \{photo 64x48 file=\d+
+as B2 expect re \[2\] Document: channel note \{document note.txt file=\d+
+echo --- 4: a device of B that signs in AFTER the sends reads each copy from the server (history), not from a push
+account B3 +6570032102
+as B3 chats
+as B3 history $G 1
+as B3 capture B3G re chat=$G id=(\d+) .*<messageRichMessage>
+as B3 richtext $G $B3G
+as B3 expect re \[1\] Photo: group photo \{photo 64x48 file=\d+
+as B3 history $SG 1
+as B3 capture B3S re chat=$SG id=(\d+) .*<messageRichMessage>
+as B3 richtext $SG $B3S
+as B3 expect re \[1\] Photo: supergroup photo \{photo 64x48 file=\d+
+as B3 expect re \[2\] Document: supergroup note \{document note.txt file=\d+
+as B3 history $CH 1
+as B3 capture B3C re chat=$CH id=(\d+) .*<messageRichMessage>
+as B3 richtext $CH $B3C
+as B3 expect re \[1\] Photo: channel photo \{photo 64x48 file=\d+
+as B3 expect re \[2\] Document: channel note \{document note.txt file=\d+
+as B3 capture B3P re \[1\] Photo.* file=(\d+)
+as B3 download $B3P
+as B3 expect downloaded:
+echo --- 5: an EDIT of the supergroup message that keeps the photo: the pushed edit of B (logged in all the time)
+richtext $SG $R2
+capture SPF re \[1\] Photo.* file=(\d+)
+rich edit $SG $R2 "p:supergroup body edited" "photo:#$SPF|supergroup photo"
+expect re edited: message id
+sleep 3
+as B richtext $SG $B2
+as B expect re \[0\] Paragraph: supergroup body edited
+as B expect re \[1\] Photo: supergroup photo \{photo 64x48 file=\d+

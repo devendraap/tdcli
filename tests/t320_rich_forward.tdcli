@@ -1,0 +1,175 @@
+# phone: +6570032001
+# timeout: 600
+# Row 288 TDLib flow (a forward keeps the rich body, RMI-22; replaces RMI-7 that made a forward plain text): a rich message with a photo, a document and text is forwarded
+# by B from his chat with A to C (a private chat), as a copy (`--copy`, no header), into a basic group, a supergroup and a channel, and to Saved Messages; each receiver reads the
+# SAME blocks (messageRichMessage, not messageText), the forward header only where it should be, and downloads the photo with his own file. The automatic forward of a channel post
+# (a rich message with a photo) into its discussion group keeps the body too. A rich message without media is forwarded the same way (the case of t302 section 4, now rich).
+account B +6570032002 --first Bob
+account C +6570032003 --first Cy
+as B me > BID
+as C me > CID
+me > AID
+send +6570032002 hi
+as B wait hi 10
+as B capture BC chat
+send +6570032003 hi cy
+as C wait hi cy 10
+echo --- 0: the source message A to B (photo, document, text, a plain rich one)
+rich $BID "h1:Fwd source" "photo:tests/data/pic3.jpg|fwd caption" "document:tests/data/note.txt|fwd note" "p:fwd tail" > R1
+expect re sent rich: message id \d+
+as B wait <messageRichMessage> 15
+as B capture BM1 re chat=$BC id=(\d+) .*<messageRichMessage>
+rich $BID "p:plain rich one" "list:x|y" > R2
+sleep 2
+as B history $BC 1
+as B capture BM2 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B open +6570032003
+as B capture BCC chat
+echo --- 1: B forwards the media message to C (private chat, with header)
+as B forward $BC $BCC $BM1
+as B expect forwarded:
+as C wait <messageRichMessage> 20
+as C capture CCH chat
+as C capture CF1 re chat=$CCH id=(\d+) .*<messageRichMessage>
+as C richtext $CCH $CF1
+as C expect re \[0\] SectionHeading: Fwd source
+as C expect re \[1\] Photo: fwd caption \{photo 64x48 file=\d+
+as C expect re \[2\] Document: fwd note \{document note.txt file=\d+
+as C expect re \[3\] Paragraph: fwd tail
+as C expect 4 block(s)
+as C message $CCH $CF1 --json
+as C expect messageRichMessage
+as C expect forward_info
+as C capture CPF re \[1\] Photo.* file=(\d+)
+as C download $CPF
+as C expect downloaded:
+as C capture CPP re downloaded: (\S+)
+as C capture CDF re \[2\] Document.* file=(\d+)
+as C download $CDF
+as C capture CDP re downloaded: (\S+)
+cmpfiles $CDP tests/data/note.txt
+expect files equal
+echo --- 2: B forwards the plain rich message (no media) to C
+as B forward $BC $BCC $BM2
+sleep 2
+as C history $CCH 1
+as C capture CF2 re chat=$CCH id=(\d+) .*<messageRichMessage>
+as C richtext $CCH $CF2
+as C expect re \[0\] Paragraph: plain rich one
+as C expect re \[1\] List: x
+as C expect 2 block(s)
+echo --- 3: a COPY (send_copy, no header): TDLib 1.8.68 cannot copy a rich message (its own copy of the content is not built), so forwardMessages answers [null] and sends nothing
+calls messages.forwardMessages > FW0
+as B call forwardMessages {"chat_id":$BCC,"from_chat_id":$BC,"message_ids":[$BM1],"send_copy":true,"remove_caption":false}
+as B expect null
+sleep 2
+calls messages.forwardMessages --since $FW0
+expect +0 since
+echo --- 4: Saved Messages of B
+as B forward $BC $BID $BM1
+sleep 2
+as B history $BID 3
+as B capture BSF re chat=\d+ id=(\d+) .*<messageRichMessage>
+as B richtext $BID $BSF
+as B expect 4 block(s)
+echo --- 5: into a basic group, a supergroup and a channel (B is the owner)
+as B group new Fwd320 $CID > BG
+as B expect group chat
+as B forward $BC $BG $BM1
+as B expect forwarded:
+as C wait <messageRichMessage> 20
+as B supergroup new FwdSg320 > BSG
+as B group add $BSG $CID
+as B forward $BC $BSG $BM1
+as B expect forwarded:
+as B channel new FwdCh320 > BCH
+as B forward $BC $BCH $BM1
+as B expect forwarded:
+sleep 2
+as B history $BG 2
+as B expect <messageRichMessage>
+as B history $BSG 2
+as B expect <messageRichMessage>
+as B history $BCH 2
+as B expect <messageRichMessage>
+as B capture BGM re chat=$BG id=(\d+) .*<messageRichMessage>
+as B richtext $BG $BGM
+as B expect re \[1\] Photo: fwd caption \{photo
+as B expect 4 block(s)
+as B history $BSG 1
+as B capture BSGM re chat=$BSG id=(\d+) .*<messageRichMessage>
+as B richtext $BSG $BSGM
+as B expect re \[1\] Photo: fwd caption \{photo 64x48 file=\d+
+as B expect re \[2\] Document: fwd note \{document note.txt file=\d+
+as B history $BCH 1
+as B capture BCHM re chat=$BCH id=(\d+) .*<messageRichMessage>
+as B richtext $BCH $BCHM
+as B expect re \[1\] Photo: fwd caption \{photo 64x48 file=\d+
+as B expect re \[2\] Document: fwd note \{document note.txt file=\d+
+echo --- 5b: C reads the copy in the basic group and in the supergroup
+as C history $BG 1
+as C capture CGM re chat=$BG id=(\d+) .*<messageRichMessage>
+as C richtext $BG $CGM
+as C expect re \[1\] Photo: fwd caption \{photo 64x48 file=\d+
+as C expect 4 block(s)
+as C history $BSG 1
+as C capture CSGM re chat=$BSG id=(\d+) .*<messageRichMessage>
+as C richtext $BSG $CSGM
+as C expect re \[1\] Photo: fwd caption \{photo 64x48 file=\d+
+as C capture CSPF re \[1\] Photo.* file=(\d+)
+as C download $CSPF
+as C expect downloaded:
+echo --- 6: the automatic forward of a channel post into its discussion group
+channel new News320 > CH
+channel username $CH news320pub
+supergroup new Disc320 > DG
+channel username $DG disc320pub
+discussion $CH $DG
+as B channel join @news320pub
+as B channel join @disc320pub
+rich $CH "p:a rich channel post" "photo:tests/data/pic1.png|post photo" > P1
+expect re sent rich: message id \d+
+sleep 3
+echo --- 6a: the post itself, read by A (the poster) and by B (a subscriber)
+richtext $CH $P1
+expect re \[1\] Photo: post photo \{photo 64x48 file=\d+
+as B history @news320pub 1
+as B capture BPM re chat=$CH id=(\d+) .*<messageRichMessage>
+as B richtext $CH $BPM
+as B expect re \[1\] Photo: post photo \{photo 64x48 file=\d+
+echo --- 6b: the copy in the discussion group
+as B history @disc320pub 5
+as B capture BDG chat
+as B capture BDM re chat=$BDG id=(\d+) .*<messageRichMessage>
+as B richtext $BDG $BDM
+as B expect re \[0\] Paragraph: a rich channel post
+as B expect re \[1\] Photo: post photo \{photo 64x48 file=\d+
+as B capture BDP re \[1\] Photo.* file=(\d+)
+as B download $BDP
+as B expect downloaded:
+as B message $BDG $BDM --json
+as B expect forward_info
+as B expect messageOriginChannel
+echo --- 7: late devices read the forwards from the server (history), which is the path that fills the objects of a supergroup and a channel (a push to a member does not, TC-148)
+account C3 +6570032003
+as C3 chats
+as C3 history $BSG 1
+as C3 capture C3S re chat=$BSG id=(\d+) .*<messageRichMessage>
+as C3 richtext $BSG $C3S
+as C3 expect re \[1\] Photo: fwd caption \{photo 64x48 file=\d+
+as C3 expect re \[2\] Document: fwd note \{document note.txt file=\d+
+as C3 expect 4 block(s)
+as C3 capture C3P re \[1\] Photo.* file=(\d+)
+as C3 download $C3P
+as C3 expect downloaded:
+account B3 +6570032002
+as B3 chats
+as B3 history @disc320pub 5
+as B3 capture B3D re chat=$BDG id=(\d+) .*<messageRichMessage>
+as B3 richtext $BDG $B3D
+as B3 expect re \[1\] Photo: post photo \{photo 64x48 file=\d+
+as B3 capture B3P re \[1\] Photo.* file=(\d+)
+as B3 download $B3P
+as B3 expect downloaded:
+as B3 message $BDG $B3D --json
+as B3 expect forward_info

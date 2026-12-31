@@ -1,0 +1,52 @@
+# phone: +6570032301
+# timeout: 600
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453
+# Row 288 TDLib flow, the COPY of a rich message (RMI-22: a copy, `drop_author`, keeps the body and shows no forward header): TDLib 1.8.68 cannot send a copy of a rich message itself
+# (`forwardMessages` with `send_copy` answers [null], see t320 step 3), so the copy is made by a bot over the Bot API (`copyMessage`, the forward-without-author path of the server). A writes
+# a rich message with a photo and a document to the bot; the bot copies it back into the same chat; A reads the same blocks with its own objects, downloads the photo and the document, and the copy
+# has no forward header.
+account B +6570032302 --first Bob
+as B me > BID
+me > AID
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Rich Copy
+wait choose a username 15
+send @BotFather tdcliricopy323bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+open @tdcliricopy323bot
+send @tdcliricopy323bot hi bot
+sleep 2
+echo --- 1: A writes a rich message with a photo and a document to the bot
+rich @tdcliricopy323bot "p:rich for the bot" "photo:tests/data/pic3.jpg|bot photo" "document:tests/data/note.txt|bot note" > R1
+expect re sent rich: message id \d+
+sleep 2
+botapi $TOKEN getUpdates {"timeout":0}
+expect re "ok":true
+capture UPD re .*"message_id":(\d+)
+echo --- 2: the bot copies it into the same chat
+botapi $TOKEN copyMessage {"chat_id":$AID,"from_chat_id":$AID,"message_id":$UPD}
+expect re "ok":true
+sleep 3
+history @tdcliricopy323bot 1
+capture AC re chat=(\d+) id=\d+ .*<messageRichMessage>
+capture ACM re chat=\d+ id=(\d+) .*<messageRichMessage>
+richtext $AC $ACM
+expect re \[0\] Paragraph: rich for the bot
+expect re \[1\] Photo: bot photo \{photo 64x48 file=\d+
+expect re \[2\] Document: bot note \{document note.txt file=\d+
+expect 3 block(s)
+capture CPF re \[1\] Photo.* file=(\d+)
+capture CDF re \[2\] Document.* file=(\d+)
+download $CPF
+expect downloaded:
+download $CDF
+expect downloaded:
+capture CDP re downloaded: (\S+)
+cmpfiles $CDP tests/data/note.txt
+expect files equal
+message $AC $ACM --json
+expect messageRichMessage
+expect not forward_info
+expect re "is_outgoing": false

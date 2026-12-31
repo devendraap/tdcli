@@ -1,0 +1,70 @@
+# phone: +6570031801
+# timeout: 600
+# Row 287 TDLib flow, limits and rights (RMI-14 the 50 media limit, RMI-18 the rights of a chat, RMI-19 a draft): a rich message names one uploaded photo in 50 blocks (accepted) and in 51 blocks
+# (refused, MESSAGE_TOO_LONG); a member of a supergroup who may not send photos is refused a rich message with a photo block (CHAT_SEND_PHOTOS_FORBIDDEN) and one with a document block
+# (CHAT_SEND_DOCS_FORBIDDEN) while a text-only rich message goes through; a draft with a photo block is refused by the server (MEDIA_INVALID of messages.saveDraft; TDLib keeps the draft locally). A file given by `photo:#ID` is a file TDLib already holds on the server (the id of
+# `richtext`), so the blocks name the object by id, access hash and file reference, the way the Media service resolves it.
+account B +6570031802 --first Bob
+as B me > BID
+me > AID
+send +6570031802 hi
+as B wait hi 10
+as B capture BC chat
+echo --- 1: one photo uploaded with a rich message; its file id is reused
+rich $BID "photo:tests/data/pic3.jpg|first" > R0
+expect re sent rich: message id \d+
+richtext $BID $R0
+capture PF re \[0\] Photo.* file=(\d+)
+echo --- 2: fifty uses of the object are accepted, fifty-one are not
+rich $BID photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF > R50
+expect re sent rich: message id \d+
+sleep 2
+as B history $BC 1
+as B capture B50 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B richtext $BC $B50
+as B expect 50 block(s)
+rich $BID photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF photo:#$PF
+expect re FAILED sent rich: message id \d+: 400 Message is too long
+calls error:MESSAGE_TOO_LONG
+expect error:MESSAGE_TOO_LONG: 1 call(s)
+echo --- 3: the rights of a supergroup (B may not send photos, then documents)
+supergroup new Rg318 > SG
+group add $SG $BID
+sleep 1
+as B history $SG 1
+echo --- 3a: photos off: B queues a rich message with a photo while offline, so TDLib has no way to know the new rights
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+channel restrict $SG $BID photos=off
+sleep 1
+as B nowait on
+as B rich $SG "p:no photo for B" "photo:tests/data/pic1.png|blocked"
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 4
+as B nowait off
+calls error:CHAT_SEND_PHOTOS_FORBIDDEN
+expect error:CHAT_SEND_PHOTOS_FORBIDDEN: 1 call(s)
+as B rich $SG "p:text only is allowed"
+as B expect re sent rich: message id \d+
+as B rich $SG "document:tests/data/note.txt|a document is allowed while photos are off"
+as B expect re sent rich: message id \d+
+echo --- 3b: documents off
+as B call setNetworkType {"type":{"@type":"networkTypeNone"}}
+channel restrict $SG $BID photos=on documents=off
+sleep 1
+as B nowait on
+as B rich $SG "document:tests/data/note.txt|blocked"
+as B call setNetworkType {"type":{"@type":"networkTypeOther"}}
+as B waitfor updateConnectionState 20
+sleep 4
+as B nowait off
+calls error:CHAT_SEND_DOCS_FORBIDDEN
+expect error:CHAT_SEND_DOCS_FORBIDDEN: 1 call(s)
+as B rich $SG "photo:tests/data/pic1.png|photos are allowed again"
+as B expect re sent rich: message id \d+
+echo --- 4: a draft with a photo block
+rich draft $BID "p:draft" "photo:tests/data/pic1.png"
+sleep 3
+calls error:MEDIA_INVALID
+expect error:MEDIA_INVALID: 1 call(s)
+rich draft $BID

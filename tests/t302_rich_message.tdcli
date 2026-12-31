@@ -3,7 +3,7 @@
 # Row 293 (row 244, RMI-1..12): rich message input through TDLib 1.8.68: `inputMessageRichMessage` with `richMessageSourceBlocks` (the layer 230 block form; HTML and
 # Markdown sources are for bots and Horn refuses them) in sendMessage (private chat, Saved Messages, basic group, supergroup, channel) and setChatDraftMessage
 # (`draftMessageContentInputRichMessage`). The switch (`MessagingConfig::rich_messages`) is ON by default: the node runs with no extra environment. B reads
-# the blocks from the push and from the server on a second device; a text edit makes the message plain; a forward is its plain text; the refusals carry the
+# the blocks from the push and from the server on a second device; a text edit makes the message plain; a forward keeps the rich body (row 288, RMI-22; it was plain text before); the refusals carry the
 # server's names (INPUT_CONSTRUCTOR_INVALID, MESSAGE_EMPTY); 500 blocks are taken, 501 are refused by TDLib itself (its option, the same number as Horn's).
 # The edit of a message INTO a rich body is t303 (TC-147).
 set RH {"@type":"inputMessageRichMessage","message":{"@type":"inputRichMessage","source":{"@type":"richMessageSourceBlocks","blocks":[
@@ -98,16 +98,21 @@ as B message $BC $BM1 --json
 as B expect messageText
 as B expect now plain text
 as B expect re "edit_date": [1-9]
-echo --- 4: a forward of a rich message arrives as its plain text
+echo --- 4: a forward of a rich message keeps the body (row 288, RMI-22)
 sendcontent $BID $RH{"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"to be forwarded"}}$RT > M3
 sleep 2
 as B capture BM3 re chat=$BC id=(\d+) .*<messageRichMessage>
 as B forward $BC $CID $BM3
-as C wait to be forwarded 15
+sleep 3
 as C capture CCH chat
-as C capture CF re chat=$CCH id=(\d+) .*to be forwarded
+as C history $CCH 1
+as C capture CF re chat=$CCH id=(\d+) .*<messageRichMessage>
+as C richtext $CCH $CF
+as C expect re \[0\] Paragraph: to be forwarded
+as C expect 1 block(s)
 as C message $CCH $CF --json
-as C expect messageText
+as C expect messageRichMessage
+as C expect forward_info
 as C expect to be forwarded
 echo --- 5: a draft with a rich body: the second device of A reads draftMessageContentRichMessage
 as A2 chats

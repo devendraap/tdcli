@@ -194,7 +194,7 @@ about 15 options and subcommands and 25 new update lines. Status as above.
 | replyToCallbackQueryWithEphemeralMessage and ephemeral media | row 248 | ephemeral.* | | skipped: kept out by the owner |
 | getPaymentForm, sendPaymentForm (buy paid media) | row 192 | payments.* | | skipped: payments out of scope |
 | createNewStickerSet and every sticker pack call | I-5 | messages.* | | skipped: not served |
-| inputMessageReplyToExternalMessage, inputFileRemote, inline media results, animated profile photos, bot hash 0, inputMessageRichMessage, the animation attribute | rows 236 to 244, 249 | | | waits for the Horn rows (run 2 of row 263) |
+| inputMessageReplyToExternalMessage, inputFileRemote, inline media results, animated profile photos, bot hash 0, inputMessageRichMessage, the animation attribute | rows 236 to 244, 249 | | | covered (run 2 of row 263, row 340 for the media blocks) |
 | cells, moves, visiting login, QR hop, polls across cells | rows 90 to 198, 219 to 223 | | | no client surface: the same requests work |
 
 ## Row 265 sweep 2 (2026-12-18): no new gaps in the command set
@@ -251,3 +251,4 @@ Row 291 (2026-12-31): no new command; `c229` and `t163` lines only (see `README.
 Row 293 (2026-12-31): `sendcontent` and `editcontent` (raw `InputMessageContent`); scripts `t300` to `t309`. Findings TC-1 to TC-147.
 Row 263 run 2 (2026-12-31): `rich`, `richtext`, `answermedia`, `--reply SRCCHAT:MSGID` and `--quote`, URLs in the `send*` commands, `--animation`/`--sticker` photos, `user:` buttons; scripts `t310` to `t316`. Findings TC-1 to TC-147 (none new).
 Row 294b (2026-12-31): no new command; TDLib check of Horn rows 294 and 295 (see `README.md`). Findings TC-1 to TC-147: TC-144 and TC-147 FIXED.
+Row 340 (2026-12-31): `rich` media blocks (`photo:`, `video:`, `audio:`, `document:`, `collage:`, `slideshow:`, `#ID`), `richtext` prints the files; scripts `t317` to `t323`, `c230`; `t302` forward section changed. Findings TC-1 to TC-151 (TC-148 to TC-151 new).

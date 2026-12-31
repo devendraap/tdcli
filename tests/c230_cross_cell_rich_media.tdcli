@@ -1,0 +1,106 @@
+# phone: +6570023001
+# timeout: 900
+# cell: a
+# Row 287 / 288 TDLib flow across two cells (RMI-17 the export of the objects of a rich body, RMI-22 a forward shipped with its body; run with tests/run_cells.sh): A and B live in cell 1, C in cell 2.
+# (1) A sends C a rich message with a photo and a document (Deliver): C reads the blocks and downloads both files, the document byte for byte; (2) A edits it keeping the photo and swapping the
+# document for nothing (ApplyEdit): C sees the new blocks; (3) B forwards A's rich message to C (a forward shipped to cell 2 with the body): C reads the same blocks and downloads the photo;
+# (4) C sends a rich photo to A (the other direction); (5) a public supergroup of cell 1 joined by C: a late device of C reads A's rich blocks from the server (the DOWNLOAD of a file of a cell-1 supergroup by a member of cell 2 fails for any photo, rich or not: TC-150).
+account B +6570023002 --first Bob
+cell b
+account C +6570023003 --first Cy
+cell a
+as B me > BID
+as C me > CID
+me > AID
+open +6570023002
+open +6570023003
+as C open +6570023001
+as B open +6570023003
+as B capture BCC chat
+echo --- 1: A sends C (cell 2) a rich message with a photo and a document
+rich $CID "p:to cell two" "photo:tests/data/pic3.jpg|cross photo" "document:tests/data/note.txt|cross note" > R1
+expect re sent rich: message id \d+
+sleep 3
+as C history $AID 1
+as C capture CCH chat
+as C capture C1 re chat=$CCH id=(\d+) .*<messageRichMessage>
+as C richtext $CCH $C1
+as C expect re \[1\] Photo: cross photo \{photo 64x48 file=\d+
+as C expect re \[2\] Document: cross note \{document note.txt file=\d+
+as C capture CP1 re \[1\] Photo.* file=(\d+)
+as C capture CD1 re \[2\] Document.* file=(\d+)
+as C download $CP1
+as C expect downloaded:
+as C download $CD1
+as C expect downloaded:
+as C capture CDP re downloaded: (\S+)
+cmpfiles $CDP tests/data/note.txt
+expect files equal
+echo --- 2: A edits it (keeps the photo, drops the document) and C sees the edit
+richtext $CID $R1
+capture APF re \[1\] Photo.* file=(\d+)
+rich edit $CID $R1 "p:edited for cell two" "photo:#$APF|cross photo"
+expect re edited: message id
+sleep 3
+as C richtext $CCH $C1
+as C expect re \[0\] Paragraph: edited for cell two
+as C expect re \[1\] Photo: cross photo \{photo 64x48 file=\d+
+as C expect 2 block(s)
+as C expect not Document
+as C capture CP1B re \[1\] Photo.* file=(\d+)
+as C download $CP1B
+as C expect downloaded:
+echo --- 3: B (cell 1) forwards a rich message with media to C (cell 2)
+rich $BID "p:to be forwarded across" "photo:tests/data/pic2.png|fwd photo" "document:tests/data/note.txt|fwd note" > R2
+expect re sent rich: message id \d+
+sleep 2
+as B history $AID 1
+as B capture BAC chat
+as B capture BM2 re chat=$BAC id=(\d+) .*<messageRichMessage>
+as B forward $BAC $BCC $BM2
+as B expect forwarded:
+sleep 3
+as C history $BID 1
+as C capture CBC chat
+as C capture C2 re chat=$CBC id=(\d+) .*<messageRichMessage>
+as C richtext $CBC $C2
+as C expect re \[0\] Paragraph: to be forwarded across
+as C expect re \[1\] Photo: fwd photo \{photo 64x48 file=\d+
+as C expect re \[2\] Document: fwd note \{document note.txt file=\d+
+as C message $CBC $C2 --json
+as C expect forward_info
+as C capture CP2 re \[1\] Photo.* file=(\d+)
+as C download $CP2
+as C expect downloaded:
+as C capture CD2 re \[2\] Document.* file=(\d+)
+as C download $CD2
+as C expect downloaded:
+as C capture CD2P re downloaded: (\S+)
+cmpfiles $CD2P tests/data/note.txt
+expect files equal
+echo --- 4: C (cell 2) sends A a rich photo
+as C rich $AID "p:from cell two" "photo:tests/data/pic1.png|back photo" "document:tests/data/note.txt|back note"
+as C expect re sent rich: message id \d+
+sleep 3
+history $CID 1
+capture A4 re chat=$CID id=(\d+) .*<messageRichMessage>
+richtext $CID $A4
+expect re \[1\] Photo: back photo \{photo 64x48 file=\d+
+expect re \[2\] Document: back note \{document note.txt file=\d+
+capture AP4 re \[1\] Photo.* file=(\d+)
+download $AP4
+expect downloaded:
+echo --- 5: a public supergroup of cell 1 that C (cell 2) joins: A sends a rich photo, a device of C that signs in afterwards reads it from the server (a push to a member carries photoEmpty, TC-148)
+supergroup new Mix230 > SG
+channel username $SG c230sg
+as C channel join @c230sg
+rich $SG "p:group body" "photo:tests/data/pic3.jpg|group photo" > R5
+expect re sent rich: message id \d+
+sleep 3
+account C2 +6570023003
+as C2 chats
+as C2 history @c230sg 1
+as C2 capture C5 re chat=(-?\d+) id=(\d+) .*<messageRichMessage>
+as C2 capture C5I re chat=-?\d+ id=(\d+) .*<messageRichMessage>
+as C2 richtext $C5 $C5I
+as C2 expect re \[1\] Photo: group photo \{photo 64x48 file=\d+

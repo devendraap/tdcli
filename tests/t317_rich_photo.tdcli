@@ -1,0 +1,72 @@
+# phone: +6570031701
+# timeout: 420
+# Row 287 TDLib flow (rich message with media, RMI-14..RMI-18, RMI-20): A sends a rich message of a heading, a photo block with a caption, a document block and a paragraph (the files are
+# uploaded by TDLib with the message); B (a second account, with its own copy) reads the blocks, downloads the photo and the document and compares the bytes; A reads his own copy; the
+# photo block of A carries his own file, B's carries B's (the two `remote=` ids differ); A's and B's download of the photo are the same bytes (TDLib re-encodes the upload, so they differ from the original file).
+account B +6570031702 --first Bob
+as B me > BID
+me > AID
+send +6570031702 hi
+as B wait hi 10
+as B capture BC chat
+echo --- 1: a photo block with a caption, a document block, text around them
+rich $BID "h1:Photo post" "photo:tests/data/pic3.jpg|a caption under the photo" "document:tests/data/note.txt|the note" "p:after the media" > R1
+expect re sent rich: message id \d+
+as B wait <messageRichMessage> 15
+as B capture BM1 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B richtext $BC $BM1
+as B expect re \[0\] SectionHeading: Photo post
+as B expect re \[1\] Photo: a caption under the photo \{photo 64x48 file=\d+
+as B expect re \[2\] Document: the note \{document note.txt file=\d+
+as B expect re \[3\] Paragraph: after the media
+as B expect 4 block(s)
+as B capture BPF re \[1\] Photo.* file=(\d+)
+as B capture BDF re \[2\] Document.* file=(\d+)
+echo --- 2: B downloads both files; the document equals the uploaded file byte for byte
+as B download $BPF
+as B expect downloaded:
+as B capture BPP re downloaded: (\S+)
+as B download $BDF
+as B expect downloaded:
+as B capture BDP re downloaded: (\S+)
+cmpfiles $BDP tests/data/note.txt
+expect files equal
+cmpfiles $BPP tests/data/pic3.jpg
+expect re files (equal|differ)
+echo --- 3: A reads his own copy (the same blocks, A's own file ids) and downloads the photo
+richtext $BID $R1
+expect re \[1\] Photo: a caption under the photo \{photo 64x48 file=\d+
+expect re \[2\] Document: the note \{document note.txt file=\d+
+capture APF re \[1\] Photo.* file=(\d+)
+download $APF
+expect downloaded:
+capture APP re downloaded: (\S+)
+cmpfiles $APP $BPP
+expect files equal
+echo --- 4: the message as TDLib stores it: messageRichMessage, no text, the viewer's photos
+as B message $BC $BM1 --json
+as B expect messageRichMessage
+as B expect pageBlockPhoto
+as B expect pageBlockDocument
+echo --- 5: a photo alone (no text, no caption)
+rich $BID "photo:tests/data/pic1.png" > R2
+expect re sent rich: message id \d+
+sleep 2
+as B history $BC 1
+as B capture BM2 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B richtext $BC $BM2
+as B expect re \[0\] Photo:  \{photo 64x48 file=\d+
+as B expect 1 block(s)
+echo --- 6: the same message in Saved Messages (A to himself) and a video-less collage of two photos
+rich $AID "p:to myself" "photo:tests/data/pic2.png|mine" > R3
+expect re sent rich: message id \d+
+sleep 2
+richtext $AID $R3
+expect re \[1\] Photo: mine \{photo
+rich $BID "collage:tests/data/pic1.png|tests/data/pic3.jpg" > R4
+expect re sent rich: message id \d+
+sleep 2
+as B history $BC 1
+as B capture BM4 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B richtext $BC $BM4
+as B expect re \[0\] Collage: +\{photo 64x48 file=\d+.*\{photo 64x48 file=\d+

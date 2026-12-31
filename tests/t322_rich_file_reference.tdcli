@@ -1,0 +1,96 @@
+# phone: +6570032201
+# node: HORN_NODE_FILEREF_TTL_SECS=5
+# timeout: 420
+# Row 287 TDLib flow, file references (RMI-16 a reference whose source is the viewer's own copy of the message, `media_source_readable` accepts an object the body names): the references of
+# the node live 5 s; the photo and the document of a rich message are downloaded by B after 8 s, in a private chat, a basic group, a supergroup and a channel (each with its own files, so TDLib cannot serve one from another's local copy). TDLib answers FILE_REFERENCE_EXPIRED by reloading
+# the source message and tries again; each download must succeed. `calls` shows which reload call the client made.
+account B +6570032202 --first Bob
+as B me > BID
+me > AID
+send +6570032202 hi
+as B wait hi 10
+as B capture BC chat
+group new Rf322g $BID > G
+expect group chat
+supergroup new Rf322 > SG
+group add $SG $BID
+channel new Rf322c > CH
+channel username $CH rf322pub
+as B channel join @rf322pub
+rich $BID "p:private" "photo:tests/data/pic3.jpg|ref photo" "document:tests/data/note.txt|ref note" > R1
+rich $G "p:basic group" "photo:tests/data/pic2.png|ref photo" "document:tests/data/one.bin|ref note" > R2
+rich $SG "p:supergroup" "photo:tests/data/pic1.png|ref photo" "document:tests/data/song.mp3|ref note" > R3
+rich $CH "p:channel" "photo:tests/data/pic4.png|ref photo" "document:tests/data/anim.gif|ref note" > R4
+sleep 2
+as B history $BC 1
+as B capture B1 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B richtext $BC $B1
+as B expect re \[1\] Photo: ref photo \{photo \d+x\d+ file=\d+
+as B expect re \[2\] Document: ref note \{document \S+ file=\d+
+as B capture BP1 re \[1\] Photo.* file=(\d+)
+as B capture BD1 re \[2\] Document.* file=(\d+)
+as B history $G 1
+as B capture B2 re chat=$G id=(\d+) .*<messageRichMessage>
+as B richtext $G $B2
+as B expect re \[1\] Photo: ref photo \{photo \d+x\d+ file=\d+
+as B expect re \[2\] Document: ref note \{document \S+ file=\d+
+as B capture BP2 re \[1\] Photo.* file=(\d+)
+as B capture BD2 re \[2\] Document.* file=(\d+)
+as B history $SG 1
+as B capture B3 re chat=$SG id=(\d+) .*<messageRichMessage>
+as B richtext $SG $B3
+as B expect re \[1\] Photo: ref photo \{photo \d+x\d+ file=\d+
+as B expect re \[2\] Document: ref note \{document \S+ file=\d+
+as B capture BP3 re \[1\] Photo.* file=(\d+)
+as B capture BD3 re \[2\] Document.* file=(\d+)
+as B history $CH 1
+as B capture B4 re chat=$CH id=(\d+) .*<messageRichMessage>
+as B richtext $CH $B4
+as B expect re \[1\] Photo: ref photo \{photo \d+x\d+ file=\d+
+as B expect re \[2\] Document: ref note \{document \S+ file=\d+
+as B capture BP4 re \[1\] Photo.* file=(\d+)
+as B capture BD4 re \[2\] Document.* file=(\d+)
+sleep 9
+echo --- the references are stale now: every download reloads its source and succeeds
+as B download $BP1
+as B expect downloaded:
+as B download $BD1
+as B expect downloaded:
+as B download $BP2
+as B expect downloaded:
+as B download $BD2
+as B expect downloaded:
+as B download $BP3
+as B expect downloaded:
+as B download $BD3
+as B expect downloaded:
+as B download $BP4
+as B expect downloaded:
+as B download $BD4
+as B expect downloaded:
+calls messages.getMessages
+echo --- a device of B that signs in later reads the supergroup and the channel copies from the server (a push to a member of those carries photoEmpty, TC-148), waits for the references to go stale, downloads
+account B3 +6570032202
+as B3 chats
+as B3 history $SG 1
+as B3 capture B3S re chat=$SG id=(\d+) .*<messageRichMessage>
+as B3 richtext $SG $B3S
+as B3 expect re \[1\] Photo: ref photo \{photo \d+x\d+ file=\d+
+as B3 capture B3SP re \[1\] Photo.* file=(\d+)
+as B3 capture B3SD re \[2\] Document.* file=(\d+)
+as B3 history $CH 1
+as B3 capture B3C re chat=$CH id=(\d+) .*<messageRichMessage>
+as B3 richtext $CH $B3C
+as B3 expect re \[1\] Photo: ref photo \{photo \d+x\d+ file=\d+
+as B3 capture B3CP re \[1\] Photo.* file=(\d+)
+as B3 capture B3CD re \[2\] Document.* file=(\d+)
+sleep 9
+as B3 download $B3SP
+as B3 expect downloaded:
+as B3 download $B3SD
+as B3 expect downloaded:
+as B3 download $B3CP
+as B3 expect downloaded:
+as B3 download $B3CD
+as B3 expect downloaded:
+calls channels.getMessages
