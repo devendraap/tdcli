@@ -1,0 +1,40 @@
+# phone: +6570031601
+# timeout: 400
+# Row 263 run 2 (row 249, MEDIA7-1; switch `[media] animation_guess` default ON): the server marks an MTProto upload of a SILENT MP4 (a video attribute with no `supports_streaming`, no round message) and of a GIF as an animation, so TDLib's animations
+# (no Animated attribute) are saved as GIFs. The commands: `sendanimation` of a silent MP4 and of a GIF arrive as messageAnimation (B and a fresh device of B); `sendvideo` (tdcli sets supports_streaming) of the same
+# silent MP4 and of an MP4 with audio arrive as messageVideo; the received animation is saved with `savedgifs add` and the saved list of a fresh device holds it.
+account B +6570031602 --first Bob
+account B2 +6570031602
+as B me > BID
+me > AID
+contact add +6570031602 Bob
+echo --- A sends four files to B
+sendanimation $BID tests/data/silent.mp4 silent as animation > M1
+expect re sent animation: message id
+sendanimation $BID tests/data/anim.gif gif as animation > M2
+sendvideo $BID tests/data/silent.mp4 silent as video > M3
+sendvideo $BID tests/data/audio.mp4 mp4 with audio as video > M4
+as B wait mp4 with audio as video 15
+as B history $AID 10
+as B expect re <Animation> silent as animation
+as B expect re <Animation> gif as animation
+as B expect re <Video> .*silent as video
+as B expect re <Video> .*mp4 with audio as video
+echo --- the fresh device of B reads the same from the server
+as B2 chats
+as B2 history $AID 10
+as B2 expect re <Animation> silent as animation
+as B2 expect re <Animation> gif as animation
+as B2 expect re <Video> .*silent as video
+as B2 expect re <Video> .*mp4 with audio as video
+echo --- B saves the animation; the saved list of the second device holds it
+as B capture BM re chat=\d+ id=(\d+) .*<Animation> silent as animation
+as B capture BCH chat
+as B message $BCH $BM --json
+as B capture BANF re "animation": \{\s+"@type": "file",\s+"id": (\d+),
+as B savedgifs add $BANF
+as B savedgifs
+as B expect 1 saved gif(s)
+sleep 2
+as B2 savedgifs
+as B2 expect 1 saved gif(s)

@@ -504,10 +504,9 @@ Phase 5:
 
 Row 263 (2026-12-17):
 
-* Cross-chat replies (`inputMessageReplyToExternalMessage`, row 236), photos and documents by URL (`inputFileRemote`, row 239),
-  inline results other than text (row 241), animated profile and chat photos (row 242), a bot's hash 0 (row 243) and the rich
-  message (`inputMessageRichMessage`, row 244): Horn has not built them yet (queue rows 236 to 244); they are the second run of
-  row 263, and so is the animation attribute (row 249, `sendanimation` of an mp4 without audio).
+* Cross-chat replies (row 236), photos and documents by URL (row 239), inline results other than text (row 241), animated profile and
+  chat photos (row 242), a bot's hash 0 (row 243), the rich message (row 244) and the animation attribute (row 249): Horn built them
+  after this run; the commands are in "Row 263 run 2" below.
 * Blocking the sender of a reply from the replies thread (`blockMessageSenderFromReplies`): `contacts.blockFromReplies` is Refused.
 * Replying to a callback query with an ephemeral message (`replyToCallbackQueryWithEphemeralMessage`), ephemeral media and user
   commands: row 248 keeps them out; `ephemeral send|edit|del` covers the text messages that are served.
@@ -600,4 +599,41 @@ New scripts, each run 3 of 3 on a node built from Horn main (`--features replay-
   Bot API with the eight cached `*_file_id` results; `t309` (row 239) media by URL over MTProto (`inputFileRemote`, user and bot). Node: `HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOT_API_LOCAL_PROFILE=1 HORN_NODE_MEDIA_REMOTE_URL=1`.
 
 Not run: `inputChatPhotoSticker` (needs a sticker set), the refusals of rows 236 (TC-146) and 241 that TDLib never sends, `rich_message_posting` and the rich HTML or Markdown sources (bots only, Horn refuses them).
+
+## Row 263 run 2 (2026-12-31, worker w330a): the commands for rows 236 to 244, 249 and 281
+
+Branch `row263b` of this repo (from `main` 7ecaad1). Existing outputs are unchanged. What a TDLib client can reach of those rows and the commands for it:
+
+| Row | Feature | Command |
+| --- | --- | --- |
+| 236 | reply to a message of ANOTHER chat, with a quote | `reply CHAT SRCCHAT:MSGID TEXT`, `send CHAT --reply SRCCHAT:MSGID TEXT`, the same `--reply` on every `send*` media command and `rich`, `draft CHAT --reply SRCCHAT:MSGID`; `--quote TEXT [--quotepos N]` names the quoted part (also in the same chat: `reply CHAT MSGID --quote TEXT --quotepos N`) |
+| 239 | media by URL (`inputFileRemote`) | every `send*` media command (`sendphoto`, `sendfile`, `sendvideo`, `sendanimation`, `sendaudio`, `sendvoice`, `sendsticker`), `album` and `editmedia` take an http(s) URL in place of PATH; a photo wants `--size WxH`, a video `--duration S --size WxH` (nothing local to read). The node needs `[media] remote_url` (env `HORN_NODE_MEDIA_REMOTE_URL=1`) |
+| 241, 289 | a bot answers an inline query with media, location, venue, contact | `answermedia QUERYID [--caption TEXT] KIND ID ARG... [+ KIND ID ARG...]` (bot account; KIND photo, file, gif, video, audio, voice, sticker by remote file id of an object the bot owns, geo, venue, contact); the user's `inline` and `sendinline` already listed and sent them |
+| 242, 285 | animated profile, chat and personal photos, sticker photos | `setphoto PATH --animation [--frame SECONDS]`, `chatphoto CHAT PATH --animation`, `channel photo CHAT PATH --animation`, `contact photo USER PATH --animation`; `--sticker SETID:STICKERID` or `--emojisticker CUSTOM_EMOJI_ID` with `--bg RRGGBB[,RRGGBB]` in place of PATH; `photos` shows `animation=FILE_ID main frame Ns` and `sticker=TYPE`. The node needs `[media] profile_video` (`HORN_NODE_MEDIA_PROFILE_VIDEO=1`) |
+| 244 | rich message | `rich CHAT BLOCK...`, `rich edit CHAT MSGID BLOCK...`, `rich draft CHAT [BLOCK...]`, `richtext CHAT MSGID` (the blocks as plain text); BLOCK is `h1:T h2:T h3:T p:T pre:T pre.LANG:T footer:T quote:T[|CREDIT] list:A|B olist:A|B div json:{InputPageBlock}` (a bare word is a paragraph); options `--rtl --auto --silent --protect --reply --topic --keepdraft`. `sendcontent` and `editcontent` (row 293) stay for any other content |
+| 238 (i) | inline button that opens a profile | `--kb 'Text=user:USER_ID'` (also `editmarkup`); `keyboard` already printed `user` buttons |
+| 249 | silent MP4 and GIF sent as animation | no new command: `sendanimation` of a silent MP4 or a GIF arrives as an animation, `sendvideo` as a video (script t316) |
+| 237, 238 (a to h), 240, 243, 281 | no new command | `poll --members-only --countries` and `setmenu --user` exist already; row 243 and 281 need no client command (a bot login by token and the two-cell scripts of `c229`); row 238 (a) to (h) have no TDLib request (see below) |
+
+New scripts, each run on a node built from the Horn tree of this run (`--features replay-srp,s3`), own database, `tests/run.sh`:
+
+* `t310` the reply options: `reply`, `send --reply`, `sendphoto --reply`, `draft --reply`, a quote in another chat and in the same chat, a wrong quote (`QUOTE_TEXT_INVALID`).
+* `t311` media by URL: photo, file, video, animation, audio, an album, `editmedia`, the refusals (`MEDIA_INVALID` for a page as a photo, `WEBPAGE_CURL_FAILED`), a non-http URL is read as a path. Node `HORN_NODE_MEDIA_REMOTE_URL=1`, serves `tests/data/web` on 8901.
+* `t312` animated profile photos by the commands: user, group, supergroup, channel, personal photo, the refusals, a sticker photo (a set sticker on a gradient, a custom emoji), `--suggest` (METHOD_INVALID). Node `HORN_NODE_MEDIA_PROFILE_VIDEO=1`.
+* `t313` rich messages by the commands: nine block kinds, Saved Messages, a reply, a draft read by a second device, the refusals, a text edit that makes the message plain.
+* `t314` `rich edit`: KNOWN FAILURE, TC-147 (row 295), the same server bug as `t303`; it expects the correct result.
+* `t315` `answermedia`: photo, file, geo, venue and contact results answered, listed, sent and received; a received photo is `FILE_ID_INVALID`; the `user:` button.
+* `t316` the animation guess: `sendanimation` of a silent MP4 and of a GIF are animations, `sendvideo` of the same MP4 and of an MP4 with audio are videos, on a second device too; the saved GIF list.
+
+Seen on the way (Horn behaviour, nothing changed there): a document by URL is sniffed by the node, so the 210-byte `song.mp3` sent with `sendaudio URL` arrives as a document, and a silent MP4 sent by URL as a video, not an animation (the guess of row 249 is for uploads);
+a profile button naming the bot itself is `BUTTON_USER_INVALID` (a user the bot knows works; the access-hash check is the open part of row 238 (i)); `suggestUserProfilePhoto` is `METHOD_INVALID` (row 242 did not build it).
+
+Not built, with the reason:
+
+* Voice and video note drafts (row 240): TDLib 1.8.68 keeps them local and never sends `saveDraft` for them; the row is closed as not applicable.
+* Rich messages from HTML or Markdown sources, media blocks (photo, video, audio, document, collage, slideshow), thinking, map and embed blocks (rows 244 and 241, refused by the server with `INPUT_CONSTRUCTOR_INVALID` or `MEDIA_INVALID`); `getRichMessage` is an empty stub. `rich` builds text blocks only; `rich json:` still sends any block, to meet the refusal.
+* The refusals of row 236 (`REPLY_MESSAGE_ID_INVALID`, `CHAT_FORWARDS_RESTRICTED`): TDLib drops a reply to a target the sender cannot read itself (TC-146), so the client never reaches them; the Rust tests hold them.
+* Game, invoice and rich-message inline results, `thumb` and `content` web documents of an inline result (row 241): refused by the node (`RESULT_TYPE_INVALID`).
+* Row 238 (e), (g), (h), (j): no "contact joined" notice exists; TDLib 1.8.68 has no request that unpins a Saved Messages topic or sends `video_timestamp` or `with_my_score`; the attached-stickers list is a Stub.
+* Row 237: a poll media or an answer media (refused `MEDIA_INVALID`; TDLib 1.8.68 has no field for them) and voting limited by country (checked by TDLib itself; the node has no country source).
 

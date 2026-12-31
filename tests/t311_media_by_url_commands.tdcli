@@ -1,0 +1,62 @@
+# phone: +6570031101
+# timeout: 400
+# node: HORN_NODE_BOT_API_LISTEN=127.0.0.1:8453 HORN_NODE_BOT_API_LOCAL_PROFILE=1 HORN_NODE_MEDIA_REMOTE_URL=1
+# serve: 8901
+# Row 263 run 2 (row 239, RUM-1..5, switch `[media] remote_url` ON): the send commands take an http(s) URL instead of a PATH (`inputFileRemote`; the NODE fetches it from the test server on 127.0.0.1:8901):
+# sendphoto (with --size), sendfile, sendvideo, sendanimation, sendaudio, an album of URLs, editmedia by URL; the refusals (a page as a photo: MEDIA_INVALID, a missing file: WEBPAGE_CURL_FAILED).
+# t309 holds the same flows with `sendcontent`; the OFF behaviour is the node's default and is not run here.
+account B +6570031102 --first Bob
+as B me > BID
+me > AID
+contact add +6570031102 Bob
+echo --- sendphoto by URL (width and height from --size: nothing local to read)
+sendphoto $BID http://127.0.0.1:8901/pic.png photo by url --size 100x50 > PM1
+expect re sent photo: message id
+as B wait photo by url 15
+as B capture BCH chat
+as B capture BPM re chat=$BCH id=(\d+) .*<Photo>
+as B message $BCH $BPM --json
+as B capture BPF re "photo": \{\s+"@type": "file",\s+"id": (\d+),
+as B call downloadFile {"file_id":$BPF,"priority":1,"offset":0,"limit":0,"synchronous":true}
+as B expect re "is_downloading_completed": true
+echo --- sendfile by URL
+sendfile $BID http://127.0.0.1:8901/note.txt doc by url
+expect re sent document: message id
+as B wait doc by url 15
+as B capture BDM re chat=$BCH id=(\d+) .*<Document>
+as B message $BCH $BDM --json
+as B capture BDF re "document": \{\s+"@type": "file",\s+"id": (\d+),
+as B call downloadFile {"file_id":$BDF,"priority":1,"offset":0,"limit":0,"synchronous":true}
+as B expect re "is_downloading_completed": true
+echo --- sendvideo, sendanimation and sendaudio by URL
+sendvideo $BID http://127.0.0.1:8901/anim.mp4 video by url --duration 1 --size 64x64
+expect re sent video: message id
+as B wait video by url 15
+sendanimation $BID http://127.0.0.1:8901/anim.mp4 animation by url --duration 1 --size 64x64
+expect re sent animation: message id
+as B wait animation by url 15
+sendaudio $BID http://127.0.0.1:8901/song.mp3 audio by url --title T --performer P
+expect re sent audio: message id
+as B wait audio by url 15
+as B history $AID 10
+as B expect re <(Video|Animation)> .*video by url
+as B expect re <(Video|Animation)> .*animation by url
+# the node sniffs a document by URL: the 210-byte song.mp3 arrives as a Document, a silent MP4 as a Video (not an Animation: the animation guess of row 249 is for uploads)
+as B expect re <(Audio|Document)> .*audio by url
+echo --- an album of two URLs
+album $BID http://127.0.0.1:8901/pic.png http://127.0.0.1:8901/pic.png?again --captions 'album one by url|album two by url'
+as B wait album two by url 20
+echo --- editmedia by URL: the photo is replaced by another photo, the caption changes
+editmedia $BID $PM1 photo http://127.0.0.1:8901/pic.png edited photo by url
+expect re media edited: message id
+sleep 2
+as B message $BCH $BPM --json
+as B expect edited photo by url
+echo --- refusals: a page as a photo, a file that is not there
+sendphoto $BID http://127.0.0.1:8901/page.html page as photo --size 100x50
+expect re FAILED sent photo: message id \d+: 400 MEDIA_INVALID
+sendphoto $BID http://127.0.0.1:8901/nosuch.png missing photo --size 100x50
+expect re FAILED sent photo: message id \d+: 400 WEBPAGE_CURL_FAILED
+echo --- a URL with a scheme the node does not fetch
+sendphoto $BID ftp://127.0.0.1:8901/pic.png ftp photo
+expect no such file

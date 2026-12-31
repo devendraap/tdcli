@@ -1,0 +1,86 @@
+# phone: +6570031001
+# timeout: 600
+# Row 263 run 2 (row 236, F9-1..F9-7): the options of the commands for a reply to a message of ANOTHER chat and for a quote: `reply CHAT SRCCHAT:MSGID --quote TEXT --quotepos N`, `send CHAT --reply SRCCHAT:MSGID`,
+# `sendphoto ... --reply SRCCHAT:MSGID`, `draft CHAT --reply SRCCHAT:MSGID --quote TEXT`, and a quote of a message of the same chat (`reply CHAT MSGID --quote TEXT --quotepos N`). t163 and t300 hold the server rules
+# with `call sendMessage`; this script proves the commands build the same requests.
+account B +6570031002 --first Bob
+account C +6570031003 --first Cy
+account D +6570031004 --first Dan
+as B me > BID
+as C me > CID
+as D me > DID
+me > AID
+send +6570031002 hello bob
+as B wait hello bob 10
+send +6570031003 hello cy
+as C wait hello cy 10
+send +6570031004 hello dan
+as D wait hello dan 10
+as B contact add +6570031003 Cy
+as C contact add +6570031004 Dan
+echo --- B writes to C: the message C replies to from the chat with D
+as B send $CID a message from bob to quote
+as C wait a message from bob to quote 10
+as C capture RB message
+as C capture RBC chat
+echo --- 1: C replies to it in the chat with D with the command, no quote: D sees the author, no quote, no chat reference
+as C reply $DID $RBC:$RB reply by command
+as C expect replied: message id
+as D wait reply by command 10
+as D capture DRX message
+as D capture DRXC chat
+as D message $DRXC $DRX --json
+as D expect messageReplyToMessage
+as D expect messageOriginUser
+as D expect re "sender_user_id": $BID
+as D expect not textQuote
+as D expect re "chat_id": 0,
+echo --- 2: with a quote ("from bob" at offset 10)
+as C reply $DID $RBC:$RB --quote 'from bob' --quotepos 10 reply with a quote by command
+as D wait reply with a quote by command 10
+as D capture DRQ message
+as D message $DRXC $DRQ --json
+as D expect textQuote
+as D expect re "text": "from bob"
+as D expect re "position": 10
+as D expect re "is_manual": true
+as D expect re "sender_user_id": $BID
+echo --- 3: send --reply SRCCHAT:MSGID --quote
+as C send $DID --reply $RBC:$RB --quote bob --quotepos 15 send with a reply option
+as D wait send with a reply option 10
+as D capture DRS message
+as D message $DRXC $DRS --json
+as D expect messageReplyToMessage
+as D expect re "text": "bob"
+as D expect re "position": 15
+echo --- 4: a photo as the reply
+as C sendphoto $DID tests/data/pic1.png photo as reply --reply $RBC:$RB
+as C expect sent photo: message id
+as D wait photo as reply 10
+as D capture DRP message
+as D message $DRXC $DRP --json
+as D expect messageReplyToMessage
+as D expect messageOriginUser
+as D expect re "sender_user_id": $BID
+echo --- 5: a quote of a message of the same chat: D quotes the first reply of C
+as D reply $CID $DRX --quote 'by command' --quotepos 6 quote in the same chat
+as C wait quote in the same chat 10
+as C capture CQ message
+as C capture CQC chat
+as C message $CQC $CQ --json
+as C expect textQuote
+as C expect re "text": "by command"
+as C expect re "position": 6
+echo --- 6: a draft that replies to the other chat's message, with a quote
+as C draft $DID --reply $RBC:$RB --quote 'from bob' --quotepos 10 draft with a reply
+as C expect draft set
+as C call getChat {"chat_id":$DID}
+as C expect draft with a reply
+as C expect inputMessageReplyToExternalMessage
+as C expect re "text": "from bob"
+echo --- 7: the quote at a wrong offset is refused by the server and nothing arrives
+calls error:QUOTE_TEXT_INVALID > QT0
+as C reply $DID $RBC:$RB --quote 'from bob' --quotepos 3 reply with a wrong quote
+sleep 3
+calls error:QUOTE_TEXT_INVALID --since $QT0
+expect re \+1 since

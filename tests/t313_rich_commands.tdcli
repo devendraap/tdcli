@@ -1,0 +1,70 @@
+# phone: +6570031301
+# timeout: 600
+# Row 263 run 2 (row 244, RMI-1..12): the commands for rich messages: `rich CHAT BLOCK...` (blocks h1: p: pre.LANG: quote: list: olist: div footer: json:), `richtext CHAT MSGID` (the blocks as plain text),
+# `rich draft CHAT BLOCK...` (a draft that the second device of the account reads), `--reply`, the refusals and a text edit of a rich message (`edit` makes it plain). t302 holds the rules with `sendcontent`;
+# the edit INTO a rich body (`rich edit`) is t314 (TC-147).
+account B +6570031302 --first Bob
+account A2 +6570031301
+as B me > BID
+me > AID
+send +6570031302 hi
+as B wait hi 10
+as B capture BC chat
+call createPrivateChat {"user_id":$AID,"force":true}
+echo --- 1: a rich message of nine blocks to a private chat
+rich $BID "h1:Rich title" "p:first paragraph" pre.py:print(1) "quote:wise words|someone" "list:one|two|three" "olist:first|second" div "footer:the end" > R1
+expect re sent rich: message id \d+
+as B wait <messageRichMessage> 15
+as B capture BM1 re chat=$BC id=(\d+) .*<messageRichMessage>
+as B richtext $BC $BM1
+as B expect re \[0\] SectionHeading: Rich title
+as B expect re \[1\] Paragraph: first paragraph
+as B expect re \[2\] Preformatted: print\(1\)
+as B expect re \[3\] BlockQuote: wise words
+as B expect re \[4\] List: one
+as B expect re \[5\] List: first
+as B expect re \[6\] Divider: 
+as B expect re \[7\] Footer: the end
+as B expect 8 block(s)
+echo --- the sender reads the same from the server
+richtext $BID $R1
+expect 8 block(s)
+echo --- 2: Saved Messages and a bare word as a paragraph
+rich $AID "p:a rich note to myself" "a bare paragraph" > R2
+expect re sent rich: message id \d+
+sleep 1
+richtext $AID $R2
+expect re \[0\] Paragraph: a rich note to myself
+expect re \[1\] Paragraph: a bare paragraph
+echo --- 3: a rich message as a reply, with the options
+rich $BID --reply $R1 --silent "p:a rich reply" > R3
+expect re sent rich: message id \d+
+as B wait <messageRichMessage> 15
+echo --- 4: a draft, read by the second device of A; an empty draft clears it
+as A2 chats
+rich draft $BID "p:a rich draft body"
+expect draft set
+sleep 3
+call getChat {"chat_id":$BID}
+expect a rich draft body
+as A2 call getChat {"chat_id":$BID}
+as A2 expect draftMessageContentRichMessage
+as A2 expect a rich draft body
+rich draft $BID
+expect draft cleared
+sleep 2
+as A2 call getChat {"chat_id":$BID}
+as A2 expect not a rich draft body
+echo --- 5: the refusals of the server, by the commands
+rich $BID "json:{\"@type\":\"inputPageBlockThinking\",\"text\":{\"@type\":\"richTextPlain\",\"text\":\"hmm\"}}"
+expect re FAILED sent rich: message id \d+: 400 INPUT_CONSTRUCTOR_INVALID
+rich $BID "p:"
+expect re FAILED sent rich: message id \d+: 400 MESSAGE_EMPTY
+rich $BID "nosuch:x"
+expect error unknown block
+echo --- 6: a plain text edit of a rich message makes it plain
+edit $BID $R1 now plain text
+sleep 2
+as B message $BC $BM1 --json
+as B expect messageText
+as B expect now plain text

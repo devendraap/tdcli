@@ -1,0 +1,23 @@
+# phone: +6570031401
+# timeout: 300
+# Row 263 run 2 (row 244, RMI-1): `rich edit CHAT MSGID BLOCK...` (the command for the edit that t303 does with `editcontent`). KNOWN FAILURE, TC-147 (row 295): the server answers INPUT_CONSTRUCTOR_INVALID to
+# the edit TDLib sends (an empty `message` beside `rich_message`); the script expects the correct result and fails until the server takes it.
+account B +6570031402 --first Bob
+as B me > BID
+me > AID
+send +6570031402 hi
+as B wait hi 10
+as B capture BC chat
+echo --- a rich message edited with other blocks: B sees the new blocks and the edit mark
+rich $BID "p:first body" > R1
+sleep 2
+as B capture BM1 re chat=$BC id=(\d+) .*<messageRichMessage>
+rich edit $BID $R1 "p:second body"
+expect re edited: message id
+sleep 2
+richtext $BID $R1
+expect second body
+expect not first body
+as B richtext $BC $BM1
+as B expect second body
+as B expect not first body

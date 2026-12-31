@@ -1,0 +1,87 @@
+# phone: +6570031201
+# timeout: 600
+# node: HORN_NODE_MEDIA_PROFILE_VIDEO=1
+# Row 263 run 2 (rows 242 and 285, APP-1..12; switch `[media] profile_video` ON): the commands for animated photos and sticker photos: `setphoto PATH --animation --frame S`, `chatphoto CHAT PATH --animation`, `channel photo`,
+# `contact photo USER PATH --animation`, `setphoto --sticker SETID:STICKERID --bg ..` and `--emojisticker ID`, and the animation shown by `photos`. t304 holds the rules with `call`; the refusals are checked here by the commands.
+account B +6570031202 --first Bob
+as B me > BID
+me > AID
+contact add +6570031202 Bob
+as B contact add +6570031201 Alice
+echo --- 1: setphoto --animation --frame 0.5; `photos` shows the animation and its main frame; B sees the same and downloads the video
+setphoto tests/data/anim_square.mp4 --animation --frame 0.5
+expect photo set
+sleep 3
+photos
+expect re animation=\d+ main frame 0.5s
+as B photos $AID
+as B expect re animation=\d+ main frame 0.5s
+as B capture AF re animation=(\d+)
+as B download $AF
+as B expect re \(2708 bytes\)
+echo --- 2: refusals by the commands keep the photo: not square, longer than 10 s, not an MP4, a main frame past the end
+setphoto tests/data/anim_wide.mp4 --animation
+expect VIDEO_FILE_INVALID
+setphoto tests/data/anim_long.mp4 --animation
+expect VIDEO_DURATION_INVALID
+setphoto tests/data/pic1.png --animation
+expect VIDEO_CONTENT_TYPE_INVALID
+setphoto tests/data/anim_square.mp4 --animation --frame 9
+expect VIDEO_FILE_INVALID
+as B photos $AID
+as B expect re animation=\d+ main frame 0.5s
+echo --- 3: a group, a supergroup and a channel photo by chatphoto and channel photo
+group new Anim312 $BID > G
+chatphoto $G tests/data/anim_square.mp4 --animation --frame 1
+expect chat photo set
+supergroup new Anim312S > SG
+group add $SG $BID
+chatphoto $SG tests/data/anim_square.mp4 --animation --frame 1
+expect chat photo set
+channel new Anim312C > CH
+channel photo $CH tests/data/anim_square.mp4 --animation
+expect chat photo set
+sleep 3
+as B open $G
+as B open $SG
+as B call getChat {"chat_id":$G}
+as B expect re "has_animation": true
+as B call getChat {"chat_id":$SG}
+as B expect re "has_animation": true
+chatphoto $G tests/data/anim_wide.mp4 --animation
+expect VIDEO_FILE_INVALID
+echo --- 4: a personal photo for a contact, an animation; only A sees it
+contact photo $BID tests/data/anim_square.mp4 --animation
+expect personal photo set
+sleep 2
+call getUserFullInfo {"user_id":$BID}
+expect re "@type": "animatedChatPhoto"
+as B call getUser {"user_id":$BID}
+as B expect not has_animation
+echo --- 4b: a photo SUGGESTED to B (suggestUserProfilePhoto, row 242 did not build it): the answer is recorded here
+contact photo $BID tests/data/pic3.jpg --suggest
+expect error 400 METHOD_INVALID
+echo --- 5: a sticker photo: a sticker of a set (animated emoji) on a gradient, then a custom emoji on a plain fill
+animatedemoji 👍
+capture STID re sticker (\d+) 
+capture SETID re set=(\d+)
+setphoto --sticker $SETID:$STID --bg 336699,993366
+expect photo set
+sleep 2
+photos
+expect re sticker=RegularOrMask
+topic icons
+capture ICON re sticker \d+ \S* set=\d+ \S+ \S+ custom=(\d+)
+setphoto --emojisticker $ICON --bg FFAA00
+expect photo set
+sleep 2
+photos
+expect re sticker=CustomEmoji
+as B call getUserProfilePhotos {"user_id":$AID,"offset":0,"limit":5}
+as B expect re "total_count"
+echo --- 6: a static photo is still a static photo (the old behaviour, no option)
+setphoto tests/data/pic3.jpg
+expect photo set
+sleep 2
+as B call getUser {"user_id":$AID}
+as B expect re "has_animation": false

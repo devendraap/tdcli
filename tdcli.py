@@ -73,6 +73,10 @@ Row 263       block|unblock --chat CHAT (a sender chat) | channel invite CHAT --
               animatedemoji customemoji reactionanim diceinfo topic icons | send|reply|edit|draft --previewurl URL --largepreview
               --smallpreview --previewabove | operator answerguest managedbot botverify verified ephemeral welcome shareusers sharechat preparedbutton
               send --rkb (bot side and operator grants); more `~` lines: reactions, poll answers, join requests, block lists, chat settings, guest queries
+Row 263b      reply|send|send* --reply SRCCHAT:MSGID [--quote TEXT [--quotepos N]] (a reply to a message of another chat, a quoted part) |
+              send* and album PATH may be an http(s) URL (the node fetches it) | setphoto|chatphoto|contact photo --animation [--frame S]
+              | --sticker SETID:STICKERID | --emojisticker ID [--bg RRGGBB[,RRGGBB]] | rich CHAT BLOCK... | rich edit|draft |
+              richtext CHAT MSGID | answermedia QUERYID KIND ID ARG... [+ ...] (a bot's media, location, venue and contact inline results)
 Presence      online on|off   (default on while tdcli is open; TDLib refreshes it at the server-set online_update_period_ms)
 Accounts      account NAME PHONE [--first F] [--last L] [--code C] [--password P] [--retries N] | accounts | as NAME COMMAND...
               (several accounts in one process, each with its own directory under DIR/account-NAME; `as B send ...`)
@@ -871,8 +875,22 @@ def _resolve_chat(ref):
     return n
 
 
-def reply_to(msg_id):
-    return {"@type": "inputMessageReplyToMessage", "message_id": int(msg_id)}
+def reply_to(msg_id, quote=None, pos=0):
+    """The reply target: MSGID of this chat, or SRCCHAT:MSGID of another chat (inputMessageReplyToExternalMessage, row 236);
+    `quote` is a text of the target (inputTextQuote at position `pos`)."""
+    spec = str(msg_id)
+    q = {"@type": "inputTextQuote", "text": ftext(quote), "position": int(pos or 0)} if quote else None
+    if ":" in spec:
+        src, _, mid = spec.rpartition(":")
+        chat = resolve_chat(src)
+        if chat is None:
+            raise ValueError("bad reply chat: " + src)
+        r = {"@type": "inputMessageReplyToExternalMessage", "chat_id": chat, "message_id": int(mid)}
+    else:
+        r = {"@type": "inputMessageReplyToMessage", "message_id": int(spec)}
+    if q:
+        r["quote"] = q
+    return r
 
 
 def wait_sent(ids, timeout=None):
@@ -1059,7 +1077,13 @@ def cmd_mute(rest):
           "muted for %d s" % secs if secs else "unmuted")
 
 
+def is_url(path):
+    return bool(re.match(r"https?://", str(path), re.I))
+
+
 def file_input(path):
+    if is_url(path):     # a media by URL (row 239): inputFileRemote, the server fetches it when the node allows it
+        return {"@type": "inputFileRemote", "id": path}
     path = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(path):
         out("no such file: " + path)
@@ -1157,6 +1181,45 @@ def supergroup_id(chat):
     return t["supergroup_id"]
 
 
+PHOTO_SPEC = {"--animation": 0, "--frame": 1, "--sticker": 1, "--emojisticker": 1, "--bg": 1}
+PHOTO_OPTS = "[--animation [--frame SECONDS] | --sticker SETID:STICKERID | --emojisticker CUSTOM_EMOJI_ID] [--bg RRGGBB[,RRGGBB]]"
+
+
+def fill_color(h):
+    return int(h.lstrip("#"), 16)
+
+
+def chat_photo_input(path, o):
+    """The InputChatPhoto of `path` and the options of PHOTO_SPEC: a static photo (default), an animation (an MP4,
+    `--animation`, the poster frame at `--frame` seconds; row 242), or a sticker or custom emoji on a background (`--bg`)."""
+    if o.get("--sticker") or o.get("--emojisticker"):
+        if o.get("--sticker"):
+            sid, _, stid = o["--sticker"].partition(":")
+            typ = {"@type": "chatPhotoStickerTypeRegularOrMask", "sticker_set_id": int(sid), "sticker_id": int(stid)}
+        else:
+            typ = {"@type": "chatPhotoStickerTypeCustomEmoji", "custom_emoji_id": int(o["--emojisticker"])}
+        cols = [fill_color(c) for c in o.get("--bg", "FFCC00").split(",")]
+        fill = {"@type": "backgroundFillSolid", "color": cols[0]} if len(cols) == 1 else \
+            {"@type": "backgroundFillGradient", "top_color": cols[0], "bottom_color": cols[1], "rotation_angle": 0}
+        return {"@type": "inputChatPhotoSticker", "sticker": {"@type": "chatPhotoSticker", "type": typ,
+                                                              "background_fill": fill}}
+    f = file_input(path) if path else None
+    if f is None:
+        return None
+    if o.get("--animation"):
+        return {"@type": "inputChatPhotoAnimation", "animation": f, "main_frame_timestamp": float(o.get("--frame", 0))}
+    return {"@type": "inputChatPhotoStatic", "photo": f}
+
+
+def photo_args(arg):
+    """(path, options) of the words of a photo command; without an option the whole text is the path (as before)."""
+    words = shlex.split(arg) if arg.strip() else []
+    if not any(w in PHOTO_SPEC for w in words):
+        return arg.strip(), {}
+    p, o = split_opts(words, PHOTO_SPEC)
+    return " ".join(p), o
+
+
 def chat_args(rest, n, usage):
     """Split REST into shell words, resolve the first as a chat; returns (chat, words) or (None, None)."""
     p = shlex.split(rest)
@@ -1200,11 +1263,13 @@ def cmd_chan(rest):
             check(request({"@type": "setSupergroupUsername", "supergroup_id": sg,
                            "username": "" if p[1] == "-" else p[1]}), "username set")
     elif sub == "photo":
-        chat, p = chat_args(arg, 2, "channel photo CHAT PATH")
-        f = file_input(p[1]) if chat else None
-        if f:
-            check(request({"@type": "setChatPhoto", "chat_id": chat,
-                           "photo": {"@type": "inputChatPhotoStatic", "photo": f}}), "chat photo set")
+        p, po = split_opts(shlex.split(arg), PHOTO_SPEC)
+        if len(p) < (1 if (po.get("--sticker") or po.get("--emojisticker")) else 2):
+            return out("usage: channel photo CHAT PATH " + PHOTO_OPTS)
+        chat = resolve_chat(p[0])
+        ph = chat_photo_input(p[1] if len(p) > 1 else None, po) if chat is not None else None
+        if ph:
+            check(request({"@type": "setChatPhoto", "chat_id": chat, "photo": ph}), "chat photo set")
     elif sub == "slow":
         chat, p = chat_args(arg, 2, "channel slow CHAT SECONDS")
         if chat:
@@ -1342,8 +1407,13 @@ def cmd_photos(rest):
     if check(r):
         for ph in r.get("photos", []):
             sizes = ph.get("sizes", [])
-            out("photo %s  %d size(s)%s" % (ph.get("id"), len(sizes),
-                                           "  file=%s" % sizes[-1]["photo"]["id"] if sizes else ""))
+            out("photo %s  %d size(s)%s%s%s" % (ph.get("id"), len(sizes),
+                                             "  file=%s" % sizes[-1]["photo"]["id"] if sizes else "",
+                                             "  animation=%s main frame %ss" % (
+                                                 ph["animation"]["file"]["id"], ph["animation"].get("main_frame_timestamp"))
+                                             if (ph.get("animation") or {}).get("file") else "",
+                                             "  sticker=%s" % ((ph["sticker"].get("type") or {}).get("@type", "")[len("chatPhotoStickerType"):])
+                                             if ph.get("sticker") else ""))
         out("%s photo(s)" % r.get("total_count"))
 
 
@@ -1452,10 +1522,10 @@ def cmd_setusername(rest):
 
 
 def cmd_setphoto(rest):
-    f = file_input(rest.strip())
-    if f:
-        check(request({"@type": "setProfilePhoto", "photo": {"@type": "inputChatPhotoStatic", "photo": f},
-                       "is_public": False}), "photo set")
+    path, o = photo_args(rest)
+    ph = chat_photo_input(path or None, o) if (path or o) else (out("usage: setphoto PATH " + PHOTO_OPTS) and None)
+    if ph:
+        check(request({"@type": "setProfilePhoto", "photo": ph, "is_public": False}), "photo set")
 
 
 def password_state_text(r):
@@ -2363,6 +2433,8 @@ def send_options(o):
             "update_order_of_installed_sticker_sets": False}
     if o.get("--topic"):
         opts["_topic"] = int(o["--topic"])     # moved to topic_id of the request by send_content
+    if o.get("--reply") and (o.get("--quote") or ":" in str(o["--reply"])):
+        opts["_reply"] = reply_to(o["--reply"], o.get("--quote"), o.get("--quotepos"))     # a quote or another chat: send_content
     return opts
 
 
@@ -2503,7 +2575,7 @@ def parse_size(s):
 
 MEDIA_SPEC = {"--ttl": 1, "--silent": 0, "--protect": 0, "--spoiler": 0, "--above": 0, "--md": 0, "--html": 0,
               "--entity": 1, "--duration": 1, "--size": 1, "--title": 1, "--performer": 1, "--emoji": 1,
-              "--reply": 1, "--topic": 1}
+              "--reply": 1, "--topic": 1, "--quote": 1, "--quotepos": 1}
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi")
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 AUDIO_EXT = (".mp3", ".m4a", ".ogg", ".oga", ".wav", ".flac", ".aac", ".opus")
@@ -2512,6 +2584,12 @@ AUDIO_EXT = (".mp3", ".m4a", ".ogg", ".oga", ".wav", ".flac", ".aac", ".opus")
 def media_dims(path, o, default_w=1, default_h=1):
     """(duration, width, height) for a media file: from --duration / --size, else the file header."""
     dur, w, h = None, None, None
+    if is_url(path):          # nothing to read: sizes and duration only from --size and --duration
+        if o.get("--duration"):
+            dur = int(o["--duration"])
+        if o.get("--size"):
+            w, h = parse_size(o["--size"])
+        return dur or 1, w or default_w, h or default_h
     info = mp4_info(path) if path.lower().endswith(VIDEO_EXT) else None
     if info:
         dur, w, h = info
@@ -2531,12 +2609,12 @@ def media_content(kind, path, caption, o, extra=None):
     f = file_input(path)
     if f is None:
         return None
-    path = f["path"]
+    path = f.get("path") or f["id"]
     dur, w, h = media_dims(path, o)
     if kind == "document":
         return {"@type": "inputMessageDocument", "document": {"@type": "inputDocument", "document": f}, "caption": caption}
     if kind == "photo":
-        im = image_size(path)
+        im = None if is_url(path) else image_size(path)
         if im:
             w, h = im
         if o.get("--size"):
@@ -2565,7 +2643,7 @@ def media_content(kind, path, caption, o, extra=None):
         return {"@type": "inputMessageVideoNote", "video_note": {"@type": "inputVideoNote", "video_note": f,
                                                                  "duration": dur, "length": min(w, h) if w > 1 else 240}}
     if kind == "sticker":
-        im = image_size(path)
+        im = None if is_url(path) else image_size(path)
         if im:
             w, h = im
         return {"@type": "inputMessageSticker", "sticker": {"@type": "inputSticker", "sticker": f, "width": w,
@@ -2583,6 +2661,8 @@ def with_ttl(content, o):
 
 def kind_of_path(path):
     p = path.lower()
+    if is_url(p):
+        p = p.split("#")[0].split("?")[0]
     return "photo" if p.endswith(IMAGE_EXT) else "video" if p.endswith(VIDEO_EXT) else \
         "audio" if p.endswith(AUDIO_EXT) else "document"
 
@@ -2595,6 +2675,9 @@ def send_content(chat, content, reply=None, label="sent", options=None, markup=N
         req["reply_to"] = reply_to(reply)
     if options:
         options = dict(options)
+        if options.get("_reply"):
+            req["reply_to"] = options["_reply"]
+        options.pop("_reply", None)
         topic = options.pop("_topic", None)
         if topic:
             req["topic_id"] = {"@type": "messageTopicForum", "forum_topic_id": topic}
@@ -2607,7 +2690,7 @@ def send_content(chat, content, reply=None, label="sent", options=None, markup=N
 
 SEND_SPEC = {"--md": 0, "--html": 0, "--silent": 0, "--protect": 0, "--nopreview": 0, "--entity": 1, "--kb": 1,
              "--topic": 1, "--previewurl": 1, "--largepreview": 0, "--smallpreview": 0, "--previewabove": 0, "--rkb": 1,
-             "--cleardraft": 0}
+             "--cleardraft": 0, "--reply": 1, "--quote": 1, "--quotepos": 1}
 
 
 def preview_options(o):
@@ -2642,7 +2725,7 @@ def cmd_send(rest):
                    "[--entity T:OFF:LEN[:ARG]] TEXT") if not ref else None
     o, text = lead_opts(text, SEND_SPEC)
     if text.strip() or o.get("--entity"):
-        text_message(chat, text, o)
+        text_message(chat, text, o, reply=o.get("--reply"))
     else:
         out("usage: send CHAT [--md|--html] [--silent] [--protect] [--nopreview] "
             "[--entity T:OFF:LEN[:ARG]] TEXT")
@@ -2651,10 +2734,11 @@ def cmd_send(rest):
 def cmd_reply(rest):
     p = rest.split(None, 2)
     if len(p) < 3:
-        return out("usage: reply CHAT MSGID [--md|--html|--silent|--protect|--nopreview] TEXT")
+        return out("usage: reply CHAT [SRCCHAT:]MSGID [--md|--html|--silent|--protect|--nopreview] [--quote TEXT [--quotepos N]] TEXT")
     chat = resolve_chat(p[0])
     if chat is not None:
         o, text = lead_opts(p[2], SEND_SPEC)
+        o["--reply"] = p[1]       # MSGID, or SRCCHAT:MSGID for a reply to a message of another chat; --quote TEXT [--quotepos N]
         text_message(chat, text, o, reply=p[1], label="replied")
 
 
@@ -2968,7 +3052,7 @@ def cmd_editmedia(rest):
 
 
 def inline_markup(items):
-    """`TEXT=DATA` (callback) or `TEXT=url:URL`; a `|` between items starts a new row."""
+    """`TEXT=DATA` (callback), `TEXT=url:URL` or `TEXT=user:USER_ID` (a profile button); a `|` between items starts a new row."""
     rows, row = [], []
     for it in items:
         if it == "|":
@@ -2978,6 +3062,8 @@ def inline_markup(items):
         text, _, data = it.partition("=")
         if data.startswith("url:"):
             typ = {"@type": "inlineKeyboardButtonTypeUrl", "url": data[4:]}
+        elif data.startswith("user:") and data[5:].isdigit():       # a button that opens a profile (row 238 (i))
+            typ = {"@type": "inlineKeyboardButtonTypeUser", "user_id": int(data[5:])}
         elif data.startswith(("switch:", "switchcur:")):
             kind, _, q = data.partition(":")
             typ = {"@type": "inlineKeyboardButtonTypeSwitchInline", "query": q, "target_chat": {
@@ -6071,13 +6157,16 @@ def contact_importlink(arg):
 
 
 def contact_photo(arg):
-    p, o = split_opts(shlex.split(arg) if arg else [], {"--suggest": 0})
-    if len(p) != 2:
-        return out("usage: contact photo USER PATH [--suggest]   (a photo only you see, or a photo suggested to the user)")
-    uid, f = user_ref(p[0]), file_input(p[1])
-    if uid is not None and f:
+    spec = dict(PHOTO_SPEC)
+    spec["--suggest"] = 0
+    p, o = split_opts(shlex.split(arg) if arg else [], spec)
+    if len(p) != (1 if (o.get("--sticker") or o.get("--emojisticker")) else 2):
+        return out("usage: contact photo USER PATH [--suggest] " + PHOTO_OPTS +
+                   "   (a photo only you see, or a photo suggested to the user)")
+    uid, ph = user_ref(p[0]), chat_photo_input(p[1] if len(p) > 1 else None, o)
+    if uid is not None and ph:
         check(request({"@type": "suggestUserProfilePhoto" if o.get("--suggest") else "setUserPersonalProfilePhoto",
-                       "user_id": uid, "photo": {"@type": "inputChatPhotoStatic", "photo": f}}),
+                       "user_id": uid, "photo": ph}),
               "photo suggested" if o.get("--suggest") else "personal photo set")
 
 
@@ -6662,7 +6751,7 @@ def cmd_typing2(rest):
                    "action": act}), "%s sent" % name)
 
 
-DRAFT_SPEC = {"--reply": 1, "--topic": 1, "--md": 0, "--html": 0, "--nopreview": 0, "--previewurl": 1, "--largepreview": 0,
+DRAFT_SPEC = {"--reply": 1, "--quote": 1, "--quotepos": 1, "--topic": 1, "--md": 0, "--html": 0, "--nopreview": 0, "--previewurl": 1, "--largepreview": 0,
               "--smallpreview": 0, "--previewabove": 0}
 
 
@@ -6682,7 +6771,7 @@ def cmd_draft2(rest):
         if preview_options(o):
             content["link_preview_options"] = preview_options(o)
         req["draft_message"] = {"@type": "draftMessage", "date": int(time.time()), "content": content,
-                                "reply_to": reply_to(o["--reply"]) if o.get("--reply") else None}
+                                "reply_to": reply_to(o["--reply"], o.get("--quote"), o.get("--quotepos")) if o.get("--reply") else None}
     check(request(req), "draft set" if text.strip() else "draft cleared")
 
 
@@ -8410,6 +8499,243 @@ def cmd_editcontent(rest):
 
 
 COMMANDS["editcontent"] = cmd_editcontent
+
+
+# -- row 263 run 2: rich messages (row 244), inline media results (rows 241 and 289)
+
+def rich_text(t):
+    return {"@type": "richTextPlain", "text": t}
+
+
+def rich_block(spec):
+    """One BLOCK word of `rich`: h1:TEXT h2:TEXT h3:TEXT (section heading), p:TEXT (or bare text), pre:TEXT, pre.LANG:TEXT,
+    footer:TEXT, quote:TEXT[|CREDIT], list:A|B|C (bullets), olist:A|B|C (numbered), div (divider), json:{InputPageBlock}."""
+    head, sep, body = spec.partition(":")
+    if spec == "div":
+        return {"@type": "inputPageBlockDivider"}
+    if not sep:
+        return {"@type": "inputPageBlockParagraph", "text": rich_text(spec)}
+    if head == "json":
+        return json.loads(body)
+    if head in ("h1", "h2", "h3"):
+        return {"@type": "inputPageBlockSectionHeading", "text": rich_text(body), "size": int(head[1])}
+    if head == "p":
+        return {"@type": "inputPageBlockParagraph", "text": rich_text(body)}
+    if head == "pre" or head.startswith("pre."):
+        return {"@type": "inputPageBlockPreformatted", "text": rich_text(body), "language": head[4:]}
+    if head == "footer":
+        return {"@type": "inputPageBlockFooter", "footer": rich_text(body)}
+    if head == "quote":
+        text, _, credit = body.partition("|")
+        return {"@type": "inputPageBlockBlockQuote", "credit": rich_text(credit) if credit else None,
+                "blocks": [{"@type": "inputPageBlockParagraph", "text": rich_text(text)}]}
+    if head in ("list", "olist"):
+        return {"@type": "inputPageBlockList", "items": [
+            {"@type": "inputPageBlockListItem", "has_checkbox": False, "is_checked": False,
+             "value": i + 1 if head == "olist" else 0, "type": "1" if head == "olist" else "",
+             "blocks": [{"@type": "inputPageBlockParagraph", "text": rich_text(x)}]} for i, x in enumerate(body.split("|"))]}
+    raise ValueError("unknown block %r (h1 h2 h3 p pre pre.LANG footer quote list olist div json)" % head)
+
+
+RICH_SPEC = {"--rtl": 0, "--auto": 0, "--silent": 0, "--protect": 0, "--reply": 1, "--quote": 1, "--quotepos": 1,
+             "--topic": 1, "--keepdraft": 0}
+RICH_USAGE = ("usage: rich CHAT [--rtl] [--auto] [--silent] [--protect] [--reply [SRCCHAT:]MSGID] BLOCK...   |   "
+              "rich edit CHAT MSGID BLOCK...   |   rich draft CHAT [BLOCK...]   "
+              "(BLOCK: h1:T h2:T h3:T p:T pre:T pre.LANG:T footer:T quote:T[|CREDIT] list:A|B olist:A|B div json:{...})")
+
+
+def rich_content(words, o):
+    try:
+        blocks = [rich_block(w) for w in words]
+    except ValueError as e:
+        out("error " + str(e))
+        return None
+    return {"@type": "inputMessageRichMessage", "clear_draft": not o.get("--keepdraft"), "message": {
+        "@type": "inputRichMessage", "source": {"@type": "richMessageSourceBlocks", "blocks": blocks},
+        "is_rtl": bool(o.get("--rtl")), "detect_automatic_blocks": bool(o.get("--auto"))}}
+
+
+def cmd_rich(rest):
+    """rich CHAT BLOCK... | rich edit CHAT MSGID BLOCK... | rich draft CHAT [BLOCK...]: a rich message (inputMessageRichMessage with
+    blocks) built from BLOCK words; `sent rich: message id N` like send; edit is `edited: message id N`; draft is `draft set|cleared`."""
+    try:
+        words = shlex.split(rest)
+        p, o = split_opts(words, RICH_SPEC)
+    except ValueError as e:
+        return out("error " + str(e))
+    if len(p) >= 3 and p[0] == "edit" and p[2].isdigit():
+        chat = resolve_chat(p[1])
+        content = rich_content(p[3:], o) if chat is not None and len(p) > 3 else None
+        if content is None:
+            return out(RICH_USAGE) if chat is not None and len(p) <= 3 else None
+        r = request({"@type": "editMessageText", "chat_id": chat, "message_id": int(p[2]), "input_message_content": content})
+        check(r, "edited: message id %s" % r.get("id"))
+        return
+    if len(p) >= 2 and p[0] == "draft":
+        chat = resolve_chat(p[1])
+        if chat is None:
+            return
+        req = {"@type": "setChatDraftMessage", "chat_id": chat, "topic_id": topic_of(o)}
+        if len(p) > 2:
+            content = rich_content(p[2:], o)
+            if content is None:
+                return
+            req["draft_message"] = {"@type": "draftMessage", "date": int(time.time()), "content": {
+                "@type": "draftMessageContentInputRichMessage", "message": content["message"]},
+                "reply_to": reply_to(o["--reply"], o.get("--quote"), o.get("--quotepos")) if o.get("--reply") else None}
+        check(request(req), "draft set" if len(p) > 2 else "draft cleared")
+        return
+    if len(p) < 2:
+        return out(RICH_USAGE)
+    chat = resolve_chat(p[0])
+    content = rich_content(p[1:], o) if chat is not None else None
+    if content is not None:
+        send_content(chat, content, reply=o.get("--reply"), label="sent rich", options=send_options(o))
+
+
+COMMANDS["rich"] = cmd_rich
+
+
+def rich_plain(o):
+    """The plain text inside a block or a rich text (every richTextPlain, in order)."""
+    if isinstance(o, dict):
+        if o.get("@type") == "richTextPlain":
+            return o.get("text", "")
+        return "".join(rich_plain(v) for k, v in o.items() if k != "@type")
+    if isinstance(o, list):
+        return " ".join(x for x in (rich_plain(v) for v in o) if x)
+    return ""
+
+
+def cmd_richtext(rest):
+    """richtext CHAT MSGID: the blocks of a rich message, one line each: `[N] BLOCKTYPE: plain text`, then `N block(s)` and rtl/full flags."""
+    p = rest.split()
+    if len(p) != 2 or not p[1].isdigit():
+        return out("usage: richtext CHAT MSGID")
+    chat = resolve_chat(p[0])
+    if chat is None:
+        return
+    m = request({"@type": "getMessage", "chat_id": chat, "message_id": int(p[1])})
+    if not check(m):
+        return
+    c = m.get("content") or {}
+    if c.get("@type") != "messageRichMessage":
+        return out("not a rich message: %s" % c.get("@type"))
+    blocks = (c.get("message") or {}).get("blocks") or []
+    for i, b in enumerate(blocks):
+        out("  [%d] %s: %s" % (i, b.get("@type", "")[len("pageBlock"):], rich_plain(b)))
+    out("%d block(s)%s%s" % (len(blocks), ", rtl" if (c["message"].get("is_rtl")) else "",
+                              ", full" if c["message"].get("is_full") else ""))
+
+
+COMMANDS["richtext"] = cmd_richtext
+
+
+def media_result(kind, args, caption, rid_hint=None):
+    """One inputInlineQueryResult* of `answermedia`: KIND ID ARG... (see HELP)."""
+    cap = {"@type": "formattedText", "text": caption, "entities": []}
+    rid = args[0]
+    a = args[1:]
+    base = {"id": rid, "thumbnail_url": "", "thumbnail_width": 0, "thumbnail_height": 0}
+    if kind == "photo" and a:
+        w, h = parse_size(a[1]) if len(a) > 1 else (64, 48)
+        return {"@type": "inputInlineQueryResultPhoto", "id": rid, "title": caption or rid, "description": "",
+                "thumbnail_url": "", "photo_url": a[0], "photo_width": w, "photo_height": h,
+                "input_message_content": {"@type": "inputMessagePhoto", "caption": cap}}
+    if kind == "file" and a:
+        return {"@type": "inputInlineQueryResultDocument", "id": rid, "title": caption or rid, "description": "",
+                "document_url": a[0], "mime_type": a[1] if len(a) > 1 else "application/octet-stream", "thumbnail_url": "",
+                "thumbnail_width": 0, "thumbnail_height": 0,
+                "input_message_content": {"@type": "inputMessageDocument", "caption": cap}}
+    if kind == "gif" and a:
+        return {"@type": "inputInlineQueryResultAnimation", "id": rid, "title": caption or rid, "thumbnail_url": "",
+                "thumbnail_mime_type": "", "video_url": a[0], "video_mime_type": "video/mp4", "video_duration": 1,
+                "video_width": 64, "video_height": 64,
+                "input_message_content": {"@type": "inputMessageAnimation", "caption": cap}}
+    if kind == "video" and a:
+        return {"@type": "inputInlineQueryResultVideo", "id": rid, "title": caption or rid, "description": "",
+                "thumbnail_url": "", "video_url": a[0], "mime_type": "video/mp4", "video_width": 64, "video_height": 64,
+                "video_duration": 1, "input_message_content": {"@type": "inputMessageVideo", "caption": cap}}
+    if kind == "audio" and a:
+        return {"@type": "inputInlineQueryResultAudio", "id": rid, "title": a[1] if len(a) > 1 else (caption or rid),
+                "performer": "", "audio_url": a[0], "audio_duration": 1,
+                "input_message_content": {"@type": "inputMessageAudio", "caption": cap}}
+    if kind == "voice" and a:
+        return {"@type": "inputInlineQueryResultVoiceNote", "id": rid, "title": caption or rid, "voice_note_url": a[0],
+                "voice_note_duration": 1, "input_message_content": {"@type": "inputMessageVoiceNote", "caption": cap}}
+    if kind == "sticker" and a:
+        return {"@type": "inputInlineQueryResultSticker", "id": rid, "thumbnail_url": "", "sticker_url": a[0],
+                "sticker_width": 512, "sticker_height": 512, "input_message_content": {"@type": "inputMessageSticker"}}
+    if kind in ("geo", "venue") and len(a) >= 2:
+        loc = {"@type": "location", "latitude": float(a[0]), "longitude": float(a[1]), "horizontal_accuracy": 0}
+        if kind == "geo":
+            return dict(base, **{"@type": "inputInlineQueryResultLocation", "location": loc, "live_period": 0,
+                                 "title": a[2] if len(a) > 2 else (caption or rid),
+                                 "input_message_content": {"@type": "inputMessageLocation", "location": loc,
+                                                           "live_period": 0, "heading": 0, "proximity_alert_radius": 0}})
+        v = {"@type": "venue", "location": loc, "title": a[2] if len(a) > 2 else "", "address": a[3] if len(a) > 3 else "",
+             "provider": "", "id": "", "type": ""}
+        return dict(base, **{"@type": "inputInlineQueryResultVenue", "venue": v,
+                             "input_message_content": {"@type": "inputMessageVenue", "venue": v}})
+    if kind == "contact" and len(a) >= 2:
+        ct = {"@type": "contact", "phone_number": a[0], "first_name": a[1], "last_name": a[2] if len(a) > 2 else "",
+              "vcard": "", "user_id": 0}
+        return dict(base, **{"@type": "inputInlineQueryResultContact", "contact": ct,
+                             "input_message_content": {"@type": "inputMessageContact", "contact": ct}})
+    return None
+
+
+MEDIA_RESULT_USAGE = ("usage: answermedia QUERYID [--cache S] [--personal] [--next OFFSET] [--caption TEXT] RESULT [+ RESULT]...   "
+                      "(a bot account; RESULT: photo ID REMOTE_FILE_ID [WxH] | file ID REMOTE_FILE_ID [MIME] | gif ID REMOTE_FILE_ID | "
+                      "video ID REMOTE_FILE_ID | audio ID REMOTE_FILE_ID [TITLE] | voice ID REMOTE_FILE_ID | sticker ID REMOTE_FILE_ID | "
+                      "geo ID LAT LON [TITLE] | venue ID LAT LON TITLE ADDRESS | contact ID PHONE FIRST [LAST])")
+
+
+def cmd_answermedia(rest):
+    """answermedia QUERYID ... RESULT [+ RESULT]...: a bot answers an inline query with media, location, venue or contact results
+    (answerInlineQuery); a photo or file is named by the remote file id of an object the bot owns."""
+    try:
+        p, o = split_opts(shlex.split(rest), {"--cache": 1, "--personal": 0, "--next": 1, "--caption": 1})
+    except ValueError as e:
+        return out("error " + str(e))
+    if len(p) < 3:
+        return out(MEDIA_RESULT_USAGE)
+    groups, cur_g = [], []
+    for w in p[1:]:
+        if w == "+":
+            groups.append(cur_g)
+            cur_g = []
+        else:
+            cur_g.append(w)
+    groups.append(cur_g)
+    results = []
+    for g in groups:
+        x = media_result(g[0], g[1:], o.get("--caption", ""), None) if len(g) >= 2 else None
+        if x is None:
+            return out(MEDIA_RESULT_USAGE)
+        results.append(x)
+    check(request({"@type": "answerInlineQuery", "inline_query_id": p[0], "is_personal": bool(o.get("--personal")),
+                   "button": None, "results": results, "cache_time": int(o.get("--cache", 0)),
+                   "next_offset": o.get("--next", "")}), "answered inline query with %d result(s)" % len(results))
+
+
+COMMANDS["answermedia"] = cmd_answermedia
+HELP.update({
+    "rich": ("rich CHAT BLOCK... | rich edit CHAT MSGID BLOCK... | rich draft CHAT [BLOCK...]",
+             "a rich message of blocks (h1: h2: h3: p: pre: pre.LANG: footer: quote: list: olist: div json:); options --rtl --auto --silent --protect "
+             "--reply [SRCCHAT:]MSGID --topic ID; `sent rich: message id N`"),
+    "richtext": ("richtext CHAT MSGID", "the blocks of a rich message as plain text, one line each"),
+    "answermedia": ("answermedia QUERYID [--cache S] [--personal] [--next OFF] [--caption TEXT] KIND ID ARG... [+ KIND ID ARG...]",
+                    "bot account: answer an inline query with photo, file, gif, video, audio, voice, sticker (remote file ids), geo, venue or contact results"),
+})
+HELP["reply"] = (HELP["reply"][0].replace("reply CHAT MSGID", "reply CHAT [SRCCHAT:]MSGID").replace("TEXT", "[--quote TEXT [--quotepos N]] TEXT"),
+                 HELP["reply"][1] + "; SRCCHAT:MSGID replies to a message of another chat, --quote names a part of the target")
+HELP["send"] = (HELP["send"][0], HELP["send"][1] + "; --reply [SRCCHAT:]MSGID [--quote TEXT [--quotepos N]]; every send* media command "
+                "and album take an http(s) URL instead of PATH (the node fetches it; --size WxH for a photo)")
+HELP["setphoto"] = ("setphoto PATH " + PHOTO_OPTS, "set your profile photo; --animation sends an MP4 with the poster frame at --frame seconds, "
+                    "--sticker or --emojisticker a sticker on a --bg fill")
+HELP["chatphoto"] = ("chatphoto CHAT PATH " + PHOTO_OPTS, "set the photo of a chat (also an animation or a sticker, as setphoto)")
+HELP["photos"] = (HELP["photos"][0], HELP["photos"][1] + "; an animated photo shows `animation=FILE_ID main frame Ns`")
 
 
 def cmd_answerinlinegen(rest):

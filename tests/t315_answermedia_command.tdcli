@@ -1,0 +1,88 @@
+# phone: +6570031501
+# timeout: 600
+# Row 263 run 2 (rows 241 and 289, IMR-1..16; row 238 (i)): `answermedia` lets a bot account answer an inline query with media, location, venue and contact results (t307 does it with `call answerInlineQuery`):
+# photo and file named by the remote file ids of objects the bot owns, geo, venue, contact; the user lists them with `inline`, sends them with `sendinline`; the receiver gets the objects. A photo the bot only
+# RECEIVED is FILE_ID_INVALID. Also `--kb 'Text=user:ID'` (a profile button, row 238 (i)): the bot sends a message with it and the user's `keyboard` lists a `user` button.
+account B +6570031502 --first Bob
+as B me > BID
+me > AID
+contact add +6570031502 Bob
+send @BotFather /newbot
+wait choose a name 15
+send @BotFather Tdcli Answer Media
+wait choose a username 15
+send @BotFather tdcliam315bot
+wait Use this token 15
+capture TOKEN re \d{4,}:[A-Za-z0-9_-]{35}
+send @BotFather /setinline @tdcliam315bot
+wait placeholder 15
+send @BotFather Search media
+wait Success 15
+account bot --bot-token $TOKEN
+as bot me > BOTID
+open @tdcliam315bot
+send @tdcliam315bot hi bot
+as bot wait hi bot 15
+echo --- the bot sends a photo and a file to A: its own objects
+as bot sendphoto $AID tests/data/pic3.jpg cached photo > M1
+as bot message $AID $M1 --json
+as bot capture RP re "photo": \{\s+"@type": "file",[\s\S]*?"remote": \{\s+"@type": "remoteFile",\s+"id": "([^"]+)"
+as bot sendfile $AID tests/data/note.txt cached file > M2
+as bot message $AID $M2 --json
+as bot capture RF re "document": \{\s+"@type": "file",[\s\S]*?"remote": \{\s+"@type": "remoteFile",\s+"id": "([^"]+)"
+echo --- A asks the bot; the bot answers with five results by answermedia
+inline @tdcliam315bot $BID media &
+as bot wait inline-query 20
+as bot capture Q query
+as bot answermedia $Q --caption media-caption photo p1 $RP 64x48 + file f1 $RF text/plain + geo l1 1.5 103.8 Here + venue n1 1.5 103.8 "A venue" "1 Road" + contact c1 +6570031599 Con Tact
+as bot expect answered inline query with 5 result
+wait inline query id= 20
+capture IQ query
+expect re inline query id=\S+: 5 result
+expect re \[0\] id=p1 photo
+expect re \[1\] id=f1 document
+expect re \[2\] id=l1 location
+expect re \[3\] id=n1 venue
+expect re \[4\] id=c1 contact
+echo --- A sends each result to B
+sendinline $BID $IQ p1
+expect sent: message id
+sendinline $BID $IQ f1
+sendinline $BID $IQ l1
+sendinline $BID $IQ n1
+sendinline $BID $IQ c1
+sleep 3
+as B capture BCH chat
+as B history $AID 10
+as B expect <Photo>
+as B expect <Document>
+as B expect <Location>
+as B expect <Venue>
+as B expect <Contact>
+as B expect re via bot Tdcli Answer Media
+echo --- a photo the bot only RECEIVED is refused with FILE_ID_INVALID
+sendphoto @tdcliam315bot tests/data/pic2.png from a user
+as bot wait from a user 15
+as bot capture UM message
+as bot capture UC chat
+as bot message $UC $UM --json
+as bot capture RU re "photo": \{\s+"@type": "file",[\s\S]*?"remote": \{\s+"@type": "remoteFile",\s+"id": "([^"]+)"
+inline @tdcliam315bot $BID again &
+as bot wait inline-query 20
+as bot capture Q2 query
+as bot answermedia $Q2 photo u1 $RU
+as bot expect FILE_ID_INVALID
+as bot answermedia $Q2 geo g1 2.5 104.5 Elsewhere
+as bot expect answered inline query with 1 result
+wait inline query id= 20
+expect re inline query id=\S+: 1 result
+echo --- usage and a bad kind
+as bot answermedia $Q2 nosuch x1 y
+as bot expect usage: answermedia
+echo --- a profile button (row 238 (i)): the bot sends a message with a user button, A lists it
+as bot send $AID --kb 'Profile=user:$AID' profile button here
+wait profile button here 15
+capture KM message
+capture KC chat
+keyboard $KC $KM
+expect re user "Profile" id=$AID
