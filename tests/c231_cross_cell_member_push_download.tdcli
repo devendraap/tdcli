@@ -1,0 +1,45 @@
+# phone: +6570023101
+# timeout: 600
+# cell: a
+# Row 348b (run with tests/run_cells.sh): A lives in cell 1, C (a member) in cell 2. C joins a public supergroup of cell 1. (1) A sends a rich photo: the live copy of C (a push relayed by the home
+# cell, RMI-24) has the photo block with its file (TC-148 for a cell-2 member). (2) the reproduction of TC-150: A sends an ORDINARY photo; a device of C that signs in afterwards reads the message and
+# downloads it; the call logs ($RUN/calls.a.jsonl, calls.b.jsonl) name the failing RPC: upload.getFile 400 FILE_ID_INVALID, on the node the device is connected to. (2a) the member's own device and (3) a device
+# signed in at the home cell fail the same way. The expects of "error 400 File download has failed" record the fault of today and turn round when TC-150 is fixed.
+cell b
+account C +6570023103 --first Cy
+cell a
+echo --- 1: a rich photo pushed to a member of cell 2
+supergroup new Mix231 > SG
+channel username $SG c231sg
+as C channel join @c231sg
+rich $SG "p:group body" "photo:tests/data/pic3.jpg|push photo" > R1
+expect re sent rich: message id \d+
+sleep 3
+as C history @c231sg 1
+as C capture C1 re chat=(-?\d+) id=(\d+) .*<messageRichMessage>
+as C capture C1I re chat=-?\d+ id=(\d+) .*<messageRichMessage>
+as C richtext $C1 $C1I
+as C expect re \[1\] Photo: push photo \{photo 64x48 file=\d+
+echo --- 2: TC-150, an ordinary photo downloaded by a device of C that signed in afterwards
+sendphoto $SG tests/data/pic3.jpg ordinary
+sleep 3
+as C history @c231sg 1
+as C capture FC file
+echo --- 2a: the member's own device (cell 2 is its home and its edge) downloads the ordinary photo it was pushed
+as C download $FC
+as C expect re error 400 File download has failed
+account C2 +6570023103
+as C2 chats
+as C2 history @c231sg 1
+as C2 capture F file
+as C2 download $F
+as C2 expect re error 400 File download has failed
+echo --- 3: the same download by a device that signs in afterwards AT THE HOME CELL (cell 2), not through the visiting hop
+cell b
+account C3 +6570023103
+as C3 chats
+as C3 history @c231sg 1
+as C3 capture F3 file
+as C3 download $F3
+as C3 expect re error 400 File download has failed
+cell a
