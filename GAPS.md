@@ -250,3 +250,4 @@ Counts: 229 scripts, 244 commands, 143 findings (TC-1 to TC-143; TC-127 to TC-13
 Row 291 (2026-12-31): no new command; `c229` and `t163` lines only (see `README.md`). Findings TC-1 to TC-146.
 Row 293 (2026-12-31): `sendcontent` and `editcontent` (raw `InputMessageContent`); scripts `t300` to `t309`. Findings TC-1 to TC-147.
 Row 263 run 2 (2026-12-31): `rich`, `richtext`, `answermedia`, `--reply SRCCHAT:MSGID` and `--quote`, URLs in the `send*` commands, `--animation`/`--sticker` photos, `user:` buttons; scripts `t310` to `t316`. Findings TC-1 to TC-147 (none new).
+Row 294b (2026-12-31): no new command; TDLib check of Horn rows 294 and 295 (see `README.md`). Findings TC-1 to TC-147: TC-144 and TC-147 FIXED.

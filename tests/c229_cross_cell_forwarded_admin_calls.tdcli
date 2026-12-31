@@ -59,7 +59,7 @@ as C unpin $SG $XCPM
 as C pin $SG $XCPM
 as C unpinall $SG
 as C pinned $SG
-echo --- C: album (2026-12-31, row 291: the two photos of C of cell 2 FAIL with 400 FILE_ID_INVALID on a supergroup of cell 1, B of cell 1 sends them; a finding, no assert: the script does not check the album)
+echo --- C: album (row 291 saw both photos of C of cell 2 FAIL with 400 FILE_ID_INVALID on a supergroup of cell 1, TC-144; FIXED by Horn row 294, 2026-12-31, the album is sent now; no assert: the script does not check the album, read the output for `FAILED album message`)
 as C album $SG tests/data/pic1.png tests/data/pic2.png --caption "album C 229"
 sleep 2
 as C history $SG 3

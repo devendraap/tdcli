@@ -591,7 +591,7 @@ New scripts, each run 3 of 3 on a node built from Horn main (`--features replay-
 * `t300` cross-chat reply (row 236) into a basic group, a supergroup, a forum topic and a channel, the target a channel post, the sender's own copy against the reader's, an edit keeps the header.
 * `t301` / `t306` bot hash 0 (rows 243 and 286), switch ON (default) and `HORN_NODE_BOTS_ZERO_ACCESS_HASH=0`: a bot logged in by token with an empty database reads and writes to a user who wrote to it, not to a stranger; a block takes it away.
 * `t302` rich message input (row 244; `inputMessageRichMessage` with blocks) in a private chat, Saved Messages, a basic group, a supergroup, a channel, a draft on a second device, a forward, the refusals, the 500-block limit.
-  `t303` is the EDIT of a rich message and FAILS 3 of 3 (TC-147, a server bug; the script expects the correct result).
+  `t303` is the EDIT of a rich message; it failed 3 of 3 before Horn row 295 (TC-147, FIXED, RMI-13) and passes 3 of 3 now.
 * `t304` / `t305` animated profile and chat photos (rows 242 and 285), `HORN_NODE_MEDIA_PROFILE_VIDEO=1` and the default (OFF). The videos `tests/data/anim_square.mp4`, `anim_wide.mp4` and `anim_long.mp4` were made with the crates the Horn video probe
   uses (OpenH264 encoder and the `mp4` writer; test `video_fixture` of horn-media), because no encoder is installed here; `clip.mp4` is no H.264 and is the "not H.264" refusal.
 * `t307` inline media results (rows 241 and 289) answered by a bot over MTProto with the remote file ids of objects it owns: photo, file, gif, video, audio, voice, sticker, geo, venue, contact; a received photo and another bot's photo are `FILE_ID_INVALID`.
@@ -621,7 +621,7 @@ New scripts, each run on a node built from the Horn tree of this run (`--feature
 * `t311` media by URL: photo, file, video, animation, audio, an album, `editmedia`, the refusals (`MEDIA_INVALID` for a page as a photo, `WEBPAGE_CURL_FAILED`), a non-http URL is read as a path. Node `HORN_NODE_MEDIA_REMOTE_URL=1`, serves `tests/data/web` on 8901.
 * `t312` animated profile photos by the commands: user, group, supergroup, channel, personal photo, the refusals, a sticker photo (a set sticker on a gradient, a custom emoji), `--suggest` (METHOD_INVALID). Node `HORN_NODE_MEDIA_PROFILE_VIDEO=1`.
 * `t313` rich messages by the commands: nine block kinds, Saved Messages, a reply, a draft read by a second device, the refusals, a text edit that makes the message plain.
-* `t314` `rich edit`: KNOWN FAILURE, TC-147 (row 295), the same server bug as `t303`; it expects the correct result.
+* `t314` `rich edit`: the edit that `t303` does with `editcontent`; failed before Horn row 295 (TC-147, FIXED) and passes 3 of 3 now.
 * `t315` `answermedia`: photo, file, geo, venue and contact results answered, listed, sent and received; a received photo is `FILE_ID_INVALID`; the `user:` button.
 * `t316` the animation guess: `sendanimation` of a silent MP4 and of a GIF are animations, `sendvideo` of the same MP4 and of an MP4 with audio are videos, on a second device too; the saved GIF list.
 
@@ -637,3 +637,6 @@ Not built, with the reason:
 * Row 238 (e), (g), (h), (j): no "contact joined" notice exists; TDLib 1.8.68 has no request that unpins a Saved Messages topic or sends `video_timestamp` or `with_my_score`; the attached-stickers list is a Stub.
 * Row 237: a poll media or an answer media (refused `MEDIA_INVALID`; TDLib 1.8.68 has no field for them) and voting limited by country (checked by TDLib itself; the node has no country source).
 
+## Row 294b (2026-12-31, worker w334a): TDLib check of the fixes of Horn rows 294 and 295
+
+Node built from the Horn tree `557e9f36` (`--features replay-srp,s3`, own target dir). `t303`, `t314`, `t302`, `t313`, `t300`: 3 of 3 runs, all ok (`t303` and `t314` were the two that failed). `c229` (`tests/run_cells.sh` with `TDCLI_XPOLLS=1 HORN_NODE_FRESH_RESET_GUARD_SECS=0 HORN_NODE_CELLS_FORWARD_SEARCH=1`): 3 of 3 ok, "C: album" prints no `FAILED album message` and B of cell 1 receives both photos of C of cell 2 (TC-144 FIXED). `t30`, `t32` (single-cell media and albums) and `c223` (media across cells): 1 run, ok. Findings now run TC-1 to TC-147: TC-144 and TC-147 FIXED, TC-145 client fixed, TC-146 by design (TDLib). No script was changed except the header comments of `t303`, `t314` and `c229`.

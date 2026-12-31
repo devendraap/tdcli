@@ -1,9 +1,9 @@
 # phone: +6570030301
 # timeout: 300
-# Row 293 (row 244, RMI-1): `editMessageText` with `inputMessageRichMessage` (TDLib sends `messages.editMessage` with `rich_message` set). KNOWN FAILURE, TC-147: TDLib 1.8.68
+# Row 293 (row 244, RMI-1): `editMessageText` with `inputMessageRichMessage` (TDLib sends `messages.editMessage` with `rich_message` set). Failed before Horn row 295 (TC-147, FIXED 2026-12-31, passes 3 of 3 now): TDLib 1.8.68
 # sets the `message` flag of editMessage with an EMPTY text for every media-style edit (`EditMessageQuery::send(edit_text = true, ...)` in `do_send_message_media`), and Horn's
 # `prepare_rich_edit` answers INPUT_CONSTRUCTOR_INVALID for any `message` beside the body (RMI-1 assumed "TDLib never sends both"). A rich edit of a rich message and of a
-# plain text message both fail with `error 400 INPUT_CONSTRUCTOR_INVALID`; the script expects the correct result and fails until the server takes an empty `message` beside `rich_message`.
+# plain text message both failed with `error 400 INPUT_CONSTRUCTOR_INVALID`; the server now takes an empty `message` beside `rich_message` (RMI-13) and the script expects the correct result.
 set RH {"@type":"inputMessageRichMessage","message":{"@type":"inputRichMessage","source":{"@type":"richMessageSourceBlocks","blocks":[
 set RT ]},"is_rtl":false,"detect_automatic_blocks":false},"clear_draft":true}
 set PA {"@type":"inputPageBlockParagraph","text":{"@type":"richTextPlain","text":"first body"}}

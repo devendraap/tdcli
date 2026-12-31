@@ -1,7 +1,7 @@
 # phone: +6570031401
 # timeout: 300
-# Row 263 run 2 (row 244, RMI-1): `rich edit CHAT MSGID BLOCK...` (the command for the edit that t303 does with `editcontent`). KNOWN FAILURE, TC-147 (row 295): the server answers INPUT_CONSTRUCTOR_INVALID to
-# the edit TDLib sends (an empty `message` beside `rich_message`); the script expects the correct result and fails until the server takes it.
+# Row 263 run 2 (row 244, RMI-1): `rich edit CHAT MSGID BLOCK...` (the command for the edit that t303 does with `editcontent`). TC-147 (row 295, FIXED 2026-12-31): the server answered INPUT_CONSTRUCTOR_INVALID to
+# the edit TDLib sends (an empty `message` beside `rich_message`); it takes it now and the script passes.
 account B +6570031402 --first Bob
 as B me > BID
 me > AID
